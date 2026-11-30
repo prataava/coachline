@@ -1,0 +1,315 @@
+/* COACHLINE Phase 3 — Layar Challenge (CHALLENGE-TRAINING).
+   Identitas Touchline: dark premium + hijau stadion. BUKAN tiruan FM.
+   Sembunyikan Nav website di rute ini (teknik yang sama dengan
+   game.css di root; penghapusan struktural Nav menunggu INTEGRATE-B). */
+
+body:has(.cl-challenge-root) > header {
+  display: none !important;
+}
+
+.cl-challenge-root {
+  min-height: 100dvh;
+  background:
+    radial-gradient(1200px 500px at 50% -10%, rgba(22, 163, 74, 0.22), transparent 60%),
+    linear-gradient(180deg, #070b09 0%, #0a120c 55%, #070b09 100%);
+  color: #f4f4f5;
+  padding: 20px 16px 64px;
+}
+
+.cl-challenge-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.cl-challenge-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: #4ade80;
+  text-transform: uppercase;
+}
+
+.cl-challenge-title {
+  margin-top: 6px;
+  font-size: clamp(28px, 5vw, 44px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.cl-challenge-subtitle {
+  margin-top: 8px;
+  max-width: 760px;
+  color: #a1a1aa;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.cl-challenge-desc {
+  margin-top: 12px;
+  max-width: 760px;
+  color: #e4e4e7;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.cl-challenge-note {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #f4f4f5;
+}
+
+.cl-challenge-notice {
+  margin-top: 14px;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.1);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #bbf7d0;
+}
+
+.cl-challenge-error {
+  margin-top: 14px;
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  background: rgba(248, 113, 113, 0.1);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #fecaca;
+}
+
+.cl-challenge-fact {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d4d4d8;
+}
+
+.cl-challenge-fineprint {
+  margin-top: 14px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #71717a;
+}
+
+.cl-challenge-panel {
+  margin-top: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.cl-challenge-panel h2 {
+  font-size: 16px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+
+.cl-challenge-panel h2:not(:first-child) {
+  margin-top: 16px;
+}
+
+.cl-challenge-actions {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cl-challenge-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 18px;
+  max-width: 420px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #d4d4d8;
+}
+
+.cl-challenge-field select,
+.cl-challenge-field input {
+  background: #0e1512;
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.cl-challenge-grid {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.cl-challenge-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cl-challenge-card.is-soon {
+  opacity: 0.75;
+  border-style: dashed;
+}
+
+.cl-challenge-card-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #4ade80;
+  text-transform: uppercase;
+}
+
+.cl-challenge-card h2 {
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.cl-challenge-card-desc {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #a1a1aa;
+}
+
+.cl-challenge-card .cl-btn-primary {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.cl-challenge-section-title {
+  margin-top: 28px;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.cl-challenge-obj-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cl-challenge-obj-list li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.cl-challenge-obj-list li.is-done,
+.cl-challenge-obj-list li[data-done="true"] {
+  color: #bbf7d0;
+}
+
+.cl-challenge-obj-list strong {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #f4f4f5;
+}
+
+.cl-challenge-obj-check {
+  color: #4ade80;
+  font-weight: 900;
+}
+
+.cl-challenge-conditions {
+  margin-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d4d4d8;
+}
+
+.cl-challenge-slots {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.cl-challenge-slots li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 10px;
+}
+
+.cl-challenge-results {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.cl-challenge-results li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: baseline;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 8px;
+}
+
+.cl-challenge-table {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+
+.cl-challenge-table li {
+  display: grid;
+  grid-template-columns: 28px 1fr auto auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.cl-challenge-table li.is-user {
+  background: rgba(74, 222, 128, 0.12);
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.cl-challenge-log {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d4d4d8;
+}
+
+.cl-challenge-empty {
+  font-size: 13px;
+  color: #a1a1aa;
+}
+
+@media (max-width: 640px) {
+  .cl-challenge-table li {
+    grid-template-columns: 24px 1fr auto;
+  }
+  .cl-challenge-table li span:nth-child(3) {
+    display: none;
+  }
+}

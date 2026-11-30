@@ -1,0 +1,243 @@
+/* COACHLINE Phase 3 — Layar Training & Practice (CHALLENGE-TRAINING).
+   Identitas Touchline: dark premium + hijau stadion. BUKAN tiruan FM.
+   Sembunyikan Nav website di rute ini (teknik yang sama dengan
+   game.css di root; penghapusan struktural Nav menunggu INTEGRATE-B). */
+
+body:has(.cl-training-root) > header {
+  display: none !important;
+}
+
+.cl-training-root {
+  min-height: 100dvh;
+  background:
+    radial-gradient(1200px 500px at 50% -10%, rgba(22, 163, 74, 0.22), transparent 60%),
+    linear-gradient(180deg, #070b09 0%, #0a120c 55%, #070b09 100%);
+  color: #f4f4f5;
+  padding: 20px 16px 64px;
+}
+
+.cl-training-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.cl-training-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: #4ade80;
+  text-transform: uppercase;
+}
+
+.cl-training-title {
+  margin-top: 6px;
+  font-size: clamp(28px, 5vw, 44px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.cl-training-subtitle,
+.cl-training-desc {
+  margin-top: 8px;
+  max-width: 760px;
+  color: #a1a1aa;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.cl-training-notice {
+  margin-top: 14px;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.1);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #bbf7d0;
+}
+
+.cl-training-error {
+  margin-top: 14px;
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  background: rgba(248, 113, 113, 0.1);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #fecaca;
+}
+
+.cl-training-fact {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d4d4d8;
+}
+
+.cl-training-fineprint {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #71717a;
+}
+
+.cl-training-panel {
+  margin-top: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.cl-training-panel h2 {
+  font-size: 16px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.cl-training-panel h3 {
+  font-size: 14px;
+  font-weight: 800;
+  margin-top: 14px;
+  margin-bottom: 8px;
+}
+
+.cl-training-selectors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.cl-training-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #d4d4d8;
+  min-width: 220px;
+  flex: 1;
+  max-width: 420px;
+}
+
+.cl-training-field select {
+  background: #0e1512;
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.cl-training-tabs {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cl-training-tabs button {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d4d4d8;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cl-training-tabs button.is-active {
+  background: #22b45c;
+  border-color: #22b45c;
+  color: #04140a;
+}
+
+.cl-training-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.cl-training-actions {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cl-training-player {
+  margin-top: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cl-training-attrs {
+  list-style: none;
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 13px;
+}
+
+.cl-training-attrs li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.cl-training-attrs em {
+  font-style: normal;
+  color: #4ade80;
+  font-weight: 800;
+}
+
+.cl-training-result {
+  margin-top: 16px;
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  background: rgba(74, 222, 128, 0.07);
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cl-training-result h3 {
+  margin-top: 0;
+}
+
+.cl-training-score {
+  font-size: 28px;
+  font-weight: 900;
+  color: #4ade80;
+  margin-top: 6px;
+}
+
+.cl-training-gains {
+  list-style: none;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.cl-training-history {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d4d4d8;
+}
+
+.cl-training-empty {
+  font-size: 13px;
+  color: #a1a1aa;
+}

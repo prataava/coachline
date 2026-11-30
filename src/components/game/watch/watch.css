@@ -1,0 +1,50 @@
+/* COACHLINE Phase 3 — Watch Match (shell game). Identitas Touchline. */
+.wt-wrap { min-height: 100dvh; padding: 20px clamp(12px, 3vw, 40px) 40px; color: #f4f4f5;
+  background: radial-gradient(1200px 500px at 50% -10%, rgba(22,163,74,0.25), transparent 60%), linear-gradient(180deg,#0a0f0d 0%,#0c1210 55%,#0a0f0d 100%); }
+.wt-head h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 900; letter-spacing: -0.02em; margin: 4px 0 0; }
+.wt-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.22em; color: #4ade80; margin: 0; }
+.wt-sub { color: #a1a1aa; font-size: 14px; margin: 6px 0 0; max-width: 720px; }
+.wt-back { display: inline-block; margin-top: 10px; color: #4ade80; font-size: 13px; font-weight: 700; text-decoration: none; }
+.wt-back:hover { text-decoration: underline; }
+.wt-layout { display: grid; gap: 16px; margin-top: 20px; }
+@media (min-width: 1024px) { .wt-layout { grid-template-columns: 340px 1fr; } }
+.wt-list, .wt-detail { border: 1px solid #3f3f46; border-radius: 20px; background: rgba(24,24,27,0.85); padding: clamp(16px, 2.5vw, 24px); }
+.wt-list h2, .wt-detail h2 { font-size: 18px; font-weight: 800; margin: 0 0 12px; }
+.wt-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow-y: auto; }
+.wt-item { width: 100%; text-align: left; border: 1px solid #3f3f46; border-radius: 12px; background: #101312; padding: 12px; cursor: pointer; color: #f4f4f5; }
+.wt-item:hover { border-color: #52525b; }
+.wt-item-active { border-color: #22c55e; background: rgba(22,163,74,0.18); }
+.wt-item-score { display: block; font-size: 14px; font-weight: 800; }
+.wt-item-meta { display: block; margin-top: 4px; font-size: 12px; color: #a1a1aa; }
+.wt-cta { display: inline-block; margin-top: 12px; color: #4ade80; font-weight: 700; font-size: 14px; }
+.wt-muted { color: #a1a1aa; font-size: 13px; line-height: 1.5; }
+.wt-source { font-size: 13px; color: #a1a1aa; margin: 4px 0 0; }
+.wt-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0; }
+.wt-tab { border: 1px solid #3f3f46; border-radius: 999px; background: #18181b; color: #a1a1aa; padding: 7px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.wt-tab-active { background: #16a34a; border-color: #16a34a; color: #fff; }
+.wt-scrub { margin: 8px 0 12px; }
+.wt-scrub label { display: block; font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+.wt-scrub input[type="range"] { width: 100%; accent-color: #16a34a; }
+.wt-scrub-btns { display: flex; gap: 8px; margin-top: 8px; }
+.wt-btn-small { border: none; border-radius: 8px; background: #27272a; color: #fff; padding: 7px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.wt-pitch { position: relative; height: 300px; border-radius: 16px; border: 1px solid #3f3f46; background: repeating-linear-gradient(0deg,#14532d 0 30px,#166534 30px 60px); margin: 12px 0; }
+.wt-dot { position: absolute; transform: translate(-50%,-50%); width: 30px; height: 22px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; color: #fff; }
+.wt-dot-home { background: rgba(22,163,74,0.9); }
+.wt-dot-away { background: rgba(239,68,68,0.9); }
+.wt-events { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; }
+.wt-event { display: flex; gap: 10px; align-items: baseline; border-radius: 10px; background: #101312; padding: 9px 12px; font-size: 14px; }
+.wt-event-min { font-weight: 800; color: #4ade80; min-width: 34px; }
+.wt-event-type { font-weight: 700; }
+.wt-link { background: none; border: none; color: #4ade80; font-size: 13px; font-weight: 700; cursor: pointer; margin-left: auto; white-space: nowrap; }
+.wt-h3 { font-size: 15px; font-weight: 800; margin: 20px 0 6px; }
+.wt-zone { margin-top: 12px; }
+.wt-zone-team { font-weight: 800; font-size: 14px; }
+.wt-zone-row { display: grid; grid-template-columns: 80px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; margin-top: 6px; }
+.wt-zone-bar { height: 10px; border-radius: 999px; background: #27272a; overflow: hidden; }
+.wt-zone-bar > div { height: 100%; background: #16a34a; }
+.wt-heat { display: grid; gap: 4px; margin-top: 10px; }
+.wt-heat-cell { aspect-ratio: 1.6; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: #16a34a; color: #fff; font-size: 12px; font-weight: 800; }
+.wt-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+.wt-table th, .wt-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #27272a; }
+.wt-table th { color: #a1a1aa; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+.wt-table td:nth-child(n+2) { font-variant-numeric: tabular-nums; }
