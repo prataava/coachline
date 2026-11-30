@@ -1,0 +1,186 @@
+/* COACHLINE Phase 3 — Manager Career (game shell).
+   Style khusus career; JANGAN edit globals.css / game.css.
+   Token warna memakai --cl-* dari globals.css. */
+.cl-career {
+  min-height: 100dvh;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(34, 180, 92, 0.16), transparent 55%),
+    linear-gradient(180deg, #0a120d 0%, #070b09 60%, #05080a 100%);
+  color: var(--cl-text);
+}
+.cl-career-shell {
+  margin: 0 auto;
+  max-width: 1100px;
+  padding: 16px 16px 96px;
+}
+.cl-career-stepper {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+  scrollbar-width: none;
+}
+.cl-career-stepper::-webkit-scrollbar { display: none; }
+.cl-career-step {
+  flex: 1 0 auto;
+  min-width: 118px;
+  border: 1px solid var(--cl-line);
+  border-radius: 12px;
+  background: var(--cl-surface);
+  padding: 8px 10px;
+  text-align: left;
+  color: var(--cl-text-2);
+  transition: transform var(--cl-fast) var(--cl-ease), border-color var(--cl-fast);
+}
+.cl-career-step[data-active="true"] {
+  border-color: var(--cl-pitch-bright);
+  background: rgba(34, 180, 92, 0.14);
+  color: var(--cl-text);
+}
+.cl-career-step[data-done="true"] { border-color: var(--cl-pitch-deep); }
+.cl-career-step .num {
+  display: inline-flex;
+  width: 22px; height: 22px;
+  align-items: center; justify-content: center;
+  border-radius: 999px;
+  background: var(--cl-surface-3);
+  font-size: 12px; font-weight: 800;
+  margin-right: 6px;
+}
+.cl-career-step[data-active="true"] .num {
+  background: var(--cl-pitch);
+  color: #04140a;
+}
+.cl-career-opt {
+  width: 100%;
+  border: 1px solid var(--cl-line);
+  border-radius: 14px;
+  background: var(--cl-surface);
+  padding: 14px;
+  text-align: left;
+  color: var(--cl-text);
+  transition: border-color var(--cl-fast), transform var(--cl-fast), background var(--cl-fast);
+}
+.cl-career-opt:hover:not(:disabled) { border-color: var(--cl-line-strong); transform: translateY(-1px); }
+.cl-career-opt[data-selected="true"] {
+  border-color: var(--cl-pitch-bright);
+  background: rgba(34, 180, 92, 0.13);
+  box-shadow: 0 0 0 1px var(--cl-pitch-bright) inset;
+}
+.cl-career-opt:disabled { opacity: 0.55; cursor: not-allowed; }
+.cl-career-opt .opt-desc { color: var(--cl-text-2); font-size: 13px; margin-top: 4px; }
+.cl-career-notice {
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.08);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: #fde68a;
+}
+.cl-career-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--cl-surface-3);
+  overflow: hidden;
+}
+.cl-career-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--cl-pitch-deep), var(--cl-pitch-bright));
+  transition: width 300ms var(--cl-ease);
+}
+.cl-career-nav {
+  position: sticky;
+  bottom: 0;
+  margin: 24px -16px -96px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent, rgba(5, 8, 10, 0.92) 30%);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cl-career-titlebar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 -16px;
+  padding: 10px 16px;
+  background: rgba(7, 11, 9, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--cl-line);
+}
+.cl-career-menu {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 0;
+  scrollbar-width: none;
+}
+.cl-career-menu::-webkit-scrollbar { display: none; }
+.cl-career-menu button {
+  flex: 0 0 auto;
+  border: 1px solid var(--cl-line);
+  border-radius: 999px;
+  background: var(--cl-surface);
+  color: var(--cl-text-2);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 14px;
+  transition: all var(--cl-fast);
+}
+.cl-career-menu button[data-active="true"] {
+  background: var(--cl-pitch);
+  border-color: var(--cl-pitch);
+  color: #04140a;
+}
+.cl-career-panel {
+  border: 1px solid var(--cl-line);
+  border-radius: 16px;
+  background: var(--cl-surface);
+  padding: 16px;
+}
+.cl-career-inbox-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--cl-line);
+  border-radius: 14px;
+  background: var(--cl-surface);
+  padding: 12px 14px;
+  color: var(--cl-text);
+}
+.cl-career-inbox-item[data-unread="true"] { border-color: var(--cl-pitch-bright); }
+.cl-career-inbox-item[data-selected="true"] {
+  border-color: var(--cl-pitch-bright);
+  background: rgba(34, 180, 92, 0.1);
+}
+.cl-career-choice {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--cl-pitch-deep);
+  border-radius: 12px;
+  background: rgba(34, 180, 92, 0.08);
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cl-text);
+}
+.cl-career-choice:hover { background: rgba(34, 180, 92, 0.18); }
+.cl-career-tag {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cl-career-tag.sim { background: rgba(251, 191, 36, 0.16); color: #fbbf24; }
+.cl-career-tag.real { background: rgba(74, 222, 128, 0.16); color: #4ade80; }
+.cl-career-tag.cat { background: var(--cl-surface-3); color: var(--cl-text-2); }
+@media (max-width: 640px) {
+  .cl-career-shell { padding-bottom: 110px; }
+}
