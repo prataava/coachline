@@ -317,6 +317,32 @@ export interface Contract {
   releaseClause: string;
 }
 
+/**
+ * Satu baris klasemen liga karier (Phase 2, settlement).
+ * CATATAN JUJUR: klasemen ini hanya mencakup pertandingan yang MANAJER
+ * mainkan/simulasikan sendiri — laga antar klub AI lain tidak
+ * disimulasikan, jadi tabel ini parsial sampai seluruh jadwal dimainkan.
+ */
+export interface LeagueTableRow {
+  clubId: string;
+  name: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  points: number;
+}
+
+/** Statistik pemain selama satu musim karier (Phase 2, settlement). */
+export interface PlayerSeasonStats {
+  appearances: number;
+  minutes: number;
+  goals: number;
+  assists: number;
+}
+
 export interface CareerState {
   manager: Manager;
   contract: Contract;
@@ -334,6 +360,18 @@ export interface CareerState {
   week: number;
   /** Log kejadian karier. */
   log: { week: number; text: string }[];
+  // --- Phase 2: hasil pertandingan yang sudah di-settlement (spec §9).
+  // Semua opsional & aditif: career Phase 1 tanpa field ini tetap valid.
+  /** matchId yang SUDAH masuk klasemen/statistik (idempotency ledger). */
+  settledMatchIds?: string[];
+  /** matchId yang gol/assist-nya sudah diterapkan (ledger terpisah). */
+  scorerSettledMatchIds?: string[];
+  /** Klasemen liga karier per clubId (parsial — hanya laga yang dimainkan). */
+  leagueTable?: Record<string, LeagueTableRow>;
+  /** Statistik musim per ID pemain. */
+  playerSeasonStats?: Record<string, PlayerSeasonStats>;
+  /** 0–100 kepercayaan board (game). */
+  boardConfidence?: number;
 }
 
 export interface SaveSlotData {
