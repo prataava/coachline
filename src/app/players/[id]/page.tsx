@@ -28,10 +28,10 @@ import {
 function AttributeBar({ label, value, gain }: { label: string; value: number; gain?: number }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="w-36 shrink-0 truncate text-sm text-zinc-300" title={label}>
+      <span className="w-36 shrink-0 truncate text-sm text-[var(--cl-text-2)]" title={label}>
         {label}
       </span>
-      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-night-600">
+      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--cl-surface-3)]">
         <div
           className="h-full rounded-full bg-pitch-500"
           style={{ width: `${value}%` }}
@@ -41,7 +41,7 @@ function AttributeBar({ label, value, gain }: { label: string; value: number; ga
         {value}
       </span>
       {gain ? (
-        <span className="w-10 shrink-0 text-right text-xs font-bold text-pitch-400" title="Kenaikan dari latihan">
+        <span className="w-10 shrink-0 text-right text-xs font-bold text-[var(--cl-pitch-bright)]" title="Kenaikan dari latihan">
           +{gain}
         </span>
       ) : (
@@ -105,9 +105,10 @@ export default function PlayerDetailPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-black text-white">Memuat Profil Pemain…</h1>
-        <p className="mt-3 text-zinc-300">
+      <main className="cl-fade-up mx-auto max-w-3xl px-4 py-10">
+        <p className="cl-eyebrow">Profil Pemain</p>
+        <h1 className="cl-display mt-2 text-4xl">Memuat Profil Pemain…</h1>
+        <p className="mt-3 text-[var(--cl-text-2)]">
           Data pemain sedang dimuat dari database musim 2026/27.
         </p>
       </main>
@@ -116,13 +117,14 @@ export default function PlayerDetailPage() {
 
   if (loadError) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-black text-white">Profil Gagal Dimuat</h1>
-        <p className="mt-3 text-zinc-300">{loadError}</p>
+      <main className="cl-fade-up mx-auto max-w-3xl px-4 py-10">
+        <p className="cl-eyebrow">Profil Pemain</p>
+        <h1 className="cl-display mt-2 text-4xl">Profil Gagal Dimuat</h1>
+        <p className="mt-3 text-[var(--cl-text-2)]">{loadError}</p>
         <div className="mt-6">
           <Link
             href="/players"
-            className="rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+            className="cl-btn-primary"
           >
             Kembali ke Database Pemain
           </Link>
@@ -133,16 +135,17 @@ export default function PlayerDetailPage() {
 
   if (!player) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-black text-white">Pemain Tidak Ditemukan</h1>
-        <p className="mt-3 text-zinc-300">
+      <main className="cl-fade-up mx-auto max-w-3xl px-4 py-10">
+        <p className="cl-eyebrow">Profil Pemain</p>
+        <h1 className="cl-display mt-2 text-4xl">Pemain Tidak Ditemukan</h1>
+        <p className="mt-3 text-[var(--cl-text-2)]">
           Tidak ada pemain dengan ID{" "}
-          <code className="rounded bg-night-700 px-2 py-0.5 text-sm text-pitch-300">
+          <code className="rounded bg-[var(--cl-surface-2)] px-2 py-0.5 text-sm text-[var(--cl-pitch-bright)]">
             {id || "(kosong)"}
           </code>{" "}
           di database COACHLINE.
         </p>
-        <p className="mt-2 text-sm text-zinc-400">
+        <p className="mt-2 text-sm text-[var(--cl-text-2)]">
           Kemungkinan penyebabnya: tautan sudah kedaluwarsa, ID salah ketik,
           atau pemain tersebut belum masuk dalam 13 liga terverifikasi musim
           2026/27. Database ini hanya berisi pemain yang sudah diriset dan
@@ -151,13 +154,13 @@ export default function PlayerDetailPage() {
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
             href="/players"
-            className="rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+            className="cl-btn-primary"
           >
             Kembali ke Database Pemain
           </Link>
           <Link
             href="/squad"
-            className="rounded-lg border border-night-600 px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-night-700"
+            className="cl-btn-ghost"
           >
             Lihat Skuad Saya
           </Link>
@@ -177,25 +180,26 @@ export default function PlayerDetailPage() {
   const simulated = player.provenance.isSimulated;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <Link href="/players" className="text-sm font-semibold text-pitch-400 hover:text-pitch-300">
+    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-6">
+      <Link href="/players" className="text-sm font-semibold text-[var(--cl-pitch-bright)] hover:text-[var(--cl-pitch-bright)]">
         ← Kembali ke Database Pemain
       </Link>
 
       {/* Identitas */}
-      <section className="mt-4 rounded-xl border border-night-600 bg-night-800 p-5">
+      <p className="cl-eyebrow mt-4">Profil Pemain · Musim 2026/27</p>
+      <section className="cl-card-static mt-3 p-5">
         <div className="flex flex-wrap items-start gap-5">
           <PlayerAvatar name={player.name} position={player.position} size={96} showNote />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-3xl font-black text-white">{player.name}</h1>
+              <h1 className="cl-display text-4xl sm:text-[2.75rem]">{player.name}</h1>
               {simulated && (
                 <span className="rounded-md bg-amber-500/15 px-2 py-1 text-xs font-bold text-amber-400">
                   SIMULASI — data belum terverifikasi
                 </span>
               )}
               {isStarter && (
-                <span className="rounded-md bg-pitch-500/15 px-2 py-1 text-xs font-bold text-pitch-300">
+                <span className="rounded-md bg-pitch-500/15 px-2 py-1 text-xs font-bold text-[var(--cl-pitch-bright)]">
                   Starter di skuad saya
                 </span>
               )}
@@ -205,52 +209,52 @@ export default function PlayerDetailPage() {
                 </span>
               )}
             </div>
-            <p className="mt-1 text-zinc-300">
+            <p className="mt-1 text-[var(--cl-text-2)]">
               {player.detail} · {POSITION_LABELS[player.position]}
               {player.number !== null ? ` · Nomor punggung ${player.number}` : " · Nomor punggung tidak tercatat"}
             </p>
-            <p className="text-zinc-400">
+            <p className="text-[var(--cl-text-2)]">
               {club?.name ?? "Tanpa klub"}
               {league ? ` · ${league.name} (${league.country}, ${league.season})` : ""}
             </p>
             <div className="mt-3 grid max-w-xl grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-              <div className="rounded-lg bg-night-700 px-3 py-2">
-                <p className="text-xs text-zinc-400">Umur</p>
+              <div className="rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
+                <p className="text-xs text-[var(--cl-text-2)]">Umur</p>
                 <p className="font-bold text-white">{formatAge(player.age)}</p>
               </div>
-              <div className="rounded-lg bg-night-700 px-3 py-2">
-                <p className="text-xs text-zinc-400">Kewarganegaraan</p>
+              <div className="rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
+                <p className="text-xs text-[var(--cl-text-2)]">Kewarganegaraan</p>
                 <p className="font-bold text-white">{player.nationality || "Tidak tersedia"}</p>
               </div>
-              <div className="rounded-lg bg-night-700 px-3 py-2">
-                <p className="text-xs text-zinc-400">Tanggal lahir</p>
+              <div className="rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
+                <p className="text-xs text-[var(--cl-text-2)]">Tanggal lahir</p>
                 <p className="font-bold text-white">{player.dob ? formatDateId(player.dob) : "Tidak tersedia"}</p>
               </div>
-              <div className="rounded-lg bg-night-700 px-3 py-2">
-                <p className="text-xs text-zinc-400">Klub</p>
+              <div className="rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
+                <p className="text-xs text-[var(--cl-text-2)]">Klub</p>
                 <p className="font-bold text-white">{club?.name ?? "—"}</p>
               </div>
             </div>
-            <p className="mt-3 text-xs text-zinc-500">
+            <p className="mt-3 text-xs text-[var(--cl-text-3)]">
               Tinggi, berat badan, dan kaki dominan belum tersedia di data
               riset musim 2026/27 — tidak ditampilkan agar tidak dikarang.
             </p>
           </div>
-          <div className="shrink-0 rounded-xl border border-pitch-600 bg-night-700 px-5 py-4 text-center">
-            <p className="text-xs font-semibold text-zinc-400">Overall</p>
-            <p className="text-5xl font-black tabular-nums text-pitch-400">{player.overall}</p>
-            <p className="mt-1 text-xs text-zinc-400">Potensi {player.potential}</p>
-            <p className="mt-1 text-[11px] text-zinc-500">Estimasi game, bukan data resmi</p>
+          <div className="shrink-0 rounded-xl border border-pitch-600 bg-[var(--cl-surface-2)] px-5 py-4 text-center">
+            <p className="text-xs font-semibold text-[var(--cl-text-2)]">Overall</p>
+            <p className="cl-display cl-num text-5xl text-[var(--cl-pitch-bright)]">{player.overall}</p>
+            <p className="mt-1 text-xs text-[var(--cl-text-2)]">Potensi {player.potential}</p>
+            <p className="mt-1 text-[11px] text-[var(--cl-text-3)]">Estimasi game, bukan data resmi</p>
           </div>
         </div>
       </section>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         {/* Atribut */}
-        <section className="rounded-xl border border-night-600 bg-night-800 p-5 lg:col-span-2">
+        <section className="cl-card-static p-5 lg:col-span-2">
           <h2 className="text-lg font-bold text-white">Atribut Pemain</h2>
-          <p className="mt-0.5 text-xs text-zinc-400">
-            Semua atribut 1–99 adalah <strong className="text-zinc-200">estimasi game</strong>, bukan data
+          <p className="mt-0.5 text-xs text-[var(--cl-text-2)]">
+            Semua atribut 1–99 adalah <strong className="text-[var(--cl-text)]">estimasi game</strong>, bukan data
             resmi. Nilai dengan tanda + adalah kenaikan dari latihan di karier
             Anda (atribut efektif = dasar + kenaikan).
           </p>
@@ -258,7 +262,7 @@ export default function PlayerDetailPage() {
             (g) => player.position === "GK" || g.title !== "Kiper",
           ).map((group) => (
             <div key={group.title} className="mt-5">
-              <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-pitch-400">
+              <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-[var(--cl-pitch-bright)]">
                 {group.title}
               </h3>
               <div className="space-y-2">
@@ -279,20 +283,20 @@ export default function PlayerDetailPage() {
 
         <div className="space-y-5">
           {/* Info karier (nilai game) */}
-          <section className="rounded-xl border border-night-600 bg-night-800 p-5">
+          <section className="cl-card-static p-5">
             <h2 className="text-lg font-bold text-white">Info Karier</h2>
-            <p className="mt-0.5 text-xs text-zinc-400">
+            <p className="mt-0.5 text-xs text-[var(--cl-text-2)]">
               Nilai di bawah ini adalah nilai game (estimasi), bukan data resmi.
             </p>
             <dl className="mt-3 space-y-2 text-sm">
-              <div className="flex justify-between gap-2"><dt className="text-zinc-400">Nilai pasar</dt><dd className="font-bold tabular-nums text-white">{formatEuro(player.marketValue)}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-zinc-400">Gaji (per tahun)</dt><dd className="font-bold tabular-nums text-white">{formatEuro(player.salary)}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-zinc-400">Overall</dt><dd className="font-bold tabular-nums text-white">{player.overall} (estimasi game)</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-zinc-400">Potensi</dt><dd className="font-bold tabular-nums text-white">{player.potential} (estimasi game)</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-zinc-400">Durasi kontrak</dt><dd className="font-bold text-white">Tidak tersedia di data riset</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-zinc-400">Status transfer</dt><dd className="font-bold text-white">Tidak tersedia di data riset</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-[var(--cl-text-2)]">Nilai pasar</dt><dd className="font-bold tabular-nums text-white">{formatEuro(player.marketValue)}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-[var(--cl-text-2)]">Gaji (per tahun)</dt><dd className="font-bold tabular-nums text-white">{formatEuro(player.salary)}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-[var(--cl-text-2)]">Overall</dt><dd className="font-bold tabular-nums text-white">{player.overall} (estimasi game)</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-[var(--cl-text-2)]">Potensi</dt><dd className="font-bold tabular-nums text-white">{player.potential} (estimasi game)</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-[var(--cl-text-2)]">Durasi kontrak</dt><dd className="font-bold text-white">Tidak tersedia di data riset</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-[var(--cl-text-2)]">Status transfer</dt><dd className="font-bold text-white">Tidak tersedia di data riset</dd></div>
             </dl>
-            <p className="mt-3 text-xs text-zinc-500">
+            <p className="mt-3 text-xs text-[var(--cl-text-3)]">
               Statistik musim, riwayat transfer, dan riwayat cedera belum
               tersedia untuk musim 2026/27 — akan ditampilkan setelah ada
               sumber terverifikasi atau provider yang terkonfigurasi.
@@ -300,14 +304,14 @@ export default function PlayerDetailPage() {
           </section>
 
           {/* Kondisi */}
-          <section className="rounded-xl border border-night-600 bg-night-800 p-5">
+          <section className="cl-card-static p-5">
             <h2 className="text-lg font-bold text-white">Kondisi Saat Ini</h2>
             {dev ? (
-              <p className="mt-0.5 text-xs text-zinc-400">
+              <p className="mt-0.5 text-xs text-[var(--cl-text-2)]">
                 Kondisi di karier Anda (berubah lewat latihan dan pertandingan).
               </p>
             ) : (
-              <p className="mt-0.5 text-xs text-zinc-400">
+              <p className="mt-0.5 text-xs text-[var(--cl-text-2)]">
                 Kondisi awal game. Setelah pemain masuk karier Anda, kondisi
                 berubah lewat latihan dan pertandingan.
               </p>
@@ -322,10 +326,10 @@ export default function PlayerDetailPage() {
               ).map(([label, value]) => (
                 <div key={label}>
                   <div className="flex justify-between text-sm">
-                    <span className="text-zinc-300">{label}</span>
+                    <span className="text-[var(--cl-text-2)]">{label}</span>
                     <span className="font-bold tabular-nums text-white">{value}/100</span>
                   </div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-night-600">
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--cl-surface-3)]">
                     <div
                       className={`h-full rounded-full ${value >= 70 ? "bg-pitch-500" : value >= 45 ? "bg-amber-400" : "bg-red-400"}`}
                       style={{ width: `${value}%` }}
@@ -334,7 +338,7 @@ export default function PlayerDetailPage() {
                 </div>
               ))}
               {dev?.fatigue !== undefined && (
-                <p className="pt-1 text-sm text-zinc-300">Kelelahan: <strong className="text-white">{dev.fatigue}/100</strong></p>
+                <p className="pt-1 text-sm text-[var(--cl-text-2)]">Kelelahan: <strong className="text-white">{dev.fatigue}/100</strong></p>
               )}
               {dev?.injuryWeeksLeft !== undefined && dev.injuryWeeksLeft > 0 && (
                 <p className="text-sm font-semibold text-red-400">
@@ -342,7 +346,7 @@ export default function PlayerDetailPage() {
                 </p>
               )}
               {(!dev?.injuryWeeksLeft || dev.injuryWeeksLeft === 0) && (
-                <p className="pt-1 text-sm text-pitch-300">Fit — tidak ada cedera tercatat.</p>
+                <p className="pt-1 text-sm text-[var(--cl-pitch-bright)]">Fit — tidak ada cedera tercatat.</p>
               )}
             </div>
           </section>
@@ -350,25 +354,25 @@ export default function PlayerDetailPage() {
       </div>
 
       {/* Rekomendasi pengembangan */}
-      <section className="mt-5 rounded-xl border border-night-600 bg-night-800 p-5">
+      <section className="mt-5 cl-card-static p-5">
         <h2 className="text-lg font-bold text-white">Rekomendasi Pengembangan</h2>
-        <p className="mt-0.5 text-sm text-zinc-400">
+        <p className="mt-0.5 text-sm text-[var(--cl-text-2)]">
           Drill yang disarankan berdasarkan posisi ({player.detail}) dan
           atribut terlemah pemain. Latihan ini tersedia di menu Latihan dan
           berdampak nyata pada atribut, kebugaran, dan ketajaman.
         </p>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           {drills.map((d, i) => (
-            <article key={d.id} className="rounded-xl border border-night-600 bg-night-700 p-4">
-              <p className="text-xs font-bold uppercase tracking-wide text-pitch-400">
+            <article key={d.id} className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] p-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-[var(--cl-pitch-bright)]">
                 Prioritas {i + 1} · {d.focus}
               </p>
               <h3 className="mt-1 font-bold text-white">{d.name}</h3>
-              <p className="mt-1 text-sm text-zinc-300">{d.description}</p>
-              <p className="mt-2 text-xs text-zinc-400">
+              <p className="mt-1 text-sm text-[var(--cl-text-2)]">{d.description}</p>
+              <p className="mt-2 text-xs text-[var(--cl-text-2)]">
                 Melatih: {d.attributes.map((k) => ATTRIBUTE_LABELS[k]).join(", ")}
               </p>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-[var(--cl-text-3)]">
                 Rata-rata atribut yang dilatih: {d.trainedAverage} (estimasi game)
                 {d.coversWeakest.length > 0 &&
                   ` · menutup kelemahan: ${d.coversWeakest.map((k) => ATTRIBUTE_LABELS[k]).join(", ")}`}
@@ -379,7 +383,7 @@ export default function PlayerDetailPage() {
         <div className="mt-4">
           <Link
             href="/training"
-            className="inline-block rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+            className="cl-btn-primary"
           >
             Buka Jadwal Latihan
           </Link>
@@ -387,11 +391,11 @@ export default function PlayerDetailPage() {
       </section>
 
       {/* Provenance */}
-      <section className="mt-5 rounded-xl border border-night-600 bg-night-800 p-5">
+      <section className="mt-5 cl-card-static p-5">
         <h2 className="text-lg font-bold text-white">Sumber Data</h2>
-        <p className="mt-2 text-sm text-zinc-300">{player.provenance.source}</p>
-        <p className="mt-1 text-sm text-zinc-400">
-          Terverifikasi: <strong className="text-zinc-200">{formatDateId(player.provenance.asOf)}</strong>
+        <p className="mt-2 text-sm text-[var(--cl-text-2)]">{player.provenance.source}</p>
+        <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+          Terverifikasi: <strong className="text-[var(--cl-text)]">{formatDateId(player.provenance.asOf)}</strong>
           {player.provenance.sourceUrl && (
             <>
               {" · "}
@@ -399,7 +403,7 @@ export default function PlayerDetailPage() {
                 href={player.provenance.sourceUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="font-semibold text-pitch-400 underline hover:text-pitch-300"
+                className="font-semibold text-[var(--cl-pitch-bright)] underline hover:text-[var(--cl-pitch-bright)]"
               >
                 Buka sumber
               </a>
@@ -407,12 +411,12 @@ export default function PlayerDetailPage() {
           )}
         </p>
         {club && (
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
             Klub: {club.name} — sumber: {club.provenance.source} · diverifikasi{" "}
             {formatDateId(club.provenance.asOf)}
           </p>
         )}
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="mt-2 text-xs text-[var(--cl-text-3)]">
           Fakta pemain (nama, posisi, klub, nomor, kewarganegaraan, tanggal
           lahir) berasal dari riset manual musim 2026/27. Rating, atribut,
           nilai pasar, dan gaji adalah estimasi game yang dihitung dari

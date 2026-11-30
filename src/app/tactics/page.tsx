@@ -399,8 +399,11 @@ export default function TacticsPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10">
-        <p className="text-zinc-400">Memuat karier…</p>
+      <main className="cl-fade-up mx-auto max-w-6xl px-4 py-10">
+        <div className="cl-card-static p-8 text-center">
+          <p className="text-lg font-bold">Memuat karier…</p>
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">Taktik dan skuad klubmu sedang dimuat.</p>
+        </div>
       </main>
     );
   }
@@ -408,22 +411,23 @@ export default function TacticsPage() {
   // --- Belum ada karier ------------------------------------------------------
   if (!career || !activeTactic) {
     return (
-      <main className="mx-auto max-w-4xl px-4 py-10">
-        <h1 className="text-3xl font-black">Taktik</h1>
-        <div className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
+      <main className="cl-fade-up mx-auto max-w-4xl px-4 py-10">
+        <p className="cl-eyebrow">Editor Taktik</p>
+        <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Taktik</h1>
+        <div className="cl-card-static mt-6 p-6">
           <h2 className="text-lg font-bold">Belum ada karier</h2>
-          <p className="mt-2 text-sm leading-relaxed text-zinc-300">
+          <p className="mt-2 text-sm leading-relaxed text-[var(--cl-text-2)]">
             Tactical editor membutuhkan karier aktif: buat dulu identitas pelatihmu,
             pilih klub, dan tanda tangani kontrak. Setelah itu kamu bisa menyusun
             formasi, role, dan instruksi tim untuk skuad klubmu di sini.
           </p>
           <Link
             href="/creator"
-            className="mt-5 inline-block rounded-xl bg-pitch-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-pitch-400"
+            className="cl-btn-primary mt-5"
           >
             Buat Pelatih →
           </Link>
-          <p className="mt-4 text-xs text-zinc-500">
+          <p className="mt-4 text-xs text-[var(--cl-text-3)]">
             Editor ini menyediakan 12 formasi bawaan, 20 role, instruksi tim tiga fase,
             dan formasi kustom dengan drag &amp; drop.
           </p>
@@ -584,21 +588,22 @@ export default function TacticsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6">
+    <main className="cl-fade-up mx-auto max-w-7xl px-4 py-6">
       <p className="hidden text-center text-sm text-amber-300 portrait:block lg:hidden">
         Putar perangkat ke landscape untuk pengalaman tactical editor terbaik.
       </p>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black">Taktik</h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="cl-eyebrow">Editor Taktik · Musim {career.season}</p>
+          <h1 className="cl-display text-4xl sm:text-[2.75rem]">Taktik</h1>
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
             {career.manager.name} · Filosofi: {PHILOSOPHY_LABELS[career.manager.philosophy]} · Musim {career.season}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span
             className={`rounded-full px-3 py-1 text-xs font-bold ${
-              validation.valid ? "bg-pitch-500/20 text-pitch-300" : "bg-red-500/20 text-red-300"
+              validation.valid ? "bg-pitch-500/20 text-[var(--cl-pitch-bright)]" : "bg-red-500/20 text-red-300"
             }`}
           >
             {validation.valid ? "✓ Formasi valid (11 pemain, 1 GK)" : `⚠ ${validation.reasons[0]}`}
@@ -612,7 +617,7 @@ export default function TacticsPage() {
       </div>
 
       {notice && (
-        <div className="mt-4 rounded-xl border border-pitch-500/50 bg-pitch-500/10 px-4 py-2 text-sm text-pitch-200">
+        <div className="mt-4 rounded-xl border border-pitch-500/50 bg-pitch-500/10 px-4 py-2 text-sm text-[var(--cl-pitch-bright)]">
           {notice}
         </div>
       )}
@@ -621,12 +626,12 @@ export default function TacticsPage() {
         {/* ------------------------------ Kiri: lapangan ------------------------------ */}
         <section className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex overflow-hidden rounded-xl border border-night-600">
+            <div className="flex overflow-hidden rounded-xl border border-[var(--cl-line)]">
               <button
                 type="button"
                 onClick={() => setPhase("inPossession")}
                 className={`px-4 py-2 text-sm font-bold transition ${
-                  phase === "inPossession" ? "bg-pitch-500 text-white" : "bg-night-800 text-zinc-300 hover:bg-night-700"
+                  phase === "inPossession" ? "bg-pitch-500 text-white" : "bg-[var(--cl-surface)] text-[var(--cl-text-2)] hover:bg-[var(--cl-surface-2)]"
                 }`}
               >
                 Saat Menguasai Bola
@@ -635,13 +640,13 @@ export default function TacticsPage() {
                 type="button"
                 onClick={() => setPhase("outOfPossession")}
                 className={`px-4 py-2 text-sm font-bold transition ${
-                  phase === "outOfPossession" ? "bg-pitch-500 text-white" : "bg-night-800 text-zinc-300 hover:bg-night-700"
+                  phase === "outOfPossession" ? "bg-pitch-500 text-white" : "bg-[var(--cl-surface)] text-[var(--cl-text-2)] hover:bg-[var(--cl-surface-2)]"
                 }`}
               >
                 Saat Kehilangan Bola
               </button>
             </div>
-            <span className="text-xs text-zinc-500">
+            <span className="text-xs text-[var(--cl-text-3)]">
               {phase === "inPossession"
                 ? "Bentuk menyerang: tim naik dan melebar."
                 : "Bentuk bertahan: tim turun dan merapat."}
@@ -651,7 +656,7 @@ export default function TacticsPage() {
           {/* Lapangan 2D */}
           <div
             ref={pitchRef}
-            className="relative mx-auto mt-3 aspect-[68/105] w-full max-w-[540px] touch-none select-none overflow-hidden rounded-2xl border border-white/10"
+            className="relative mx-auto mt-3 aspect-[68/105] w-full max-w-[540px] touch-none select-none overflow-hidden rounded-2xl border border-[var(--cl-line)]"
             style={{
               background:
                 "repeating-linear-gradient(0deg, #15803d 0 12.5%, #166534 12.5% 25%), linear-gradient(180deg, #15803d, #14532d)",
@@ -700,7 +705,7 @@ export default function TacticsPage() {
                       ? "border-amber-300 bg-amber-500/90 text-black"
                       : isSelected
                         ? "border-pitch-300 bg-pitch-500 text-white ring-4 ring-pitch-300/40"
-                        : "border-white/70 bg-night-900/90 text-white hover:border-pitch-300"
+                        : "border-white/70 bg-[var(--cl-surface-2)]/90 text-white hover:border-pitch-300"
                   }`}
                   style={{ left: `${left}%`, top: `${top}%` }}
                   title={`Slot ${i + 1}: ${slot.detail}${player ? ` — ${player.name}` : " (kosong)"}. Klik untuk memilih, seret untuk memindahkan.`}
@@ -713,13 +718,13 @@ export default function TacticsPage() {
               );
             })}
           </div>
-          <p className="mt-2 text-center text-xs text-zinc-500">
+          <p className="mt-2 text-center text-xs text-[var(--cl-text-3)]">
             Klik slot untuk memilih pemain &amp; role. Seret slot untuk memindahkan posisi secara bebas —
             formasi berubah menjadi kustom.
           </p>
 
           {/* Pilih formasi */}
-          <h2 className="mt-5 text-sm font-bold uppercase tracking-wide text-zinc-400">
+          <h2 className="mt-5 text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
             Formasi Bawaan
           </h2>
           <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -730,8 +735,8 @@ export default function TacticsPage() {
                 onClick={() => applyFormation(f.id)}
                 className={`rounded-xl border px-3 py-2.5 text-sm font-bold transition ${
                   activeTactic.formationId === f.id && !isCustom
-                    ? "border-pitch-400 bg-pitch-500/20 text-pitch-200"
-                    : "border-night-600 bg-night-800 text-zinc-200 hover:border-pitch-500/60"
+                    ? "border-pitch-400 bg-pitch-500/20 text-[var(--cl-pitch-bright)]"
+                    : "border-[var(--cl-line)] bg-[var(--cl-surface)] text-[var(--cl-text)] hover:border-pitch-500/60"
                 }`}
               >
                 {f.name}
@@ -740,17 +745,17 @@ export default function TacticsPage() {
           </div>
 
           {/* Simpan sebagai preset */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-night-600 bg-night-800 p-3">
+          <div className="cl-card-static mt-4 flex flex-wrap items-center gap-2 p-3">
             <input
               value={presetName}
               onChange={(e) => setPresetName(e.target.value)}
               placeholder={`Nama preset, mis. "${activeTactic.name} Kustom"`}
-              className="min-w-0 flex-1 rounded-lg border border-night-600 bg-night-900 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-pitch-400 focus:outline-none"
+              className="cl-input min-w-0 flex-1"
             />
             <button
               type="button"
               onClick={saveAsPreset}
-              className="rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-pitch-400"
+              className="cl-btn-primary"
             >
               Simpan sebagai Preset
             </button>
@@ -763,7 +768,7 @@ export default function TacticsPage() {
                     `Kembali ke formasi bawaan ${activeTactic.formationId}.`,
                   )
                 }
-                className="rounded-lg border border-night-600 px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-night-700"
+                className="cl-btn-ghost"
               >
                 Kembalikan ke Formasi Bawaan
               </button>
@@ -774,8 +779,8 @@ export default function TacticsPage() {
         {/* --------------------------- Kanan: panel-panel --------------------------- */}
         <aside className="min-w-0 space-y-5">
           {/* Daftar preset */}
-          <section className="rounded-2xl border border-night-600 bg-night-800 p-4">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-400">
+          <section className="cl-card-static p-4">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
               Preset Taktik ({career.tactics.length})
             </h2>
             <ul className="mt-3 space-y-2">
@@ -785,15 +790,15 @@ export default function TacticsPage() {
                   <li
                     key={t.id}
                     className={`rounded-xl border p-3 ${
-                      isActive ? "border-pitch-400 bg-pitch-500/10" : "border-night-600 bg-night-900"
+                      isActive ? "border-pitch-400 bg-pitch-500/10" : "border-[var(--cl-line)] bg-[var(--cl-surface-2)]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold">
-                          {t.name} {isActive && <span className="text-pitch-300">● Aktif</span>}
+                          {t.name} {isActive && <span className="text-[var(--cl-pitch-bright)]">● Aktif</span>}
                         </p>
-                        <p className="text-xs text-zinc-400">
+                        <p className="text-xs text-[var(--cl-text-2)]">
                           {getFormation(t.formationId)?.name ?? t.formationId}
                           {t.customSlots ? " · Kustom" : ""}
                         </p>
@@ -805,7 +810,7 @@ export default function TacticsPage() {
                             onClick={() =>
                               applyCareer({ ...career!, activeTacticId: t.id }, `Taktik "${t.name}" diaktifkan.`)
                             }
-                            className="rounded-lg bg-pitch-500 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-pitch-400"
+                            className="rounded-md bg-[var(--cl-pitch)] px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#28c465]"
                           >
                             Aktifkan
                           </button>
@@ -819,7 +824,7 @@ export default function TacticsPage() {
                               `Taktik "${t.name}" digandakan.`,
                             );
                           }}
-                          className="rounded-lg border border-night-600 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-night-700"
+                          className="rounded-lg border border-[var(--cl-line)] px-2.5 py-1.5 text-xs font-semibold text-[var(--cl-text)] hover:bg-[var(--cl-surface-2)]"
                         >
                           Gandakan
                         </button>
@@ -882,15 +887,15 @@ export default function TacticsPage() {
                   `Taktik baru "${tactic.name}" dibuat dan diaktifkan.`,
                 );
               }}
-              className="mt-3 w-full rounded-lg border border-dashed border-pitch-500/60 px-3 py-2 text-sm font-bold text-pitch-300 transition hover:bg-pitch-500/10"
+              className="mt-3 w-full rounded-lg border border-dashed border-pitch-500/60 px-3 py-2 text-sm font-bold text-[var(--cl-pitch-bright)] transition hover:bg-pitch-500/10"
             >
               + Taktik Baru (4-3-3)
             </button>
           </section>
 
           {/* Panel slot terpilih: pemain + role */}
-          <section className="rounded-2xl border border-night-600 bg-night-800 p-4">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-400">
+          <section className="cl-card-static p-4">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
               Slot Terpilih
             </h2>
             {selectedSlotData && selectedSlot !== null ? (
@@ -899,12 +904,12 @@ export default function TacticsPage() {
                   Slot {selectedSlot + 1} · <strong>{selectedSlotData.detail}</strong> (
                   {selectedSlotData.position}) · x {selectedSlotData.x}, y {selectedSlotData.y}
                 </p>
-                <label className="block text-xs font-semibold text-zinc-400">
+                <label className="block text-xs font-semibold text-[var(--cl-text-2)]">
                   Pemain
                   <select
                     value={selectedPlayerId ?? ""}
                     onChange={(e) => assignPlayer(selectedSlot, e.target.value || null)}
-                    className="mt-1 w-full rounded-lg border border-night-600 bg-night-900 px-3 py-2 text-sm text-zinc-100 focus:border-pitch-400 focus:outline-none"
+                    className="cl-input mt-1 w-full"
                   >
                     <option value="">— Kosong —</option>
                     {assignable.map((p) => (
@@ -916,13 +921,13 @@ export default function TacticsPage() {
                   </select>
                 </label>
                 {selectedPlayer && (
-                  <p className="text-xs text-zinc-400">
+                  <p className="text-xs text-[var(--cl-text-2)]">
                     Kebugaran {selectedPlayer.fitness} · Moral {selectedPlayer.morale} ·
                     Ketajaman {selectedPlayer.sharpness}
                     {selectedPlayer.provenance.isSimulated && " · Atribut adalah estimasi game."}
                   </p>
                 )}
-                <label className="block text-xs font-semibold text-zinc-400">
+                <label className="block text-xs font-semibold text-[var(--cl-text-2)]">
                   Role
                   <select
                     value={selectedRoleId ?? ""}
@@ -932,7 +937,7 @@ export default function TacticsPage() {
                         roles: { ...activeTactic.roles, [selectedSlot]: e.target.value },
                       })
                     }
-                    className="mt-1 w-full rounded-lg border border-night-600 bg-night-900 px-3 py-2 text-sm text-zinc-100 focus:border-pitch-400 focus:outline-none"
+                    className="cl-input mt-1 w-full"
                   >
                     {ROLES.map((r) => {
                       const score =
@@ -951,16 +956,16 @@ export default function TacticsPage() {
                   </select>
                 </label>
                 {selectedRole && (
-                  <div className="rounded-xl bg-night-900 p-3">
+                  <div className="rounded-xl bg-[var(--cl-surface-2)] p-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-bold">{selectedRole.name}</p>
                       {selectedSuitability !== null ? (
                         <span
                           className={`rounded-full px-2.5 py-1 text-xs font-bold ${
                             selectedSuitability >= 80
-                              ? "bg-pitch-500/20 text-pitch-300"
+                              ? "bg-pitch-500/20 text-[var(--cl-pitch-bright)]"
                               : selectedSuitability >= 65
-                                ? "bg-pitch-500/10 text-pitch-200"
+                                ? "bg-pitch-500/10 text-[var(--cl-pitch-bright)]"
                                 : selectedSuitability >= 50
                                   ? "bg-amber-400/20 text-amber-300"
                                   : "bg-red-500/20 text-red-300"
@@ -969,15 +974,15 @@ export default function TacticsPage() {
                           {selectedSuitability} · {suitabilityLabel(selectedSuitability)}
                         </span>
                       ) : (
-                        <span className="rounded-full bg-night-700 px-2.5 py-1 text-xs font-semibold text-zinc-400">
+                        <span className="rounded-full bg-[var(--cl-surface-2)] px-2.5 py-1 text-xs font-semibold text-[var(--cl-text-2)]">
                           Pilih pemain untuk melihat kecocokan
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 text-sm leading-relaxed text-zinc-300">
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--cl-text-2)]">
                       {selectedRole.description}
                     </p>
-                    <p className="mt-2 text-xs text-zinc-400">
+                    <p className="mt-2 text-xs text-[var(--cl-text-2)]">
                       Atribut kunci:{" "}
                       {selectedRole.keyAttributes
                         .map((a) =>
@@ -985,7 +990,7 @@ export default function TacticsPage() {
                         )
                         .join(" · ")}
                     </p>
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <p className="mt-1 text-xs text-[var(--cl-text-3)]">
                       Posisi cocok: {selectedRole.suitableDetails.join(", ")}
                     </p>
                   </div>
@@ -994,7 +999,7 @@ export default function TacticsPage() {
                 {/* Instruksi individu */}
                 {selectedPlayer && (
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-400">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
                       Instruksi Individu — {shortName(selectedPlayer.name)}
                     </h3>
                     <div className="mt-2 flex flex-wrap gap-2">
@@ -1008,7 +1013,7 @@ export default function TacticsPage() {
                             className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                               on
                                 ? "border-pitch-400 bg-pitch-500 text-white"
-                                : "border-night-600 bg-night-900 text-zinc-300 hover:border-pitch-500/60"
+                                : "border-[var(--cl-line)] bg-[var(--cl-surface-2)] text-[var(--cl-text-2)] hover:border-pitch-500/60"
                             }`}
                           >
                             {inst}
@@ -1020,7 +1025,7 @@ export default function TacticsPage() {
                 )}
               </div>
             ) : (
-              <p className="mt-3 text-sm text-zinc-400">
+              <p className="mt-3 text-sm text-[var(--cl-text-2)]">
                 Klik salah satu slot di lapangan untuk mengatur pemain, role, dan instruksi
                 individunya.
               </p>
@@ -1028,19 +1033,19 @@ export default function TacticsPage() {
           </section>
 
           {/* Instruksi tim */}
-          <section className="rounded-2xl border border-night-600 bg-night-800 p-4">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-400">
+          <section className="cl-card-static p-4">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
               Instruksi Tim
             </h2>
             <div className="mt-3">
-              <p className="text-xs font-semibold text-zinc-400">Filosofi (preset instruksi)</p>
+              <p className="text-xs font-semibold text-[var(--cl-text-2)]">Filosofi (preset instruksi)</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {(Object.keys(PHILOSOPHY_LABELS) as PhilosophyId[]).map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => applyPhilosophy(p)}
-                    className="rounded-full border border-night-600 bg-night-900 px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-pitch-400 hover:text-pitch-200"
+                    className="rounded-full border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:border-pitch-400 hover:text-[var(--cl-pitch-bright)]"
                   >
                     {PHILOSOPHY_LABELS[p]}
                   </button>
@@ -1143,11 +1148,11 @@ export default function TacticsPage() {
           </section>
 
           {/* Tambah pemain manual */}
-          <section className="rounded-2xl border border-night-600 bg-night-800 p-4">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-400">
+          <section className="cl-card-static p-4">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
               Pemain Manual (SIMULASI)
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+            <p className="mt-2 text-xs leading-relaxed text-[var(--cl-text-2)]">
               Database pemain dunia (Impl-1) belum tersedia — sementara itu kamu bisa
               menambahkan pemain dengan data yang kamu isi sendiri untuk menguji editor
               taktik. Pemain manual ditandai SIMULASI dan bukan data resmi.
@@ -1157,13 +1162,13 @@ export default function TacticsPage() {
                 value={manualName}
                 onChange={(e) => setManualName(e.target.value)}
                 placeholder="Nama pemain"
-                className="w-full rounded-lg border border-night-600 bg-night-900 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-pitch-400 focus:outline-none"
+                className="cl-input w-full"
               />
               <div className="flex gap-2">
                 <select
                   value={manualDetail}
                   onChange={(e) => setManualDetail(e.target.value)}
-                  className="flex-1 rounded-lg border border-night-600 bg-night-900 px-3 py-2 text-sm text-zinc-100 focus:border-pitch-400 focus:outline-none"
+                  className="cl-input flex-1"
                 >
                   {DETAIL_OPTIONS.map((d) => (
                     <option key={d} value={d}>
@@ -1171,7 +1176,7 @@ export default function TacticsPage() {
                     </option>
                   ))}
                 </select>
-                <label className="flex items-center gap-2 text-xs text-zinc-400">
+                <label className="flex items-center gap-2 text-xs text-[var(--cl-text-2)]">
                   OVR
                   <input
                     type="number"
@@ -1179,14 +1184,14 @@ export default function TacticsPage() {
                     max={99}
                     value={manualOverall}
                     onChange={(e) => setManualOverall(Number(e.target.value) || 70)}
-                    className="w-16 rounded-lg border border-night-600 bg-night-900 px-2 py-2 text-sm text-zinc-100 focus:border-pitch-400 focus:outline-none"
+                    className="cl-input w-16 px-2"
                   />
                 </label>
               </div>
               <button
                 type="button"
                 onClick={addManualPlayer}
-                className="w-full rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-pitch-400"
+                className="cl-btn-primary w-full justify-center"
               >
                 + Tambah Pemain Manual
               </button>
@@ -1226,8 +1231,8 @@ function InstructionGroup({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mt-4 border-t border-night-600 pt-3">
-      <h3 className="text-xs font-bold uppercase tracking-wide text-pitch-300">{title}</h3>
+    <div className="mt-4 border-t border-[var(--cl-line)] pt-3">
+      <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--cl-pitch-bright)]">{title}</h3>
       <div className="mt-2 space-y-2">{children}</div>
     </div>
   );
@@ -1246,11 +1251,11 @@ function SelectField({
 }) {
   return (
     <label className="flex items-center justify-between gap-3 text-sm">
-      <span className="text-zinc-300">{label}</span>
+      <span className="text-[var(--cl-text-2)]">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-night-600 bg-night-900 px-2 py-1.5 text-sm text-zinc-100 focus:border-pitch-400 focus:outline-none"
+        className="cl-input px-2 py-1.5"
       >
         {options.map((o) => (
           <option key={o} value={o}>
@@ -1273,14 +1278,14 @@ function ToggleField({
 }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
-      <span className="text-zinc-300">{label}</span>
+      <span className="text-[var(--cl-text-2)]">{label}</span>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-          checked ? "bg-pitch-500" : "bg-night-600"
+          checked ? "bg-pitch-500" : "bg-[var(--cl-surface-3)]"
         }`}
       >
         <span

@@ -33,19 +33,19 @@ function emptyLineup(): LineupDraft {
 }
 
 function conditionTone(value: number): string {
-  if (value >= 70) return "text-pitch-400";
+  if (value >= 70) return "text-[var(--cl-pitch-bright)]";
   if (value >= 45) return "text-amber-400";
   return "text-red-400";
 }
 
 const btnPrimary =
-  "rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-night-900 transition hover:bg-pitch-400 disabled:cursor-not-allowed disabled:opacity-40";
+  "cl-btn-primary disabled:cursor-not-allowed disabled:opacity-40";
 const btnSecondary =
-  "rounded-lg border border-night-600 px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-night-700 disabled:cursor-not-allowed disabled:opacity-40";
+  "cl-btn-ghost disabled:cursor-not-allowed disabled:opacity-40";
 const btnSmall =
-  "rounded-md bg-pitch-500 px-2.5 py-1.5 text-xs font-bold text-night-900 transition hover:bg-pitch-400 disabled:cursor-not-allowed disabled:opacity-40";
+  "rounded-md bg-[var(--cl-pitch)] px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#28c465] disabled:cursor-not-allowed disabled:opacity-40";
 const btnSmallGhost =
-  "rounded-md border border-night-600 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-night-700 disabled:cursor-not-allowed disabled:opacity-40";
+  "rounded-md border border-[var(--cl-line-strong)] px-2.5 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:bg-[var(--cl-surface-2)] disabled:cursor-not-allowed disabled:opacity-40";
 
 export default function SquadPage() {
   // Karier dimuat di useEffect (bukan di initializer useState) supaya render
@@ -132,9 +132,10 @@ export default function SquadPage() {
 
   if (!mounted) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-black text-white">Memuat Skuad…</h1>
-        <p className="mt-3 text-zinc-300">
+      <main className="cl-fade-up mx-auto max-w-3xl px-4 py-10">
+        <p className="cl-eyebrow">Skuad</p>
+        <h1 className="cl-display mt-2 text-4xl">Memuat Skuad…</h1>
+        <p className="mt-3 text-[var(--cl-text-2)]">
           Memuat data karier dan skuad klub Anda.
         </p>
       </main>
@@ -143,14 +144,15 @@ export default function SquadPage() {
 
   if (!career) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-black text-white">Belum Ada Karier</h1>
-        <p className="mt-3 text-zinc-300">
+      <main className="cl-fade-up mx-auto max-w-3xl px-4 py-10">
+        <p className="cl-eyebrow">Skuad</p>
+        <h1 className="cl-display mt-2 text-4xl">Belum Ada Karier</h1>
+        <p className="mt-3 text-[var(--cl-text-2)]">
           Anda belum memulai karier sebagai pelatih, jadi belum ada skuad yang
           bisa dikelola. Skuad muncul setelah Anda membuat pelatih dan
           menandatangani kontrak dengan sebuah klub.
         </p>
-        <p className="mt-2 text-sm text-zinc-400">
+        <p className="mt-2 text-sm text-[var(--cl-text-2)]">
           Langkahnya: buat identitas pelatih di Manager Creator, pilih liga
           dan klub, lalu tanda tangani kontrak. Setelah itu skuad klub Anda
           tampil di halaman ini.
@@ -158,13 +160,13 @@ export default function SquadPage() {
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
             href="/creator"
-            className="rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+            className="cl-btn-primary"
           >
             Buat Pelatih &amp; Mulai Karier
           </Link>
           <Link
             href="/players"
-            className="rounded-lg border border-night-600 px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-night-700"
+            className="cl-btn-ghost"
           >
             Jelajahi Database Pemain
           </Link>
@@ -273,11 +275,12 @@ export default function SquadPage() {
     lineup[i] ? squadById.get(lineup[i] as string) : undefined;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
+    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black text-white">Skuad — {club?.name ?? "Klub tidak ditemukan"}</h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="cl-eyebrow">Skuad · {club?.name ?? "Klub"} · {formation.name}</p>
+          <h1 className="cl-display text-4xl sm:text-[2.75rem]">Skuad — {club?.name ?? "Klub tidak ditemukan"}</h1>
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
             {club
               ? `${formation.name} · Taktik aktif: ${activeTactic?.name ?? "—"} · Musim ${career.season} · Minggu ${career.week}`
               : "Klub di kontrak Anda tidak ditemukan di database. Pilih klub lain lewat menu Karier."}
@@ -298,7 +301,7 @@ export default function SquadPage() {
       </div>
 
       {savedAt && (
-        <p className="mt-3 rounded-lg bg-pitch-500/15 px-4 py-2 text-sm font-semibold text-pitch-300" role="status">
+        <p className="mt-3 rounded-lg bg-pitch-500/15 px-4 py-2 text-sm font-semibold text-[var(--cl-pitch-bright)]" role="status">
           Lineup &amp; cadangan tersimpan pukul {savedAt}.
         </p>
       )}
@@ -321,34 +324,34 @@ export default function SquadPage() {
           ["Cadangan", String(bench.length)],
           ["Starter kebugaran rendah", lowFitness > 0 ? `${lowFitness} pemain` : "Tidak ada"],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-night-600 bg-night-800 px-4 py-3">
-            <p className="text-xs text-zinc-400">{label}</p>
-            <p className="mt-0.5 text-xl font-black tabular-nums text-white">{value}</p>
+          <div key={label} className="cl-card-static px-4 py-3">
+            <p className="cl-kpi-label">{label}</p>
+            <p className="cl-kpi-num mt-1">{value}</p>
           </div>
         ))}
       </section>
-      <p className="mt-2 text-xs text-zinc-500">
+      <p className="mt-2 text-xs text-[var(--cl-text-3)]">
         Rating adalah estimasi game. “Kebugaran rendah” = kebugaran di bawah 60 — pertimbangkan istirahat atau ganti pemain lewat menu Latihan.
       </p>
 
       {squadLoading ? (
-        <div className="mt-5 rounded-xl border border-night-600 bg-night-800 p-8 text-center">
+        <div className="mt-5 cl-card-static p-8 text-center">
           <p className="text-lg font-bold text-white">Memuat skuad…</p>
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mt-2 text-sm text-[var(--cl-text-2)]">
             Data pemain {club?.name ?? "klub Anda"} sedang dimuat dari database
             musim 2026/27.
           </p>
         </div>
       ) : squad.length === 0 ? (
-        <div className="mt-5 rounded-xl border border-night-600 bg-night-800 p-8 text-center">
+        <div className="mt-5 cl-card-static p-8 text-center">
           <p className="text-lg font-bold text-white">Skuad klub ini kosong di database</p>
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mt-2 text-sm text-[var(--cl-text-2)]">
             Klub {club?.name ?? "ini"} belum memiliki data pemain terverifikasi
             musim 2026/27. Pilih klub lain lewat menu Karier, atau tunggu
             pembaruan data riset — kekurangan data tidak diisi dengan pemain
             karangan.
           </p>
-          <Link href="/career" className="mt-4 inline-block rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-night-900">
+          <Link href="/career" className="cl-btn-primary mt-4">
             Pilih Klub Lain
           </Link>
         </div>
@@ -356,10 +359,10 @@ export default function SquadPage() {
         <div className="mt-5 grid gap-5 lg:grid-cols-5">
           {/* Lapangan + lineup */}
           <section className="lg:col-span-3">
-            <div className="rounded-xl border border-night-600 bg-night-800 p-4">
+            <div className="cl-card-static p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-bold text-white">Starting XI — {formation.name}</h2>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-[var(--cl-text-2)]">
                   {selectedSlot === null
                     ? "Klik slot di lapangan untuk memilihnya, lalu pilih pemain dari daftar."
                     : `Slot ${selectedSlot + 1} (${slots[selectedSlot].detail}) dipilih — pilih pemain dari daftar untuk memasangnya.`}
@@ -394,8 +397,8 @@ export default function SquadPage() {
                         isSelected
                           ? "bg-amber-400 text-night-900 ring-2 ring-white"
                           : p
-                            ? "bg-night-900/90 text-white ring-1 ring-pitch-400 hover:ring-2 hover:ring-pitch-300"
-                            : "bg-night-900/70 text-zinc-300 ring-1 ring-dashed ring-white/60 hover:bg-night-900"
+                            ? "bg-[var(--cl-surface-2)]/90 text-white ring-1 ring-pitch-400 hover:ring-2 hover:ring-pitch-300"
+                            : "bg-[var(--cl-surface-2)]/70 text-[var(--cl-text-2)] ring-1 ring-dashed ring-white/60 hover:bg-[var(--cl-surface-2)]"
                       }`}
                       style={{ left: `${slot.x}%`, top: `${100 - slot.y}%`, minWidth: 76 }}
                       aria-label={`Slot ${i + 1} ${slot.detail}${p ? `: ${p.name}` : " (kosong)"}`}
@@ -423,8 +426,8 @@ export default function SquadPage() {
 
               {/* Slot terpilih */}
               {selectedSlot !== null && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-night-700 px-3 py-2">
-                  <p className="text-sm text-zinc-200">
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
+                  <p className="text-sm text-[var(--cl-text)]">
                     Slot {selectedSlot + 1} — {slots[selectedSlot].detail} (
                     {POSITION_LABELS[slots[selectedSlot].position]})
                     {slotPlayer(selectedSlot)
@@ -451,12 +454,12 @@ export default function SquadPage() {
             </div>
 
             {/* Bangku cadangan */}
-            <div className="mt-5 rounded-xl border border-night-600 bg-night-800 p-4">
+            <div className="mt-5 cl-card-static p-4">
               <h2 className="text-lg font-bold text-white">
                 Bangku Cadangan ({bench.length})
               </h2>
               {bench.length === 0 ? (
-                <p className="mt-2 text-sm text-zinc-400">
+                <p className="mt-2 text-sm text-[var(--cl-text-2)]">
                   Belum ada pemain cadangan. Cadangan dipilih dari daftar
                   skuad di kanan — klik “Cadangkan” pada pemain yang tidak
                   masuk starting XI.
@@ -468,13 +471,13 @@ export default function SquadPage() {
                     if (!p) return null;
                     const cond = effectiveCondition(p, career.playerDevelopment[id]);
                     return (
-                      <li key={id} className="flex items-center gap-3 rounded-lg bg-night-700 px-3 py-2">
+                      <li key={id} className="flex items-center gap-3 rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
                         <PlayerAvatar name={p.name} position={p.position} size={36} />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-bold text-white">
                             {p.name} · {p.detail}
                           </p>
-                          <p className="text-xs text-zinc-400">
+                          <p className="text-xs text-[var(--cl-text-2)]">
                             OVR {p.overall} · Kebugaran {cond.fitness} · Moral {cond.morale}
                           </p>
                         </div>
@@ -491,20 +494,20 @@ export default function SquadPage() {
 
           {/* Daftar skuad */}
           <section className="lg:col-span-2">
-            <div className="rounded-xl border border-night-600 bg-night-800 p-4">
+            <div className="cl-card-static p-4">
               <h2 className="text-lg font-bold text-white">
                 Daftar Skuad ({filteredSquad.length} dari {squad.length})
               </h2>
               <div className="mt-3 flex gap-2">
                 <input
                   type="search"
-                  className="min-w-0 flex-1 rounded-lg border border-night-600 bg-night-700 px-3 py-2 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-pitch-500"
+                  className="cl-input min-w-0 flex-1"
                   placeholder="Cari nama pemain…"
                   value={squadQuery}
                   onChange={(e) => setSquadQuery(e.target.value)}
                 />
                 <select
-                  className="rounded-lg border border-night-600 bg-night-700 px-2 py-2 text-sm text-white outline-none focus:border-pitch-500"
+                  className="cl-input"
                   value={squadFilter}
                   onChange={(e) => setSquadFilter(e.target.value as PositionCode | "")}
                   aria-label="Filter posisi"
@@ -517,7 +520,7 @@ export default function SquadPage() {
                 </select>
               </div>
               {filteredSquad.length === 0 ? (
-                <p className="mt-4 text-sm text-zinc-400">
+                <p className="mt-4 text-sm text-[var(--cl-text-2)]">
                   Tidak ada pemain skuad yang cocok dengan pencarian/filter ini.
                   Hapus kata kunci atau ubah filter posisi.
                 </p>
@@ -533,8 +536,8 @@ export default function SquadPage() {
                         key={p.id}
                         className={`rounded-lg border px-3 py-2 ${
                           selectedPlayerId === p.id
-                            ? "border-pitch-500 bg-night-700"
-                            : "border-night-600 bg-night-700/60"
+                            ? "border-pitch-500 bg-[var(--cl-surface-2)]"
+                            : "border-[var(--cl-line)] bg-[var(--cl-surface-2)]"
                         }`}
                       >
                         <button
@@ -548,18 +551,18 @@ export default function SquadPage() {
                               {p.name}
                               {p.number !== null ? ` #${p.number}` : ""}
                             </span>
-                            <span className="block text-xs text-zinc-400">
+                            <span className="block text-xs text-[var(--cl-text-2)]">
                               {p.detail} · OVR {p.overall} · Pot {p.potential} · {formatAge(p.age)}
                             </span>
                             <span className="block text-xs">
                               <span className={conditionTone(cond.fitness)}>Fit {cond.fitness}</span>
-                              <span className="text-zinc-500"> · </span>
+                              <span className="text-[var(--cl-text-3)]"> · </span>
                               <span className={conditionTone(cond.morale)}>Mor {cond.morale}</span>
-                              <span className="text-zinc-500"> · </span>
+                              <span className="text-[var(--cl-text-3)]"> · </span>
                               <span className={conditionTone(cond.sharpness)}>Tajam {cond.sharpness}</span>
                             </span>
                           </span>
-                          <span className="shrink-0 rounded-md bg-night-600 px-2 py-1 text-xs font-bold text-pitch-300">
+                          <span className="shrink-0 rounded-md bg-[var(--cl-surface-3)] px-2 py-1 text-xs font-bold text-[var(--cl-pitch-bright)]">
                             {isStarter
                               ? `Starter S${slotIndex ? Number(slotIndex[0]) + 1 : ""}`
                               : isBench
@@ -589,7 +592,7 @@ export default function SquadPage() {
                           </button>
                           <Link
                             href={`/players/${encodeURIComponent(p.id)}`}
-                            className="rounded-md border border-night-600 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-night-700"
+                            className="rounded-md border border-[var(--cl-line)] px-2.5 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:bg-[var(--cl-surface-2)]"
                           >
                             Profil Lengkap
                           </Link>
@@ -603,11 +606,11 @@ export default function SquadPage() {
 
             {/* Detail pemain terpilih */}
             {selectedPlayer && selectedAttrs && selectedCondition && (
-              <div className="mt-5 rounded-xl border border-night-600 bg-night-800 p-4">
+              <div className="mt-5 cl-card-static p-4">
                 <h3 className="text-base font-bold text-white">
                   {selectedPlayer.name} — Atribut Efektif
                 </h3>
-                <p className="mt-0.5 text-xs text-zinc-400">
+                <p className="mt-0.5 text-xs text-[var(--cl-text-2)]">
                   Atribut efektif = dasar + kenaikan latihan. Nilai adalah
                   estimasi game; angka +hijau adalah kenaikan dari latihan.
                 </p>
@@ -616,26 +619,26 @@ export default function SquadPage() {
                     ["passing", "finishing", "tackling", "pace", "stamina", "decisions"] as const
                   ).map((k) => (
                     <div key={k} className="flex items-center gap-3">
-                      <span className="w-36 truncate text-sm text-zinc-300">{ATTRIBUTE_LABELS[k]}</span>
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-night-600">
+                      <span className="w-36 truncate text-sm text-[var(--cl-text-2)]">{ATTRIBUTE_LABELS[k]}</span>
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--cl-surface-3)]">
                         <div className="h-full rounded-full bg-pitch-500" style={{ width: `${selectedAttrs[k]}%` }} />
                       </div>
                       <span className="w-8 text-right text-sm font-bold tabular-nums text-white">{selectedAttrs[k]}</span>
                       {selectedGains[k] ? (
-                        <span className="w-8 text-right text-xs font-bold text-pitch-400">+{selectedGains[k]}</span>
+                        <span className="w-8 text-right text-xs font-bold text-[var(--cl-pitch-bright)]">+{selectedGains[k]}</span>
                       ) : (
                         <span className="w-8" />
                       )}
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-sm text-zinc-300">
+                <p className="mt-3 text-sm text-[var(--cl-text-2)]">
                   Kebugaran {selectedCondition.fitness} · Moral {selectedCondition.morale} · Ketajaman {selectedCondition.sharpness}
                   {selectedDev?.injuryWeeksLeft ? ` · Cedera ${selectedDev.injuryWeeksLeft} minggu lagi` : " · Fit"}
                 </p>
                 <Link
                   href={`/players/${encodeURIComponent(selectedPlayer.id)}`}
-                  className="mt-3 inline-block rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+                  className="cl-btn-primary mt-3"
                 >
                   Lihat Profil &amp; Rekomendasi Latihan
                 </Link>

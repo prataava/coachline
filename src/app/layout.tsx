@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Nav from "@/components/Nav";
 import "./globals.css";
 
@@ -8,6 +8,10 @@ export const metadata: Metadata = {
     "Simulasi kehidupan pelatih sepak bola profesional: bangun karier, atur taktik, latih skuad, dan menangkan pertandingan.",
 };
 
+export const viewport: Viewport = {
+  themeColor: "#070b09",
+};
+
 export default function RootLayout({
   children,
 }: {
@@ -15,7 +19,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id">
-      <body className="min-h-screen bg-night-900 text-zinc-100 antialiased">
+      <body className="min-h-screen antialiased">
         <Nav />
         {children}
       </body>

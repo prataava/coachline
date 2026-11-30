@@ -122,25 +122,26 @@ export default function CareerPage() {
       clubs.find((c) => c.id === existing.contract.clubId)?.name ??
       existing.contract.clubId;
     return (
-      <main className="mx-auto max-w-4xl px-4 py-8">
-        <h1 className="text-3xl font-black">Karier Saya</h1>
+      <main className="cl-fade-up mx-auto max-w-4xl px-4 py-8">
+        <p className="cl-eyebrow">Karier Aktif</p>
+        <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Karier Saya</h1>
         <div className="mt-6 rounded-2xl border border-pitch-500/40 bg-pitch-500/10 p-5">
-          <p className="text-sm text-zinc-300">Pelatih</p>
+          <p className="text-sm text-[var(--cl-text-2)]">Pelatih</p>
           <p className="text-xl font-black">{existing.manager.name}</p>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
             {clubName} · Musim {existing.season} · Minggu {existing.week}
           </p>
           <dl className="mt-4 grid gap-2 sm:grid-cols-3">
-            <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-              <dt className="text-xs text-zinc-500">Gaji / tahun</dt>
+            <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+              <dt className="text-xs text-[var(--cl-text-3)]">Gaji / tahun</dt>
               <dd className="font-bold">{formatEur(existing.contract.salaryPerYear)}</dd>
             </div>
-            <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-              <dt className="text-xs text-zinc-500">Target liga</dt>
+            <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+              <dt className="text-xs text-[var(--cl-text-3)]">Target liga</dt>
               <dd className="font-bold">{existing.contract.leagueTarget}</dd>
             </div>
-            <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-              <dt className="text-xs text-zinc-500">Durasi kontrak</dt>
+            <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+              <dt className="text-xs text-[var(--cl-text-3)]">Durasi kontrak</dt>
               <dd className="font-bold">{existing.contract.durationYears} tahun</dd>
             </div>
           </dl>
@@ -148,7 +149,7 @@ export default function CareerPage() {
             <button
               type="button"
               onClick={() => router.push("/squad")}
-              className="rounded-xl bg-pitch-500 px-6 py-2.5 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+              className="cl-btn-primary"
             >
               Lanjutkan ke Skuad
             </button>
@@ -164,7 +165,7 @@ export default function CareerPage() {
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold text-zinc-200 transition hover:bg-night-700"
+                  className="cl-btn-ghost"
                 >
                   Batal
                 </button>
@@ -185,22 +186,23 @@ export default function CareerPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-black">Pilih Karier</h1>
-      <p className="mt-1 text-sm text-zinc-400">
+    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-8">
+      <p className="cl-eyebrow">Karier · Pilih Klub</p>
+      <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Pilih Karier</h1>
+      <p className="mt-1 text-sm text-[var(--cl-text-2)]">
         Pilih liga dan klub, pelajari target dewan, lalu tandatangani kontrakmu.
       </p>
 
       {!manager && (
         <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-5">
           <p className="font-bold text-amber-300">Kamu belum membuat pelatih.</p>
-          <p className="mt-1 text-sm text-zinc-300">
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
             Buat dulu identitas pelatihmu di Manager Creator sebelum memilih klub.
           </p>
           <button
             type="button"
             onClick={() => router.push("/creator")}
-            className="mt-4 rounded-xl bg-pitch-500 px-6 py-2.5 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+            className="cl-btn-primary mt-4"
           >
             Buka Manager Creator
           </button>
@@ -208,8 +210,8 @@ export default function CareerPage() {
       )}
 
       {manager && (
-        <div className="mt-6 rounded-2xl border border-white/10 bg-night-800/70 p-4">
-          <p className="text-sm text-zinc-400">
+        <div className="mt-6 cl-card-static p-4">
+          <p className="text-sm text-[var(--cl-text-2)]">
             Melatih sebagai{" "}
             <span className="font-bold text-white">{manager.name}</span> ·{" "}
             {manager.license} · Reputasi {manager.reputation} ·{" "}
@@ -221,7 +223,7 @@ export default function CareerPage() {
       {loadError && (
         <div className="mt-6 rounded-2xl border border-red-400/40 bg-red-500/10 p-5">
           <p className="font-bold text-red-300">Data liga gagal dimuat.</p>
-          <p className="mt-1 text-sm text-zinc-300">{loadError}</p>
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">{loadError}</p>
           <button
             type="button"
             onClick={() => {
@@ -239,7 +241,7 @@ export default function CareerPage() {
                   ),
                 );
             }}
-            className="mt-4 rounded-xl bg-pitch-500 px-6 py-2.5 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+            className="cl-btn-primary mt-4"
           >
             Coba Lagi
           </button>
@@ -247,9 +249,9 @@ export default function CareerPage() {
       )}
 
       {!loadError && leagues.length === 0 && (
-        <div className="mt-6 rounded-2xl border border-white/10 bg-night-800/70 p-5">
+        <div className="mt-6 cl-card-static p-5">
           <p className="font-bold">Memuat database liga…</p>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
             Daftar liga dan klub dunia (musim 2026/27) sedang dimuat. Setelah
             tersedia, daftar klub akan muncul di sini dan kamu bisa langsung
             memilih klub serta menandatangani kontrak.
@@ -261,12 +263,12 @@ export default function CareerPage() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1fr]">
           {/* Pilih liga + klub */}
           <section>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400" htmlFor="liga">
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--cl-text-2)]" htmlFor="liga">
               Liga
             </label>
             <select
               id="liga"
-              className="w-full rounded-xl border border-white/10 bg-night-800 px-3 py-2.5 text-sm outline-none focus:border-pitch-500"
+              className="w-full rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface)] px-3 py-2.5 text-sm outline-none focus:border-[var(--cl-pitch-bright)]"
               value={leagueId}
               onChange={(e) => pickLeague(e.target.value)}
             >
@@ -280,7 +282,7 @@ export default function CareerPage() {
 
             <ul className="mt-4 grid gap-2">
               {filteredClubs.length === 0 && (
-                <li className="rounded-xl border border-white/10 p-4 text-sm text-zinc-400">
+                <li className="rounded-xl border border-[var(--cl-line)] p-4 text-sm text-[var(--cl-text-2)]">
                   Tidak ada klub untuk pilihan ini.
                 </li>
               )}
@@ -295,26 +297,26 @@ export default function CareerPage() {
                       className={`w-full rounded-xl border p-4 text-left transition ${
                         active
                           ? "border-pitch-400 bg-pitch-500/10"
-                          : "border-white/10 hover:border-white/30"
+                          : "border-[var(--cl-line)] hover:border-[var(--cl-line-strong)]"
                       }`}
                     >
                       <span className="flex items-center justify-between gap-2">
                         <span className="font-bold">{club.name}</span>
-                        <span className="rounded-lg bg-night-700 px-2 py-1 text-xs font-semibold">
+                        <span className="rounded-lg bg-[var(--cl-surface-2)] px-2 py-1 text-xs font-semibold">
                           Rep. {club.reputation}
                         </span>
                       </span>
-                      <span className="mt-1 block text-xs text-zinc-400">
+                      <span className="mt-1 block text-xs text-[var(--cl-text-2)]">
                         {club.stadium} · {club.country}
                       </span>
                       <span className="mt-2 flex flex-wrap gap-2 text-xs">
-                        <span className="rounded-md bg-white/5 px-2 py-1">
+                        <span className="rounded-md bg-[var(--cl-surface-2)] px-2 py-1">
                           Keuangan: {financeLabel(club.finances)} ({club.finances})
                         </span>
-                        <span className="rounded-md bg-white/5 px-2 py-1">
+                        <span className="rounded-md bg-[var(--cl-surface-2)] px-2 py-1">
                           Fasilitas: {club.facilities}
                         </span>
-                        <span className="rounded-md bg-white/5 px-2 py-1">
+                        <span className="rounded-md bg-[var(--cl-surface-2)] px-2 py-1">
                           Target: {club.boardTarget}
                         </span>
                       </span>
@@ -328,46 +330,46 @@ export default function CareerPage() {
           {/* Detail klub + kontrak */}
           <section>
             {!selectedClub && (
-              <div className="rounded-2xl border border-white/10 bg-night-800/70 p-5 text-sm text-zinc-400">
+              <div className="cl-card-static p-5 text-sm text-[var(--cl-text-2)]">
                 Pilih sebuah klub untuk melihat detail dan kontrak yang ditawarkan.
               </div>
             )}
             {selectedClub && contract && (
-              <div className="rounded-2xl border border-white/10 bg-night-800/70 p-5">
+              <div className="cl-card-static p-5">
                 <h2 className="text-xl font-black">{selectedClub.name}</h2>
-                <p className="mt-1 text-sm text-zinc-400">
+                <p className="mt-1 text-sm text-[var(--cl-text-2)]">
                   {selectedClub.stadium} · {selectedClub.country}
                 </p>
                 <dl className="mt-4 grid gap-2 sm:grid-cols-2">
-                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">Reputasi klub</dt>
+                  <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">Reputasi klub</dt>
                     <dd className="font-bold">{selectedClub.reputation}</dd>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">Kondisi finansial</dt>
+                  <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">Kondisi finansial</dt>
                     <dd className="font-bold">
                       {financeLabel(selectedClub.finances)} ({selectedClub.finances})
                     </dd>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">Fasilitas latihan</dt>
+                  <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">Fasilitas latihan</dt>
                     <dd className="font-bold">{selectedClub.facilities}</dd>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">Rival utama</dt>
+                  <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">Rival utama</dt>
                     <dd className="font-bold">{selectedClub.rival}</dd>
                   </div>
                 </dl>
                 <p className="mt-3 text-sm">
-                  <span className="text-zinc-500">Target dewan: </span>
+                  <span className="text-[var(--cl-text-3)]">Target dewan: </span>
                   <span className="font-semibold">{boardTargetFor(selectedClub)}</span>
                 </p>
 
-                <h3 className="mt-5 text-sm font-bold uppercase tracking-wide text-zinc-400">
+                <h3 className="mt-5 text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
                   Kontrak yang ditawarkan
                 </h3>
                 <div className="mt-2">
-                  <label className="mb-1 block text-xs font-semibold text-zinc-400" htmlFor="durasi">
+                  <label className="mb-1 block text-xs font-semibold text-[var(--cl-text-2)]" htmlFor="durasi">
                     Durasi kontrak
                   </label>
                   <div className="flex gap-2" role="group" aria-label="Durasi kontrak">
@@ -380,7 +382,7 @@ export default function CareerPage() {
                         className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
                           duration === y
                             ? "bg-pitch-500 text-night-900"
-                            : "border border-white/15 text-zinc-300 hover:bg-night-700"
+                            : "border border-[var(--cl-line-strong)] text-[var(--cl-text-2)] hover:bg-[var(--cl-surface-2)]"
                         }`}
                       >
                         {y} tahun
@@ -389,35 +391,35 @@ export default function CareerPage() {
                   </div>
                 </div>
                 <dl className="mt-3 grid gap-2">
-                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">Gaji per tahun</dt>
-                    <dd className="text-lg font-black text-pitch-400">{formatEur(contract.salaryPerYear)}</dd>
+                  <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">Gaji per tahun</dt>
+                    <dd className="text-lg font-black text-[var(--cl-pitch-bright)]">{formatEur(contract.salaryPerYear)}</dd>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">Target liga</dt>
+                  <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">Target liga</dt>
                     <dd className="font-semibold">{contract.leagueTarget}</dd>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">Target piala</dt>
+                  <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">Target piala</dt>
                     <dd className="font-semibold">{contract.cupTarget}</dd>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">Target pemain muda</dt>
+                  <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">Target pemain muda</dt>
                     <dd className="font-semibold">{contract.youthTarget}</dd>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">Bonus</dt>
+                  <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">Bonus</dt>
                     <dd className="text-sm font-semibold">{contract.bonus}</dd>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">Klausul pemutusan</dt>
+                  <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">Klausul pemutusan</dt>
                     <dd className="text-sm font-semibold">{contract.releaseClause}</dd>
                   </div>
                 </dl>
                 <button
                   type="button"
                   onClick={signContract}
-                  className="mt-5 w-full rounded-xl bg-pitch-500 px-6 py-3 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+                  className="cl-btn-primary mt-5 w-full justify-center"
                 >
                   Tandatangani Kontrak
                 </button>

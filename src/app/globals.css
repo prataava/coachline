@@ -2,17 +2,388 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   COACHLINE — "Touchline" design system (Gelombang 1, Phase 2)
+   Token hidup di sini (--cl-*) agar semua halaman memakainya
+   tanpa mengubah tailwind.config.ts. Palet Tailwind lama
+   (pitch / night) tetap valid; token ini membungkusnya.
+   ============================================================ */
+
 :root {
   color-scheme: dark;
+
+  /* Permukaan — hijau-hitam malam pertandingan, bukan hitam murni */
+  --cl-bg: #070b09;
+  --cl-surface: #0e1512;
+  --cl-surface-2: #141d18;
+  --cl-surface-3: #1a2620;
+  --cl-line: rgba(255, 255, 255, 0.08);
+  --cl-line-strong: rgba(255, 255, 255, 0.16);
+
+  /* Teks */
+  --cl-text: #f2f7f3;
+  --cl-text-2: #a7b8ad;
+  --cl-text-3: #6f8177;
+
+  /* Aksen — SATU aksen aksi (hijau stadion); emas hanya rating/trofi */
+  --cl-pitch: #22b45c;
+  --cl-pitch-bright: #4ade80;
+  --cl-pitch-deep: #0c612c;
+  --cl-gold: #e8b93e;
+
+  /* Semantik */
+  --cl-win: #4ade80;
+  --cl-draw: #a7b8ad;
+  --cl-loss: #f87171;
+  --cl-warn: #fbbf24;
+  --cl-chalk: rgba(255, 255, 255, 0.92);
+
+  /* Tipografi */
+  --font-display: "Arial Narrow", "Helvetica Neue Condensed", "Segoe UI",
+    system-ui, sans-serif;
+  --font-sans: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+
+  /* Motion */
+  --cl-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --cl-fast: 160ms;
 }
 
 html,
 body {
-  background-color: #0a0f0d;
-  color: #f4f4f5;
+  background-color: var(--cl-bg);
+  color: var(--cl-text);
+}
+
+/* Cahaya lampu sorot yang sangat hemat: hanya di atas halaman. */
+body {
+  background-image: radial-gradient(
+    900px 420px at 50% -180px,
+    rgba(34, 180, 92, 0.14),
+    transparent 70%
+  );
+  background-repeat: no-repeat;
 }
 
 ::selection {
-  background-color: #16a34a;
+  background-color: var(--cl-pitch);
   color: #ffffff;
+}
+
+/* Scrollbar gelap yang menyatu */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--cl-surface-3);
+  border-radius: 999px;
+  border: 2px solid var(--cl-bg);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cl-pitch-bright);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@layer components {
+  /* ---- Kartu "kaca stadion" ---- */
+  .cl-card {
+    display: block;
+    border: 1px solid var(--cl-line);
+    border-radius: 16px;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.03),
+      rgba(255, 255, 255, 0) 40%
+    ),
+    var(--cl-surface);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.04),
+      0 12px 32px -16px rgba(0, 0, 0, 0.7);
+    transition:
+      transform var(--cl-fast) var(--cl-ease),
+      border-color var(--cl-fast) var(--cl-ease),
+      box-shadow var(--cl-fast) var(--cl-ease),
+      background-color var(--cl-fast) var(--cl-ease);
+  }
+  a.cl-card:hover,
+  button.cl-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--cl-line-strong);
+    background-color: var(--cl-surface-2);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.05),
+      0 18px 40px -16px rgba(0, 0, 0, 0.8);
+  }
+  .cl-card-static {
+    border: 1px solid var(--cl-line);
+    border-radius: 16px;
+    background: var(--cl-surface);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.04),
+      0 12px 32px -16px rgba(0, 0, 0, 0.7);
+  }
+
+  /* ---- Label seksi (eyebrow) ---- */
+  .cl-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cl-pitch-bright);
+  }
+
+  /* ---- Tombol ---- */
+  .cl-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 10px;
+    background-color: var(--cl-pitch);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.95rem;
+    padding: 0.75rem 1.25rem;
+    box-shadow: 0 8px 24px -8px rgba(34, 180, 92, 0.55);
+    transition:
+      transform var(--cl-fast) var(--cl-ease),
+      background-color var(--cl-fast) var(--cl-ease),
+      box-shadow var(--cl-fast) var(--cl-ease);
+  }
+  .cl-btn-primary:hover {
+    background-color: #28c465;
+    box-shadow: 0 10px 28px -8px rgba(34, 180, 92, 0.7);
+  }
+  .cl-btn-primary:active {
+    transform: scale(0.98);
+  }
+  .cl-btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 10px;
+    border: 1px solid var(--cl-line-strong);
+    background-color: transparent;
+    color: var(--cl-text);
+    font-weight: 600;
+    font-size: 0.95rem;
+    padding: 0.75rem 1.25rem;
+    transition:
+      background-color var(--cl-fast) var(--cl-ease),
+      border-color var(--cl-fast) var(--cl-ease);
+  }
+  .cl-btn-ghost:hover {
+    background-color: var(--cl-surface-2);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+
+  /* ---- Chip / badge ---- */
+  .cl-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 999px;
+    border: 1px solid var(--cl-line);
+    background-color: var(--cl-surface-2);
+    color: var(--cl-text-2);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    padding: 0.25rem 0.65rem;
+    white-space: nowrap;
+  }
+  .cl-chip-gold {
+    border-color: rgba(232, 185, 62, 0.4);
+    background-color: rgba(232, 185, 62, 0.12);
+    color: var(--cl-gold);
+  }
+
+  /* ---- Tile angka kunci (papan skor) ---- */
+  /* Wadah tile KPI: membungkus .cl-kpi-num + .cl-kpi-label. */
+  .cl-kpi {
+    border: 1px solid var(--cl-line);
+    border-radius: 16px;
+    background: var(--cl-surface);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.04),
+      0 12px 32px -16px rgba(0, 0, 0, 0.7);
+    padding: 1rem 1.25rem;
+  }
+  .cl-kpi-num {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 1.9rem;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--cl-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .cl-kpi-label {
+    margin-top: 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--cl-text-3);
+  }
+
+  /* ---- Tabel data: header uppercase kecil, baris hover, angka tabular ---- */
+  .cl-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .cl-table th {
+    text-align: left;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--cl-text-3);
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--cl-line-strong);
+    white-space: nowrap;
+  }
+  .cl-table td {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--cl-line);
+    color: var(--cl-text);
+  }
+  .cl-table tbody tr:hover {
+    background-color: var(--cl-surface-3);
+  }
+  .cl-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  /* ---- Empty state: ikon + judul + ajakan, terpusat ---- */
+  .cl-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: center;
+    border: 1px dashed var(--cl-line-strong);
+    border-radius: 16px;
+    background: var(--cl-surface);
+    padding: 2.5rem 1.5rem;
+    color: var(--cl-text-2);
+  }
+  .cl-empty svg {
+    color: var(--cl-text-3);
+  }
+
+  /* ---- Papan skor: garis kapur atas/bawah ---- */
+  .cl-scoreboard {
+    border-top: 1px solid var(--cl-line);
+    border-bottom: 1px solid var(--cl-line);
+  }
+
+  /* ---- Nav ---- */
+  .cl-navlink {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    position: relative;
+    border-radius: 8px;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--cl-text-2);
+    white-space: nowrap;
+    transition:
+      color var(--cl-fast) var(--cl-ease),
+      background-color var(--cl-fast) var(--cl-ease);
+  }
+  .cl-navlink:hover {
+    color: var(--cl-text);
+    background-color: var(--cl-surface-2);
+  }
+  .cl-navlink-active {
+    color: var(--cl-text);
+    background-color: rgba(34, 180, 92, 0.12);
+  }
+  .cl-navlink-active::after {
+    content: "";
+    position: absolute;
+    left: 0.7rem;
+    right: 0.7rem;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background-color: var(--cl-pitch-bright);
+  }
+
+  /* ---- Angka tabular (tabel, rating, statistik) ---- */
+  .cl-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- Judul display (hero / papan skor) ---- */
+  .cl-display {
+    font-family: var(--font-display);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+
+  /* ---- Input gelap (dipakai Gelombang 2) ---- */
+  .cl-input {
+    border-radius: 10px;
+    border: 1px solid var(--cl-line);
+    background-color: var(--cl-surface-2);
+    color: var(--cl-text);
+    padding: 0.6rem 0.8rem;
+    font-size: 0.9rem;
+  }
+  .cl-input::placeholder {
+    color: var(--cl-text-3);
+  }
+
+  /* ---- Animasi masuk halaman ---- */
+  .cl-fade-up {
+    animation: cl-fade-up 320ms var(--cl-ease) both;
+  }
+  .cl-fade-up-1 {
+    animation-delay: 60ms;
+  }
+  .cl-fade-up-2 {
+    animation-delay: 120ms;
+  }
+  .cl-fade-up-3 {
+    animation-delay: 180ms;
+  }
+}
+
+@keyframes cl-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-fade-up,
+  .cl-fade-up-1,
+  .cl-fade-up-2,
+  .cl-fade-up-3 {
+    animation: none;
+  }
+  .cl-card,
+  .cl-btn-primary,
+  .cl-btn-ghost,
+  .cl-navlink {
+    transition: none;
+  }
 }

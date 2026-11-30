@@ -213,14 +213,14 @@ export default function CreatorPage() {
     setGraphicsQuality(q);
   }
 
-  const inputCls =
-    "w-full rounded-xl border border-white/10 bg-night-800 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-pitch-500";
-  const labelCls = "mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400";
+  const inputCls = "cl-input w-full";
+  const labelCls = "mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--cl-text-2)]";
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-black">Buat Pelatih</h1>
-      <p className="mt-1 text-sm text-zinc-400">
+    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-8">
+      <p className="cl-eyebrow">Manager Creator · Musim 2026/27</p>
+      <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Buat Pelatih</h1>
+      <p className="mt-2 text-sm text-[var(--cl-text-2)]">
         Bangun identitasmu sebagai pelatih profesional — dari penampilan sampai
         filosofi permainan.
       </p>
@@ -239,23 +239,23 @@ export default function CreatorPage() {
                 onClick={() => goTo(i)}
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition ${
                   active
-                    ? "bg-pitch-500 text-night-900"
+                    ? "bg-[var(--cl-pitch)] text-white"
                     : done
-                      ? "bg-pitch-700 text-white"
-                      : "bg-night-700 text-zinc-400"
+                      ? "bg-[var(--cl-pitch-deep)] text-white"
+                      : "bg-[var(--cl-surface-2)] text-[var(--cl-text-2)]"
                 } ${canJump ? "hover:opacity-80" : "cursor-not-allowed opacity-60"}`}
               >
                 {i + 1}
               </button>
               <span
                 className={`hidden text-sm font-semibold sm:block ${
-                  active ? "text-white" : "text-zinc-400"
+                  active ? "text-white" : "text-[var(--cl-text-2)]"
                 }`}
               >
                 {label}
               </span>
               {i < STEP_LABELS.length - 1 && (
-                <span className={`h-px flex-1 ${done ? "bg-pitch-500" : "bg-white/10"}`} />
+                <span className={`h-px flex-1 ${done ? "bg-pitch-500" : "bg-[var(--cl-line)]"}`} />
               )}
             </li>
           );
@@ -270,7 +270,7 @@ export default function CreatorPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
         {/* Panel form */}
-        <section className="rounded-2xl border border-white/10 bg-night-800/70 p-5">
+        <section className="cl-card-static p-5">
           {step === 0 && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -359,7 +359,7 @@ export default function CreatorPage() {
                         className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
                           active
                             ? "bg-pitch-500 text-night-900"
-                            : "border border-white/15 text-zinc-300 hover:bg-night-700"
+                            : "border border-[var(--cl-line-strong)] text-[var(--cl-text-2)] hover:bg-[var(--cl-surface-2)]"
                         }`}
                       >
                         {lang}
@@ -386,7 +386,7 @@ export default function CreatorPage() {
                       className={`h-10 w-10 rounded-full border-2 transition ${
                         manager.skinTone === t.value
                           ? "border-pitch-400 scale-110"
-                          : "border-white/20 hover:border-white/50"
+                          : "border-[var(--cl-line)] hover:border-[var(--cl-line-strong)]"
                       }`}
                       style={{ backgroundColor: t.value }}
                     />
@@ -405,7 +405,7 @@ export default function CreatorPage() {
                       className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
                         manager.hairStyle === h
                           ? "bg-pitch-500 text-night-900"
-                          : "border border-white/15 text-zinc-300 hover:bg-night-700"
+                          : "border border-[var(--cl-line-strong)] text-[var(--cl-text-2)] hover:bg-[var(--cl-surface-2)]"
                       }`}
                     >
                       {h}
@@ -426,7 +426,7 @@ export default function CreatorPage() {
                       className={`h-10 w-10 rounded-full border-2 transition ${
                         manager.hairColor === c.value
                           ? "border-pitch-400 scale-110"
-                          : "border-white/20 hover:border-white/50"
+                          : "border-[var(--cl-line)] hover:border-[var(--cl-line-strong)]"
                       }`}
                       style={{ backgroundColor: c.value }}
                     />
@@ -448,11 +448,11 @@ export default function CreatorPage() {
                         className={`rounded-xl border p-3 text-left transition ${
                           active
                             ? "border-pitch-400 bg-pitch-500/10"
-                            : "border-white/10 hover:border-white/30"
+                            : "border-[var(--cl-line)] hover:border-[var(--cl-line-strong)]"
                         }`}
                       >
                         <span className="block text-sm font-bold">{meta.label}</span>
-                        <span className="mt-0.5 block text-xs text-zinc-400">{meta.desc}</span>
+                        <span className="mt-0.5 block text-xs text-[var(--cl-text-2)]">{meta.desc}</span>
                       </button>
                     );
                   })}
@@ -470,14 +470,14 @@ export default function CreatorPage() {
                       className={`rounded-lg px-3 py-2 text-sm font-semibold capitalize transition ${
                         quality === q
                           ? "bg-pitch-500 text-night-900"
-                          : "border border-white/15 text-zinc-300 hover:bg-night-700"
+                          : "border border-[var(--cl-line-strong)] text-[var(--cl-text-2)] hover:bg-[var(--cl-surface-2)]"
                       }`}
                     >
                       {q}
                     </button>
                   ))}
                 </div>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-[var(--cl-text-3)]">
                   Ultra/High mengaktifkan bayangan dan detail geometri lebih tinggi.
                   Pilihan tersimpan di perangkat ini.
                 </p>
@@ -501,11 +501,11 @@ export default function CreatorPage() {
                         className={`rounded-xl border p-3 text-left transition ${
                           active
                             ? "border-pitch-400 bg-pitch-500/10"
-                            : "border-white/10 hover:border-white/30"
+                            : "border-[var(--cl-line)] hover:border-[var(--cl-line-strong)]"
                         }`}
                       >
                         <span className="block text-sm font-bold">{l.id}</span>
-                        <span className="mt-0.5 block text-xs text-zinc-400">{l.desc}</span>
+                        <span className="mt-0.5 block text-xs text-[var(--cl-text-2)]">{l.desc}</span>
                       </button>
                     );
                   })}
@@ -525,11 +525,11 @@ export default function CreatorPage() {
                         className={`rounded-xl border p-3 text-left transition ${
                           active
                             ? "border-pitch-400 bg-pitch-500/10"
-                            : "border-white/10 hover:border-white/30"
+                            : "border-[var(--cl-line)] hover:border-[var(--cl-line-strong)]"
                         }`}
                       >
                         <span className="block text-sm font-bold">{PHILOSOPHY_LABELS[p.id]}</span>
-                        <span className="mt-0.5 block text-xs text-zinc-400">{p.desc}</span>
+                        <span className="mt-0.5 block text-xs text-[var(--cl-text-2)]">{p.desc}</span>
                       </button>
                     );
                   })}
@@ -561,7 +561,7 @@ export default function CreatorPage() {
                       <option key={l.id} value={l.id}>{l.id}</option>
                     ))}
                   </select>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-[var(--cl-text-3)]">
                     {LICENSES.find((l) => l.id === manager.license)?.desc}
                   </p>
                 </div>
@@ -586,18 +586,18 @@ export default function CreatorPage() {
                   ["Outfit", OUTFIT_META[manager.outfit].label],
                   ["Rambut", `${manager.hairStyle}`],
                 ].map(([k, v]) => (
-                  <div key={k} className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
-                    <dt className="text-xs text-zinc-500">{k}</dt>
+                  <div key={k} className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">{k}</dt>
                     <dd className="text-sm font-semibold">{v}</dd>
                   </div>
                 ))}
               </dl>
               <div className="rounded-xl border border-pitch-500/40 bg-pitch-500/10 p-4">
-                <p className="text-sm text-zinc-300">Reputasi awal</p>
-                <p className="mt-1 text-2xl font-black text-pitch-400">
+                <p className="text-sm text-[var(--cl-text-2)]">Reputasi awal</p>
+                <p className="mt-1 text-2xl font-black text-[var(--cl-pitch-bright)]">
                   {reputation} · {reputationLabel(reputation)}
                 </p>
-                <p className="mt-1 text-xs text-zinc-400">
+                <p className="mt-1 text-xs text-[var(--cl-text-2)]">
                   Dihitung dari lisensi ({manager.license}) dan pengalaman
                   ({manager.experience}). Reputasi memengaruhi klub yang mau
                   merekrutmu dan besaran gaji.
@@ -612,7 +612,7 @@ export default function CreatorPage() {
               type="button"
               onClick={() => goTo(step - 1)}
               disabled={step === 0}
-              className="rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold text-zinc-200 transition hover:bg-night-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="cl-btn-ghost disabled:cursor-not-allowed disabled:opacity-40"
             >
               Kembali
             </button>
@@ -620,7 +620,7 @@ export default function CreatorPage() {
               <button
                 type="button"
                 onClick={next}
-                className="rounded-xl bg-pitch-500 px-6 py-2.5 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+                className="cl-btn-primary"
               >
                 Lanjut
               </button>
@@ -628,7 +628,7 @@ export default function CreatorPage() {
               <button
                 type="button"
                 onClick={finish}
-                className="rounded-xl bg-pitch-500 px-6 py-2.5 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+                className="cl-btn-primary"
               >
                 Lanjut ke Pilih Klub
               </button>
@@ -642,7 +642,7 @@ export default function CreatorPage() {
           <p className="mt-3 text-center text-sm font-semibold">
             {manager.name || "Pelatih Baru"}
           </p>
-          <p className="text-center text-xs text-zinc-400">
+          <p className="text-center text-xs text-[var(--cl-text-2)]">
             {manager.nationality} · {manager.age} tahun · {manager.heightCm} cm
           </p>
         </aside>

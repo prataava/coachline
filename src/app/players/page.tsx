@@ -37,11 +37,9 @@ const VALUE_OPTIONS: { value: string; label: string }[] = [
   { value: "20000000", label: "≥ €20 jt" },
 ];
 
-const selectCls =
-  "w-full rounded-lg border border-night-600 bg-night-700 px-3 py-2 text-sm text-white outline-none focus:border-pitch-500";
-const inputCls =
-  "w-full rounded-lg border border-night-600 bg-night-700 px-3 py-2 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-pitch-500";
-const labelCls = "mb-1 block text-xs font-semibold text-zinc-400";
+const selectCls = "cl-input w-full";
+const inputCls = "cl-input w-full";
+const labelCls = "mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--cl-text-2)]";
 
 function toNum(v: string): number | undefined {
   if (v.trim() === "") return undefined;
@@ -149,30 +147,31 @@ export default function PlayersPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
+    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black text-white">Database Pemain</h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="cl-eyebrow">Database · 7.977 Pemain · 13 Liga</p>
+          <h1 className="cl-display text-4xl sm:text-[2.75rem]">Database Pemain</h1>
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
             {!loaded && !loadError
               ? "Memuat database pemain…"
               : `${players.length.toLocaleString("id-ID")} pemain terverifikasi
             dari ${leagues.length} liga · ${allClubs.length} klub · musim
             2026/27. Rating, atribut, nilai pasar, dan gaji adalah`}{" "}
-            <strong className="text-zinc-200">estimasi game</strong>, bukan
+            <strong className="text-[var(--cl-text)]">estimasi game</strong>, bukan
             data resmi.
           </p>
         </div>
         <Link
           href="/squad"
-          className="rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+          className="cl-btn-primary"
         >
           Lihat Skuad Saya
         </Link>
       </div>
 
       {/* Filter */}
-      <section className="mt-5 rounded-xl border border-night-600 bg-night-800 p-4">
+      <section className="cl-card-static mt-5 p-4">
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
             <label className={labelCls} htmlFor="q">Cari nama pemain</label>
@@ -235,7 +234,7 @@ export default function PlayersPage() {
             <label className={labelCls}>Rating (overall)</label>
             <div className="flex items-center gap-2">
               <input className={inputCls} type="number" min={45} max={90} placeholder="Min" value={minOverall} onChange={(e) => { setMinOverall(e.target.value); setVisible(PAGE_SIZE); }} aria-label="Rating minimum" />
-              <span className="text-zinc-500">–</span>
+              <span className="text-[var(--cl-text-3)]">–</span>
               <input className={inputCls} type="number" min={45} max={90} placeholder="Maks" value={maxOverall} onChange={(e) => { setMaxOverall(e.target.value); setVisible(PAGE_SIZE); }} aria-label="Rating maksimum" />
             </div>
           </div>
@@ -243,10 +242,10 @@ export default function PlayersPage() {
             <label className={labelCls}>Umur</label>
             <div className="flex items-center gap-2">
               <input className={inputCls} type="number" min={15} max={45} placeholder="Min" value={minAge} onChange={(e) => { setMinAge(e.target.value); setVisible(PAGE_SIZE); }} aria-label="Umur minimum" />
-              <span className="text-zinc-500">–</span>
+              <span className="text-[var(--cl-text-3)]">–</span>
               <input className={inputCls} type="number" min={15} max={45} placeholder="Maks" value={maxAge} onChange={(e) => { setMaxAge(e.target.value); setVisible(PAGE_SIZE); }} aria-label="Umur maksimum" />
             </div>
-            <p className="mt-1 text-[11px] text-zinc-500">
+            <p className="mt-1 text-[11px] text-[var(--cl-text-3)]">
               Pemain tanpa data umur tidak tampil bila filter umur aktif.
             </p>
           </div>
@@ -274,7 +273,7 @@ export default function PlayersPage() {
             <button
               type="button"
               onClick={resetFilters}
-              className="w-full rounded-lg border border-night-600 px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-night-700"
+              className="cl-btn-ghost w-full justify-center"
             >
               Reset Semua Filter
             </button>
@@ -286,30 +285,30 @@ export default function PlayersPage() {
       {loadError && (
         <div className="mt-5 rounded-xl border border-red-400/40 bg-red-500/10 p-5" role="alert">
           <p className="font-bold text-red-300">Database pemain gagal dimuat.</p>
-          <p className="mt-1 text-sm text-zinc-300">{loadError}</p>
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">{loadError}</p>
         </div>
       )}
 
       {!loaded && !loadError && (
-        <div className="mt-5 rounded-xl border border-night-600 bg-night-800 p-8 text-center">
+        <div className="mt-5 cl-card-static p-8 text-center">
           <p className="text-lg font-bold text-white">Memuat database pemain…</p>
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mt-2 text-sm text-[var(--cl-text-2)]">
             Daftar pemain dari 13 liga sedang dimuat dari server.
           </p>
         </div>
       )}
 
       {loaded && (
-        <p className="mt-5 text-sm text-zinc-300" role="status">
+        <p className="mt-5 text-sm text-[var(--cl-text-2)]" role="status">
           Menampilkan <strong className="text-white">{shown.length.toLocaleString("id-ID")}</strong> dari{" "}
           <strong className="text-white">{results.length.toLocaleString("id-ID")}</strong> pemain yang cocok.
         </p>
       )}
 
       {loaded && results.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-night-600 bg-night-800 p-8 text-center">
+        <div className="mt-4 cl-card-static p-8 text-center">
           <p className="text-lg font-bold text-white">Tidak ada pemain yang cocok</p>
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mt-2 text-sm text-[var(--cl-text-2)]">
             Coba longgarkan filter — hapus batas rating/umur, pilih liga lain,
             atau periksa ejaan nama. Database ini hanya berisi pemain
             terverifikasi musim 2026/27; pemain di luar 13 liga yang ada belum
@@ -318,7 +317,7 @@ export default function PlayersPage() {
           <button
             type="button"
             onClick={resetFilters}
-            className="mt-4 rounded-lg bg-pitch-500 px-4 py-2 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+            className="cl-btn-primary mt-4"
           >
             Reset Semua Filter
           </button>
@@ -339,7 +338,7 @@ export default function PlayersPage() {
               <button
                 type="button"
                 onClick={() => setVisible((v) => v + PAGE_SIZE)}
-                className="rounded-lg border border-pitch-500 px-6 py-2.5 text-sm font-bold text-pitch-300 transition hover:bg-pitch-500/10"
+                className="cl-btn-ghost"
               >
                 Tampilkan {Math.min(PAGE_SIZE, results.length - visible)} Pemain Lagi
               </button>

@@ -81,7 +81,7 @@ function riskBadge(level: "Rendah" | "Sedang" | "Tinggi") {
       ? "bg-red-500/15 text-red-300 border-red-500/40"
       : level === "Sedang"
         ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
-        : "bg-pitch-500/15 text-pitch-300 border-pitch-500/40";
+        : "bg-pitch-500/15 text-[var(--cl-pitch-bright)] border-pitch-500/40";
   return (
     <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${cls}`}>
       Risiko {level}
@@ -280,17 +280,21 @@ export default function TrainingPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10">
-        <p className="text-zinc-400">Memuat data latihan…</p>
+      <main className="cl-fade-up mx-auto max-w-6xl px-4 py-10">
+        <div className="cl-card-static p-8 text-center">
+          <p className="text-lg font-bold">Memuat data latihan…</p>
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">Jadwal dan skuad klubmu sedang dimuat.</p>
+        </div>
       </main>
     );
   }
 
   if (!career) {
     return (
-      <main className="mx-auto max-w-4xl px-4 py-10">
-        <h1 className="text-3xl font-black">Latihan</h1>
-        <p className="mt-2 text-zinc-400">
+      <main className="cl-fade-up mx-auto max-w-4xl px-4 py-10">
+        <p className="cl-eyebrow">Latihan Mingguan</p>
+        <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Latihan</h1>
+        <p className="mt-2 text-[var(--cl-text-2)]">
           Belum ada karier aktif. Buat pelatih dan pilih klub dulu, lalu susun
           jadwal latihan mingguan untuk skuadmu — latihan yang diatur di sini
           benar-benar memengaruhi atribut, kebugaran, kelelahan, dan risiko
@@ -298,7 +302,7 @@ export default function TrainingPage() {
         </p>
         <Link
           href="/creator"
-          className="mt-6 inline-block rounded-xl bg-pitch-600 px-5 py-2.5 font-bold text-white hover:bg-pitch-500"
+          className="cl-btn-primary mt-6"
         >
           Buat Pelatih
         </Link>
@@ -307,11 +311,12 @@ export default function TrainingPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
+    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black">Latihan</h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="cl-eyebrow">Latihan Mingguan · Minggu {career.week}</p>
+          <h1 className="cl-display text-4xl sm:text-[2.75rem]">Latihan</h1>
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
             {career.manager.name} · Minggu {career.week} · {players.length}{" "}
             pemain di skuad · Semua angka latihan adalah mekanik game, bukan
             data medis.
@@ -320,13 +325,13 @@ export default function TrainingPage() {
         <div className="flex gap-2">
           <button
             onClick={resetSchedule}
-            className="rounded-xl border border-night-600 bg-night-700 px-4 py-2 text-sm font-bold hover:bg-night-600"
+            className="cl-btn-ghost"
           >
             Reset ke Default
           </button>
           <button
             onClick={saveSchedule}
-            className="rounded-xl border border-night-600 bg-night-700 px-4 py-2 text-sm font-bold hover:bg-night-600"
+            className="cl-btn-ghost"
           >
             Simpan Jadwal
           </button>
@@ -338,7 +343,7 @@ export default function TrainingPage() {
                 ? "Skuad belum tersedia — minggu latihan membutuhkan data pemain"
                 : undefined
             }
-            className="rounded-xl bg-pitch-600 px-4 py-2 text-sm font-bold text-white hover:bg-pitch-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="cl-btn-primary disabled:cursor-not-allowed disabled:opacity-40"
           >
             {running ? "Menjalankan…" : "Jalankan Minggu Latihan"}
           </button>
@@ -351,27 +356,27 @@ export default function TrainingPage() {
         </p>
       )}
       {message && (
-        <p className="mt-4 rounded-xl border border-pitch-500/40 bg-pitch-500/10 px-4 py-3 text-sm text-pitch-200">
+        <p className="mt-4 rounded-xl border border-pitch-500/40 bg-pitch-500/10 px-4 py-3 text-sm text-[var(--cl-pitch-bright)]">
           {message}
         </p>
       )}
 
       {/* Ringkasan beban mingguan */}
-      <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-4">
+      <section className="cl-card-static mt-6 p-4">
         <div className="flex flex-wrap items-center gap-4">
           <h2 className="text-lg font-bold">Ringkasan Minggu Ini</h2>
           {riskBadge(assessment.riskLevel)}
-          <span className="text-sm text-zinc-300">
+          <span className="text-sm text-[var(--cl-text-2)]">
             Beban: <strong className="text-white">{assessment.totalLoad}</strong>
           </span>
-          <span className="text-sm text-zinc-300">
+          <span className="text-sm text-[var(--cl-text-2)]">
             Recovery:{" "}
             <strong className="text-white">{assessment.recoveryMinutes} mnt</strong>
           </span>
-          <span className="text-sm text-zinc-300">
+          <span className="text-sm text-[var(--cl-text-2)]">
             Sesi: <strong className="text-white">{assessment.sessionCount}</strong>
           </span>
-          <span className="text-sm text-zinc-300">
+          <span className="text-sm text-[var(--cl-text-2)]">
             Variasi drill:{" "}
             <strong className="text-white">{assessment.distinctDrills}</strong>
           </span>
@@ -384,7 +389,7 @@ export default function TrainingPage() {
           </ul>
         )}
         {assessment.warnings.length === 0 && (
-          <p className="mt-3 text-sm text-pitch-300">
+          <p className="mt-3 text-sm text-[var(--cl-pitch-bright)]">
             Jadwal terlihat seimbang — beban dan recovery terjaga.
           </p>
         )}
@@ -393,24 +398,21 @@ export default function TrainingPage() {
       {/* Editor jadwal mingguan */}
       <section className="mt-6 grid gap-4 md:grid-cols-2">
         {WEEK_DAYS.map((day) => (
-          <article
-            key={day}
-            className="rounded-2xl border border-night-600 bg-night-800 p-4"
-          >
+          <article key={day} className="cl-card-static p-4">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="font-bold">{day}</h3>
-                <p className="text-xs text-zinc-400">{DAY_NOTES[day]}</p>
+                <p className="text-xs text-[var(--cl-text-2)]">{DAY_NOTES[day]}</p>
               </div>
               <button
                 onClick={() => addSession(day)}
-                className="rounded-lg bg-pitch-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-pitch-500"
+                className="rounded-md bg-[var(--cl-pitch)] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#28c465]"
               >
                 + Tambah Sesi
               </button>
             </div>
             {schedule[day].length === 0 ? (
-              <p className="mt-3 text-sm text-zinc-500">
+              <p className="mt-3 text-sm text-[var(--cl-text-3)]">
                 {day === "Sabtu"
                   ? "Matchday — tidak ada sesi latihan."
                   : "Tidak ada sesi — hari libur latihan."}
@@ -420,10 +422,10 @@ export default function TrainingPage() {
                 {schedule[day].map((s) => (
                   <li
                     key={s.id}
-                    className="rounded-xl border border-night-600 bg-night-700 p-3"
+                    className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] p-3"
                   >
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="text-xs text-zinc-400">
+                      <label className="text-xs text-[var(--cl-text-2)]">
                         Kategori
                         <select
                           value={s.category}
@@ -434,7 +436,7 @@ export default function TrainingPage() {
                               e.target.value as TrainingCategory,
                             )
                           }
-                          className="mt-1 w-full rounded-lg border border-night-600 bg-night-800 px-2 py-1.5 text-sm text-white"
+                          className="cl-input mt-1 w-full"
                         >
                           {(Object.keys(CATEGORY_LABELS) as TrainingCategory[]).map(
                             (c) => (
@@ -445,14 +447,14 @@ export default function TrainingPage() {
                           )}
                         </select>
                       </label>
-                      <label className="text-xs text-zinc-400">
+                      <label className="text-xs text-[var(--cl-text-2)]">
                         Fokus drill
                         <select
                           value={s.focus}
                           onChange={(e) =>
                             updateSession(day, s.id, { focus: e.target.value })
                           }
-                          className="mt-1 w-full rounded-lg border border-night-600 bg-night-800 px-2 py-1.5 text-sm text-white"
+                          className="cl-input mt-1 w-full"
                         >
                           {DRILLS_BY_CATEGORY[s.category].map((d) => (
                             <option key={d.id} value={d.name}>
@@ -461,7 +463,7 @@ export default function TrainingPage() {
                           ))}
                         </select>
                       </label>
-                      <label className="text-xs text-zinc-400">
+                      <label className="text-xs text-[var(--cl-text-2)]">
                         Intensitas
                         <select
                           value={s.intensity}
@@ -470,7 +472,7 @@ export default function TrainingPage() {
                               intensity: Number(e.target.value) as 1 | 2 | 3,
                             })
                           }
-                          className="mt-1 w-full rounded-lg border border-night-600 bg-night-800 px-2 py-1.5 text-sm text-white"
+                          className="cl-input mt-1 w-full"
                         >
                           {INTENSITY_OPTIONS.map((o) => (
                             <option key={o.value} value={o.value}>
@@ -479,7 +481,7 @@ export default function TrainingPage() {
                           ))}
                         </select>
                       </label>
-                      <label className="text-xs text-zinc-400">
+                      <label className="text-xs text-[var(--cl-text-2)]">
                         Durasi (menit)
                         <select
                           value={s.durationMin}
@@ -488,7 +490,7 @@ export default function TrainingPage() {
                               durationMin: Number(e.target.value),
                             })
                           }
-                          className="mt-1 w-full rounded-lg border border-night-600 bg-night-800 px-2 py-1.5 text-sm text-white"
+                          className="cl-input mt-1 w-full"
                         >
                           {DURATION_OPTIONS.map((m) => (
                             <option key={m} value={m}>
@@ -499,7 +501,7 @@ export default function TrainingPage() {
                       </label>
                     </div>
                     <div className="mt-2 flex items-center justify-between">
-                      <span className="text-xs text-zinc-400">
+                      <span className="text-xs text-[var(--cl-text-2)]">
                         Intensitas: {INTENSITY_LABELS[s.intensity]} ·{" "}
                         {s.durationMin} mnt
                       </span>
@@ -520,18 +522,18 @@ export default function TrainingPage() {
 
       {/* Laporan hasil minggu latihan */}
       {report && (
-        <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-4">
+        <section className="cl-card-static mt-6 p-4">
           <h2 className="text-lg font-bold">Laporan Minggu Latihan</h2>
-          <p className="mt-1 text-sm text-zinc-300">{report.summary}</p>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">{report.summary}</p>
+          <p className="mt-1 text-xs text-[var(--cl-text-3)]">
             Beban {report.weekLoad} · Recovery {report.recoveryMinutes} menit ·
             Risiko {report.riskLevel} · Kenaikan atribut, kelelahan, dan cedera
             kini tersimpan di perkembangan pemain dan dicatat di log karier.
           </p>
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="cl-num w-full min-w-[720px] text-left text-sm">
               <thead>
-                <tr className="border-b border-night-600 text-xs uppercase text-zinc-400">
+                <tr className="border-b border-[var(--cl-line)] text-xs uppercase tracking-wide text-[var(--cl-text-3)]">
                   <th className="py-2 pr-2">Pemain</th>
                   <th className="py-2 pr-2">Atribut Naik</th>
                   <th className="py-2 pr-2">Fitness</th>
@@ -543,10 +545,10 @@ export default function TrainingPage() {
               </thead>
               <tbody>
                 {report.results.map((r) => (
-                  <tr key={r.playerId} className="border-b border-night-700">
+                  <tr key={r.playerId} className="border-b border-[var(--cl-line)] transition hover:bg-[var(--cl-surface-2)]">
                     <td className="py-2 pr-2">
                       <span className="font-bold text-white">{r.playerName}</span>
-                      <span className="block text-xs text-zinc-400">
+                      <span className="block text-xs text-[var(--cl-text-2)]">
                         {r.detail} · {r.age ?? "?"} thn
                       </span>
                       {r.injury && (
@@ -557,13 +559,13 @@ export default function TrainingPage() {
                     </td>
                     <td className="py-2 pr-2 text-xs">
                       {Object.entries(r.attributeGains).length === 0 ? (
-                        <span className="text-zinc-500">—</span>
+                        <span className="text-[var(--cl-text-3)]">—</span>
                       ) : (
                         Object.entries(r.attributeGains)
                           .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
                           .slice(0, 4)
                           .map(([k, v]) => (
-                            <span key={k} className="mr-2 inline-block text-pitch-300">
+                            <span key={k} className="mr-2 inline-block text-[var(--cl-pitch-bright)]">
                               {labelAttr(k)} +{v}
                             </span>
                           ))
