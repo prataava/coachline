@@ -1,0 +1,313 @@
+// COACHLINE — Data Hub (spec §8 + riset FM27 area 20).
+// /analysis/hub
+//
+// Riwayat semua pertandingan tersimpan, perbandingan statistik,
+// tren, dan rekomendasi pertandingan berikutnya — semuanya dari data
+// nyata yang tersimpan. Detail lengkap (statistik per tim) hanya
+// tersedia untuk pertandingan yang sudah dibuka laporannya sekali
+// (detail tersimpan / replay terverifikasi); pertandingan lain tetap
+// muncul di riwayat dengan skornya.
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { loadCareer } from "@/lib/store/career-store";
+import { getClubs } from "@/lib/data/loader";
+import { deriveFixtures } from "@/lib/play/fixtures";
+import type { CareerFixture } from "@/lib/play/fixtures";
+import {
+  loadMatchDetail,
+  loadMatchResults,
+} from "@/lib/play/match-store";
+import type { StoredMatchResult } from "@/app/play/types";
+import type { MatchDetail } from "@/lib/analysis/types";
+import type { MatchState } from "@/lib/engine/live/types";
+import {
+  aggregateHub,
+  buildRecommendations,
+  buildTrends,
+} from "@/lib/analysis/hub";
+
+export default function DataHubPage() {
+  const [results, setResults] = useState<StoredMatchResult[]>([]);
+  const [details, setDetails] = useState<Map<string, MatchDetail>>(
+    new Map(),
+  );
+  const [nextFixture, setNextFixture] = useState<CareerFixture | null>(null);
+  const [careerClubName, setCareerClubName] = useState<string | null>(null);
+
+  useEffect(() => {
+    const rs = loadMatchResults();
+    setResults(rs);
+    const map = new Map<string, MatchDetail>();
+    for (const r of rs) {
+      const d = loadMatchDetail(r.matchId);
+      if (d) map.set(r.matchId, d);
+    }
+    setDetails(map);
+    const career = loadCareer();
+    if (career) {
+      (async () => {
+        try {
+          const clubs = await getClubs();
+          const mine = clubs.find((c) => c.id === career.contract.clubId);
+          if (!mine) return;
+          setCareerClubName(mine.name);
+          const fixtures = deriveFixtures(mine, clubs, career.week);
+          const played = new Set(
+            rs.filter((r) => r.fixtureId).map((r) => r.fixtureId as string),
+          );
+          const next =
+            fixtures.find(
+              (f) => f.isCurrentWeek && !played.has(f.id),
+            ) ?? fixtures.find((f) => !played.has(f.id)) ??
+            null;
+          setNextFixture(next);
+        } catch {
+          // Data Hub tetap tampil tanpa info fixture berikutnya.
+        }
+      })();
+    }
+  }, []);
+
+  const summary = useMemo(() => aggregateHub(results, details), [results, details]);
+
+  // States terurut kronologis (terlama → terbaru) untuk tren.
+  const chronologicalStates: MatchState[] = useMemo(() => {
+    const ordered = [...results].reverse();
+    const out: MatchState[] = [];
+    for (const r of ordered) {
+      const d = details.get(r.matchId);
+      if (d) out.push(d.state);
+    }
+    return out;
+  }, [results, details]);
+
+  const recommendations = useMemo(
+    () => buildRecommendations(summary, chronologicalStates),
+    [summary, chronologicalStates],
+  );
+  const trends = useMemo(
+    () => buildTrends(chronologicalStates),
+    [chronologicalStates],
+  );
+
+  const avg = summary.homeAverages;
+  const opp = summary.opponentAverages;
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-8">
+      <h1 className="text-3xl font-black tracking-tight">Data Hub</h1>
+      <p className="mt-1 text-sm text-zinc-400">
+        Pusat analisis: riwayat pertandingan, perbandingan taktik &
+        statistik, tren, dan rekomendasi laga berikutnya. Semua angka dari
+        pertandingan yang benar-benar dimainkan.
+      </p>
+
+      {/* Ringkasan */}
+      <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { label: "Pertandingan", value: String(summary.totalMatches) },
+          {
+            label: "Menang · Seri · Kalah",
+            value: `${summary.wins} · ${summary.draws} · ${summary.losses}`,
+          },
+          {
+            label: "Gol (mencetak : kebobolan)",
+            value: `${summary.goalsFor} : ${summary.goalsAgainst}`,
+          },
+          {
+            label: "Dengan detail lengkap",
+            value: `${summary.matchesWithDetail} dari ${summary.totalMatches}`,
+          },
+        ].map((c) => (
+          <div
+            key={c.label}
+            className="rounded-2xl border border-night-600 bg-night-800 p-4"
+          >
+            <p className="text-xs text-zinc-400">{c.label}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums">{c.value}</p>
+          </div>
+        ))}
+      </section>
+
+      {/* Perbandingan tim sendiri vs lawan */}
+      <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
+        <h2 className="text-lg font-bold">
+          Perbandingan Statistik (rata-rata per pertandingan)
+        </h2>
+        <p className="mt-1 text-xs text-zinc-500">
+          &ldquo;Tim sendiri&rdquo; = tim pertama (kandang) di tiap
+          pertandingan; &ldquo;Lawan&rdquo; = tim kedua. Hanya dari{" "}
+          {summary.matchesWithDetail} pertandingan dengan detail lengkap — buka
+          laporan sebuah pertandingan untuk menambah datanya.
+        </p>
+        {avg && opp ? (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-zinc-400">
+                  <th className="py-2 pr-4 font-semibold">Metrik</th>
+                  <th className="py-2 pr-4 font-semibold">Tim sendiri</th>
+                  <th className="py-2 font-semibold">Lawan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    ["Penguasaan bola %", avg.possession, opp.possession],
+                    ["Tembakan", avg.shots, opp.shots],
+                    ["Tembakan tepat sasaran", avg.shotsOnTarget, opp.shotsOnTarget],
+                    ["xG", avg.xG, opp.xG],
+                    ["xG kebobolan", avg.xGConceded, opp.xGConceded],
+                    ["Akurasi operan %", avg.passAccuracy, opp.passAccuracy],
+                    ["Tekel", avg.tackles, opp.tackles],
+                    ["Intersep", avg.interceptions, opp.interceptions],
+                    ["Pelanggaran", avg.fouls, opp.fouls],
+                    ["Sepak pojok", avg.corners, opp.corners],
+                    ["Offside", avg.offsides, opp.offsides],
+                  ] as [string, number, number][]
+                ).map(([label, a, b]) => (
+                  <tr key={label} className="border-t border-night-700">
+                    <td className="py-2 pr-4 text-zinc-300">{label}</td>
+                    <td className="py-2 pr-4 font-bold tabular-nums">{a}</td>
+                    <td className="py-2 font-bold tabular-nums">{b}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-zinc-400">
+            Belum ada pertandingan dengan detail lengkap. Mainkan Quick Match
+            lalu buka laporannya — statistik akan muncul di sini.
+          </p>
+        )}
+
+        {trends.length > 0 && (
+          <div className="mt-6">
+            <h3 className="font-bold">Tren (3 laga terakhir vs sebelumnya)</h3>
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+              {trends.map((t) => (
+                <li
+                  key={t.metric}
+                  className="rounded-xl bg-night-700 px-3 py-2 text-sm"
+                >
+                  {t.metric}:{" "}
+                  <span className="font-bold tabular-nums">{t.recent}</span>{" "}
+                  <span className="text-zinc-400">
+                    (sebelumnya {t.previous}){" "}
+                    {t.direction === "up" ? "▲" : t.direction === "down" ? "▼" : "–"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      {/* Rekomendasi laga berikutnya */}
+      <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
+        <h2 className="text-lg font-bold">Rekomendasi Pertandingan Berikutnya</h2>
+        {nextFixture ? (
+          <p className="mt-1 text-sm text-zinc-400">
+            Lawan berikutnya (career {careerClubName}):{" "}
+            <span className="font-bold text-zinc-200">
+              {nextFixture.homeName} vs {nextFixture.awayName}
+            </span>{" "}
+            · Pekan {nextFixture.week} · {nextFixture.stadium}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-zinc-400">
+            Tidak ada fixture career berikutnya yang diketahui (belum ada
+            career aktif atau semua fixture sudah dimainkan).
+          </p>
+        )}
+        <ul className="mt-4 space-y-3">
+          {recommendations.map((r) => (
+            <li
+              key={r.id}
+              className={`rounded-xl border p-4 ${
+                r.severity === "high"
+                  ? "border-red-500/40 bg-red-900/10"
+                  : r.severity === "medium"
+                    ? "border-amber-500/40 bg-amber-900/10"
+                    : "border-night-600 bg-night-700/50"
+              }`}
+            >
+              <p className="font-bold">
+                {r.severity === "high"
+                  ? "● "
+                  : r.severity === "medium"
+                    ? "● "
+                    : "○ "}
+                {r.title}
+              </p>
+              <p className="mt-1 text-sm text-zinc-300">{r.evidence}</p>
+              <p className="mt-1 text-sm text-zinc-400">→ {r.action}</p>
+            </li>
+          ))}
+        </ul>
+        {summary.matchesWithDetail === 0 && (
+          <p className="mt-3 text-sm text-zinc-400">
+            Rekomendasi berbasis data butuh minimal 1 pertandingan dengan
+            detail lengkap.
+          </p>
+        )}
+      </section>
+
+      {/* Riwayat */}
+      <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
+        <h2 className="text-lg font-bold">Riwayat Pertandingan</h2>
+        {results.length === 0 ? (
+          <p className="mt-2 text-sm text-zinc-400">
+            Belum ada pertandingan tersimpan.{" "}
+            <Link href="/play/quick" className="text-pitch-400 underline">
+              Buat Quick Match
+            </Link>
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {results.map((r) => {
+              const hasDetail = details.has(r.matchId);
+              return (
+                <li
+                  key={r.matchId}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-night-700 px-4 py-3"
+                >
+                  <div>
+                    <p className="font-bold">
+                      {r.homeName} {r.score[0]} – {r.score[1]} {r.awayName}
+                    </p>
+                    <p className="text-xs text-zinc-400">
+                      {new Date(r.playedAt).toLocaleString("id-ID")} ·{" "}
+                      {r.source === "career" ? "Career" : "Quick Match"} ·{" "}
+                      {r.mode === "direct" ? "Direct Play" : "Coach Mode"} ·{" "}
+                      {r.engine === "live" ? "Engine live" : "Simulasi"} ·{" "}
+                      {hasDetail ? "detail lengkap" : "skor saja"}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/analysis/match/${r.matchId}`}
+                    className="rounded-xl bg-pitch-600 px-4 py-2 text-sm font-semibold text-white"
+                  >
+                    Laporan →
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <div className="mt-6">
+        <Link
+          href="/play"
+          className="rounded-xl bg-night-700 px-5 py-2.5 text-sm font-semibold"
+        >
+          ← Play Center
+        </Link>
+      </div>
+    </main>
+  );
+}
