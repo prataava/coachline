@@ -1,4 +1,6 @@
 "use client";
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -257,7 +259,7 @@ const DETAIL_OPTIONS = [
   "LW", "RW", "ST", "CF",
 ];
 
-export default function TacticsPage() {
+function TacticsPageInner() {
   const [loading, setLoading] = useState(true);
   const [career, setCareer] = useState<CareerState | null>(null);
   const [careerKey, setCareerKey] = useState<string | null>(null);
@@ -1295,5 +1297,15 @@ function ToggleField({
         />
       </button>
     </label>
+  );
+}
+
+// INTEGRATE-A: bungkus halaman legacy di dalam shell game — tombol
+// "Back to Title" konsisten. Logika halaman TIDAK diubah.
+export default function TacticsPage() {
+  return (
+    <GameLegacyWrapper title="Taktik">
+      <TacticsPageInner />
+    </GameLegacyWrapper>
   );
 }

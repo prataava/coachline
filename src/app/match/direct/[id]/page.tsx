@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { getPlayersByClub } from "@/lib/data/loader";
+import { loadMatchSquads } from "@/lib/play/match-squads";
 import type { Player } from "@/lib/data/types";
 import {
   applyOpponentCommand,
@@ -255,14 +255,14 @@ export default function DirectMatchPage() {
   }, [matchId]);
 
   // Muat skuad nyata (untuk atribut engine + nomor punggung kanvas).
+  // INTEGRATE-B: via loadMatchSquads — pemain eksplisit di config
+  // (Legends / draft) dipakai apa adanya; bila tidak ada, per klub.
   useEffect(() => {
     if (!config) return;
     (async () => {
       try {
-        const [homeSquad, awaySquad] = await Promise.all([
-          getPlayersByClub(config.home.clubId),
-          getPlayersByClub(config.away.clubId),
-        ]);
+        const { home: homeSquad, away: awaySquad } =
+          await loadMatchSquads(config);
         const nums = new Map<string, number | null>();
         for (const p of [...homeSquad, ...awaySquad]) nums.set(p.id, p.number);
         setNumbers(nums);

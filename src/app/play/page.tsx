@@ -3,6 +3,7 @@
 // jelas "Segera Hadir" / "Dalam Pengembangan" — tidak diklaim berfungsi.
 
 import Link from "next/link";
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
 import RecentResults from "@/components/play/RecentResults";
 
 interface ModeCard {
@@ -83,7 +84,12 @@ const MODES: ModeCard[] = [
 ];
 
 export default function PlayCenterPage() {
+  // INTEGRATE-A F3: dibungkus GameLegacyWrapper seperti rute legacy lain
+  // (Skuad, Taktik, Pemain, ...) — dibuka dari shell (?shell=1) Nav
+  // website tidak di-mount (NavGate) dan tampil tombol Back to Title.
+  // Dibuka langsung via URL, Nav tetap ada seperti biasa.
   return (
+    <GameLegacyWrapper title="Play Center">
     <main className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="text-3xl font-black tracking-tight">Play Center</h1>
       <p className="mt-2 max-w-2xl text-zinc-400">
@@ -151,5 +157,6 @@ export default function PlayCenterPage() {
         pengujian berhasil.
       </p>
     </main>
+    </GameLegacyWrapper>
   );
 }

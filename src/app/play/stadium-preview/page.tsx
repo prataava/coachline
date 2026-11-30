@@ -12,6 +12,7 @@ import MatchdayScene, { CAMERA_MODES, type CameraMode, type SceneStats } from "@
 import MatchdayOverlay from "@/components/matchday/MatchdayOverlay";
 import { createDemoMatch } from "@/lib/graphics/demo";
 import {
+  DEFAULT_GRAPHICS,
   GRAPHICS_QUALITIES,
   QUALITY_LABELS,
   loadGraphicsSettings,
@@ -30,7 +31,16 @@ const WEATHERS: Array<{ id: Weather; label: string }> = [
 ];
 
 export default function StadiumPreviewPage() {
-  const [settings, setSettings] = useState<GraphicsSettings>(() => loadGraphicsSettings());
+  // Hydrate-safe: state awal = default SSR (Medium). Pengaturan tersimpan
+  // dibaca di useEffect setelah mount — BUKAN di initializer useState —
+  // agar render pertama client sama dengan SSR. Membaca localStorage di
+  // initializer menimbulkan React #418 bila kualitas tersimpan ≠ Medium
+  // (pola yang sama dengan OrientationGate / OnlineScreen).
+  const [settings, setSettings] = useState<GraphicsSettings>({ ...DEFAULT_GRAPHICS });
+
+  useEffect(() => {
+    setSettings(loadGraphicsSettings());
+  }, []);
   const [state, setState] = useState<MatchState | null>(null);
   const [stats, setStats] = useState<SceneStats | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>("broadcast");

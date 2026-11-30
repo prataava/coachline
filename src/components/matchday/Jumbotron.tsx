@@ -20,8 +20,11 @@ export function buildJumbotron(THREE: ThreeModule): JumbotronResult {
   const group = new THREE.Group();
   group.name = "Jumbotron";
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 512;
+  // 512×256 cukup: jumbotron dilihat dari tribun (±40 m), teks besar.
+  // Sebelumnya 1024×512 = 4× memori tekstur untuk ketajaman yang tak
+  // terlihat dari jarak itu. Dua salinan (clone) berbagi tekstur ini.
+  canvas.width = 512;
+  canvas.height = 256;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
@@ -50,18 +53,18 @@ export function buildJumbotron(THREE: ThreeModule): JumbotronResult {
     ctx.fillStyle = "#07130c";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#16a34a";
-    ctx.fillRect(0, 0, canvas.width, 10);
-    ctx.fillRect(0, canvas.height - 10, canvas.width, 10);
+    ctx.fillRect(0, 0, canvas.width, 5);
+    ctx.fillRect(0, canvas.height - 5, canvas.width, 5);
     ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 64px system-ui, sans-serif";
+    ctx.font = "bold 32px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`${home}  ${score[0]} – ${score[1]}  ${away}`, canvas.width / 2, 190);
+    ctx.fillText(`${home}  ${score[0]} – ${score[1]}  ${away}`, canvas.width / 2, 95);
     ctx.fillStyle = "#e8b93e";
-    ctx.font = "bold 96px system-ui, sans-serif";
-    ctx.fillText(formatClockShort(clock), canvas.width / 2, 330);
+    ctx.font = "bold 48px system-ui, sans-serif";
+    ctx.fillText(formatClockShort(clock), canvas.width / 2, 165);
     ctx.fillStyle = "#a7b8ad";
-    ctx.font = "28px system-ui, sans-serif";
-    ctx.fillText("COACHLINE  •  MATCHDAY", canvas.width / 2, 420);
+    ctx.font = "14px system-ui, sans-serif";
+    ctx.fillText("COACHLINE  •  MATCHDAY", canvas.width / 2, 210);
     tex.needsUpdate = true;
   };
   draw("COACHLINE", "TAMU", [0, 0], 0);

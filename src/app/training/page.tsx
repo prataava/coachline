@@ -1,4 +1,6 @@
 "use client";
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -95,7 +97,7 @@ function newSessionId(): string {
   return `ui-${Date.now()}-${sessionCounter}`;
 }
 
-export default function TrainingPage() {
+function TrainingPageInner() {
   const [loading, setLoading] = useState(true);
   const [career, setCareer] = useState<CareerState | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
@@ -601,5 +603,15 @@ export default function TrainingPage() {
         </section>
       )}
     </main>
+  );
+}
+
+// INTEGRATE-A: bungkus halaman legacy di dalam shell game — tombol
+// "Back to Title" konsisten. Logika halaman TIDAK diubah.
+export default function TrainingPage() {
+  return (
+    <GameLegacyWrapper title="Latihan">
+      <TrainingPageInner />
+    </GameLegacyWrapper>
   );
 }

@@ -5,6 +5,8 @@
 // Perubahan disimpan ke career store via saveCareer.
 
 "use client";
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -47,7 +49,7 @@ const btnSmall =
 const btnSmallGhost =
   "rounded-md border border-[var(--cl-line-strong)] px-2.5 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:bg-[var(--cl-surface-2)] disabled:cursor-not-allowed disabled:opacity-40";
 
-export default function SquadPage() {
+function SquadPageInner() {
   // Karier dimuat di useEffect (bukan di initializer useState) supaya render
   // server dan render klien pertama identik — menghindari hydration mismatch
   // (server tidak punya localStorage, klien punya).
@@ -653,4 +655,14 @@ export default function SquadPage() {
 
 function formatAge(age: number | null): string {
   return age === null ? "umur tdk tersedia" : `${age} thn`;
+}
+
+// INTEGRATE-A: bungkus halaman legacy di dalam shell game — tombol
+// "Back to Title" konsisten. Logika halaman TIDAK diubah.
+export default function SquadPage() {
+  return (
+    <GameLegacyWrapper title="Skuad">
+      <SquadPageInner />
+    </GameLegacyWrapper>
+  );
 }

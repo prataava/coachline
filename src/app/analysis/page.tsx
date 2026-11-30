@@ -1,7 +1,8 @@
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
 // COACHLINE — Analysis index: pintu masuk laporan & Data Hub.
 import Link from "next/link";
 
-export default function AnalysisIndexPage() {
+function AnalysisIndexPageInner() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="text-3xl font-black tracking-tight">Analisis</h1>
@@ -32,5 +33,15 @@ export default function AnalysisIndexPage() {
         </Link>
       </div>
     </main>
+  );
+}
+
+// INTEGRATE-A: bungkus halaman legacy di dalam shell game — tombol
+// "Back to Title" konsisten. Logika halaman TIDAK diubah.
+export default function AnalysisIndexPage() {
+  return (
+    <GameLegacyWrapper title="Analisis">
+      <AnalysisIndexPageInner />
+    </GameLegacyWrapper>
   );
 }

@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MatchState, Weather } from "@/lib/engine/live/types";
 import {
   AdaptiveGraphics,
+  getEffectiveSettings,
   loadGraphicsSettings,
   resolveGraphics,
   type GraphicsQuality,
@@ -108,7 +109,7 @@ export default function MatchdayScene({
   const stateRef = useRef<MatchState | null>(state);
   const cameraModeRef = useRef<CameraMode>(cameraMode);
   const settingsRef = useRef<GraphicsSettings>(
-    settings ?? { ...loadGraphicsSettings(), ...(quality ? { quality } : {}) },
+    settings ?? { ...loadGraphicsSettings(), ...(quality ? { quality, qualityMode: quality } : {}) },
   );
   const weatherRef = useRef<Weather>(weather ?? "clear");
   const namesRef = useRef({ homeName, awayName });
@@ -127,8 +128,11 @@ export default function MatchdayScene({
   onStatsRef.current = onStats;
   onQualityChangeRef.current = onQualityChange;
   onErrorRef.current = onError;
-  const effectiveSettings: GraphicsSettings =
-    settings ?? { ...loadGraphicsSettings(), ...(quality ? { quality } : {}) };
+  const rawSettings: GraphicsSettings =
+    settings ?? { ...loadGraphicsSettings(), ...(quality ? { quality, qualityMode: quality } : {}) };
+  // AUTO: kualitas efektif dibaca dari kemampuan perangkat (tanpa restart
+  // — ganti settings -> buildKey berubah -> scene dibangun ulang).
+  const effectiveSettings: GraphicsSettings = getEffectiveSettings(rawSettings);
   settingsRef.current = effectiveSettings;
 
   // Beritahu shell bila WebGL gagal, agar shell fallback ke 2D.
@@ -243,6 +247,7 @@ export default function MatchdayScene({
         homeColor: colorsRef.current.homeColor,
         awayColor: colorsRef.current.awayColor,
         segments: res.figureSegments,
+        shadowCasters: res.shadowCasters,
       });
       scene.add(tech.group);
 
@@ -260,6 +265,7 @@ export default function MatchdayScene({
             socks: team === 0 ? "#16a34a" : "#dc2626",
             number: indexInTeam + 1,
             segments: res.figureSegments,
+            shadowCasters: res.shadowCasters,
           });
           figures.set(id, f);
           scene.add(f.group);
@@ -268,8 +274,12 @@ export default function MatchdayScene({
       };
 
       // --- Kamera ---
+      // Vektor sementara dipakai ulang — sebelumnya updateCamera membuat
+      // 2 Vector3 BARU tiap frame (GC churn 120/detik di 60 FPS).
       const camTarget = new THREE.Vector3(0, 0, 0);
       const camPos = new THREE.Vector3(0, 26, 48);
+      const tmpTarget = new THREE.Vector3();
+      const tmpPos = new THREE.Vector3();
       const updateCamera = (dt: number, time: number) => {
         const s = stateRef.current;
         const bx = s ? worldX(s.ball.x) : 0;
@@ -322,8 +332,8 @@ export default function MatchdayScene({
           ty = 0;
           tz = bz;
         }
-        camPos.lerp(new THREE.Vector3(px, py, pz), Math.min(1, dt * 2.5));
-        camTarget.lerp(new THREE.Vector3(tx, ty, tz), Math.min(1, dt * 3));
+        camPos.lerp(tmpPos.set(px, py, pz), Math.min(1, dt * 2.5));
+        camTarget.lerp(tmpTarget.set(tx, ty, tz), Math.min(1, dt * 3));
         camera.position.copy(camPos);
         camera.lookAt(camTarget);
       };
@@ -331,6 +341,11 @@ export default function MatchdayScene({
       let lastWeather: Weather = weatherRef.current;
       let lastJumboUpdate = 0;
       let lastStatsEmit = 0;
+      // Cache jam gol terakhir: sebelumnya tiap frame membuat salinan
+      // array events + reverse() (alokasi per frame). Hitung ulang hanya
+      // bila daftar event berubah (panjang/id terakhir berbeda).
+      let lastEventsKey = "";
+      let lastGoalClock: number | null = null;
       let last = performance.now();
       let fpsEma = 60;
       let frameCount = 0;
@@ -388,7 +403,7 @@ export default function MatchdayScene({
           weatherFx.setWeather(lastWeather);
           pitch.setWet(lastWeather === "rain" || lastWeather === "snow");
         }
-        weatherFx.update(dt);
+        weatherFx.update(dt, time);
 
         // Pemain + bola dari state nyata.
         if (s) {
@@ -413,13 +428,21 @@ export default function MatchdayScene({
           tech.referee.position.x += (worldX(s.ball.x) - 10 - tech.referee.position.x) * Math.min(1, dt * 0.8);
           tech.referee.position.z += (worldZ(s.ball.y) + 6 - tech.referee.position.z) * Math.min(1, dt * 0.8);
           // Selebrasi penonton: 8 detik setelah gol terakhir.
-          const lastGoal = [...s.events].reverse().find((e) => e.type === "goal");
-          if (lastGoal) {
-            const goalClock = lastGoal.minute * 60 + lastGoal.second;
-            crowd.setExcitement(s.clockSeconds - goalClock < 8 ? 1 : 0);
-          } else {
-            crowd.setExcitement(0);
+          // (tanpa alokasi: scan mundur, hitung ulang hanya bila event berubah)
+          const evKey = `${s.events.length}:${s.events.length ? s.events[s.events.length - 1].id : ""}`;
+          if (evKey !== lastEventsKey) {
+            lastEventsKey = evKey;
+            lastGoalClock = null;
+            for (let i = s.events.length - 1; i >= 0; i--) {
+              if (s.events[i].type === "goal") {
+                lastGoalClock = s.events[i].minute * 60 + s.events[i].second;
+                break;
+              }
+            }
           }
+          crowd.setExcitement(
+            lastGoalClock !== null && s.clockSeconds - lastGoalClock < 8 ? 1 : 0,
+          );
           crowd.update(dt, time);
           // Jumbotron: perbarui max 1x/detik.
           if (now - lastJumboUpdate > 1000) {

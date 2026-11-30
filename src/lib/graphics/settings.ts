@@ -14,6 +14,18 @@
 
 export type GraphicsQuality = "low" | "medium" | "high" | "ultra";
 
+/** Mode pemilihan kualitas: "auto" = baca kemampuan perangkat (§14),
+ *  atau salah satu preset eksplisit (tanpa restart — ganti settings lalu
+ *  scene dibangun ulang). */
+export type GraphicsQualityMode = "auto" | GraphicsQuality;
+
+/** Kualitas animasi non-esensial (selebrasi penonton, partikel cuaca).
+ *  "reduced" memangkas separuh partikel + selebrasi lebih jarang,
+ *  "minimal" mematikan keduanya — untuk perangkat lemah / hemat baterai. */
+export type AnimationQuality = "full" | "reduced" | "minimal";
+
+export const ANIMATION_QUALITIES: AnimationQuality[] = ["full", "reduced", "minimal"];
+
 export const GRAPHICS_QUALITIES: GraphicsQuality[] = [
   "low",
   "medium",
@@ -26,6 +38,11 @@ export const LEGACY_QUALITY_KEY = "coachline:graphics-quality";
 
 export interface GraphicsSettings {
   quality: GraphicsQuality;
+  /** "auto" = kualitas efektif dibaca dari kemampuan perangkat
+   *  (detectDeviceTier); preset eksplisit = dipakai apa adanya.
+   *  Opsional (default "auto" untuk pengguna baru; literal lama tanpa
+   *  field ini = kualitas eksplisit yang tertulis). */
+  qualityMode?: GraphicsQualityMode;
   /** Turunkan kualitas otomatis bila fps di bawah target. */
   adaptive: boolean;
   /** FPS target untuk adaptive (dan pembacaan di preview). */
@@ -38,6 +55,9 @@ export interface GraphicsSettings {
   crowdDensity: number;
   /** Jarak pandang (meter, jarak far camera). */
   viewDistance: number;
+  /** Kualitas animasi non-esensial (penonton, cuaca). Opsional,
+   *  default "full". */
+  animationQuality?: AnimationQuality;
 }
 
 export interface ResolvedGraphics {
@@ -56,6 +76,11 @@ export interface ResolvedGraphics {
   antialias: boolean;
   /** Segmentasi geometri figur (radial segments). */
   figureSegments: number;
+  /** "key-only" = hanya bagian tubuh utama yang melempar bayangan
+   *  (hemat shadow pass); "all" = semua mesh figur. */
+  shadowCasters: "key-only" | "all";
+  /** Kualitas efektif yang benar-benar dipakai (setelah AUTO). */
+  effectiveQuality: GraphicsQuality;
 }
 
 const BASE_CROWD: Record<GraphicsQuality, number> = {
@@ -88,12 +113,17 @@ const WEATHER_PARTICLES: Record<GraphicsQuality, number> = {
 
 export const DEFAULT_GRAPHICS: GraphicsSettings = {
   quality: "medium",
+  // Default = preset eksplisit Medium (perilaku Phase 2). AUTO adalah
+  // opt-in (qualityMode: "auto") — bila default AUTO, tombol kualitas
+  // eksplisit di /play/stadium-preview akan diabaikan deteksi perangkat.
+  qualityMode: "medium",
   adaptive: true,
   targetFps: 60,
   resolutionScale: 1,
   shadows: true,
   crowdDensity: 1,
   viewDistance: 220,
+  animationQuality: "full",
 };
 
 export const QUALITY_LABELS: Record<GraphicsQuality, string> = {
@@ -126,8 +156,18 @@ export function sanitizeGraphics(
   raw: Partial<GraphicsSettings> | null | undefined,
 ): GraphicsSettings {
   const r = raw ?? {};
+  // qualityMode: "auto" / preset eksplisit. Bila tidak tersimpan:
+  // - ada quality eksplisit lama -> pakai quality itu (jangan alihkan diam-diam ke AUTO);
+  // - tidak ada apa-apa (pengguna baru) -> default (Medium eksplisit, lihat DEFAULT_GRAPHICS).
+  const qualityMode: GraphicsQualityMode =
+    r.qualityMode === "auto" || isGraphicsQuality(r.qualityMode)
+      ? r.qualityMode
+      : isGraphicsQuality(r.quality)
+        ? r.quality
+        : DEFAULT_GRAPHICS.qualityMode ?? DEFAULT_GRAPHICS.quality;
   return {
     quality: isGraphicsQuality(r.quality) ? r.quality : DEFAULT_GRAPHICS.quality,
+    qualityMode,
     adaptive: typeof r.adaptive === "boolean" ? r.adaptive : DEFAULT_GRAPHICS.adaptive,
     targetFps:
       typeof r.targetFps === "number" && Number.isFinite(r.targetFps)
@@ -146,7 +186,80 @@ export function sanitizeGraphics(
       typeof r.viewDistance === "number" && Number.isFinite(r.viewDistance)
         ? clamp(Math.round(r.viewDistance), 120, 400)
         : DEFAULT_GRAPHICS.viewDistance,
+    animationQuality:
+      typeof r.animationQuality === "string" &&
+      (ANIMATION_QUALITIES as string[]).includes(r.animationQuality)
+        ? (r.animationQuality as AnimationQuality)
+        : DEFAULT_GRAPHICS.animationQuality,
   };
+}
+
+/** Kemampuan perangkat yang memengaruhi pilihan kualitas AUTO.
+ *  Sengaja konservatif: tanpa info GPU yang bisa dipercaya, jangan
+ *  pernah memilih Ultra — GPU lemah + Ultra = stutter, bukan HD. */
+export interface DeviceCapabilities {
+  /** navigator.hardwareConcurrency (jumlah core logis). */
+  hardwareConcurrency: number;
+  /** navigator.deviceMemory (GB RAM, bila tersedia). */
+  deviceMemoryGB: number;
+  /** window.devicePixelRatio. */
+  devicePixelRatio: number;
+  /** Perangkat sentuh kecil (ponsel/tablet) — bukan penanda GPU kuat. */
+  isMobile: boolean;
+}
+
+/** Baca kemampuan perangkat dari browser; null saat SSR / tak tersedia. */
+export function detectDeviceCapabilities(): DeviceCapabilities | null {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return null;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return {
+    hardwareConcurrency: typeof nav.hardwareConcurrency === "number" ? nav.hardwareConcurrency : 4,
+    deviceMemoryGB: typeof nav.deviceMemory === "number" ? nav.deviceMemory : 4,
+    devicePixelRatio: typeof window.devicePixelRatio === "number" ? window.devicePixelRatio : 1,
+    isMobile:
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(pointer: coarse)").matches,
+  };
+}
+
+/**
+ * Pilih preset dari kemampuan perangkat (murni — bisa diuji unit).
+ * Aturan konservatif (§14: jangan anggap semua Android punya GPU kuat):
+ * - Ultra: desktop, ≥8 core, ≥8 GB.
+ * - High: ≥6 core + ≥6 GB, atau desktop ≥8 core.
+ * - Medium: ≥4 core + ≥4 GB.
+ * - Low: sisanya (termasuk ponsel 2 core / RAM kecil).
+ * Ponsel tidak pernah dapat Ultra dari jalur ini.
+ */
+export function detectDeviceTier(caps: DeviceCapabilities): GraphicsQuality {
+  const cores = caps.hardwareConcurrency;
+  const mem = caps.deviceMemoryGB;
+  if (!caps.isMobile && cores >= 8 && mem >= 8) return "ultra";
+  if (cores >= 6 && mem >= 6) return "high";
+  if (cores >= 4 && mem >= 4) return "medium";
+  return "low";
+}
+
+/** Kualitas yang benar-benar dipakai: AUTO -> deteksi perangkat,
+ *  preset eksplisit -> preset itu. */
+export function resolveEffectiveQuality(
+  settings: GraphicsSettings,
+  caps?: DeviceCapabilities | null,
+): GraphicsQuality {
+  // qualityMode kosong (literal lama) = preset eksplisit yang tertulis.
+  const mode = settings.qualityMode ?? settings.quality;
+  if (mode !== "auto") return mode;
+  const c = caps ?? detectDeviceCapabilities();
+  return c ? detectDeviceTier(c) : "medium";
+}
+
+/** Salinan settings dengan `quality` diganti kualitas efektif (AUTO).
+ *  Dipakai StadiumScene + probe agar angka beban selalu konsisten. */
+export function getEffectiveSettings(
+  settings: GraphicsSettings,
+  caps?: DeviceCapabilities | null,
+): GraphicsSettings {
+  return { ...settings, quality: resolveEffectiveQuality(settings, caps) };
 }
 
 export function loadGraphicsSettings(): GraphicsSettings {
@@ -209,15 +322,28 @@ export function resolveGraphics(
     devicePixelRatio * settings.resolutionScale,
     PIXEL_RATIO_CAP[q],
   );
+  // Animasi non-esensial memangkas partikel cuaca (hemat upload buffer
+  // tiap frame di WeatherFX): reduced = separuh, minimal = mati.
+  const weatherFactor =
+    settings.animationQuality === "minimal"
+      ? 0
+      : settings.animationQuality === "reduced"
+        ? 0.5
+        : 1;
   return {
     settings,
     crowdCount,
     pixelRatio,
     shadowsEnabled,
     shadowMapSize: shadowsEnabled ? SHADOW_MAP_SIZE[q] : 0,
-    weatherParticles: WEATHER_PARTICLES[q],
+    weatherParticles: Math.round(WEATHER_PARTICLES[q] * weatherFactor),
     antialias: q !== "low",
     figureSegments: q === "low" ? 8 : q === "medium" ? 12 : 16,
+    // Low/Medium: hanya torso+kepala+kaki yang melempar bayangan —
+    // shadow pass menggambar ulang tiap caster, jadi ini memangkas
+    // draw call shadow pass nyaris separuh pada 22 figur + official.
+    shadowCasters: q === "low" || q === "medium" ? "key-only" : "all",
+    effectiveQuality: q,
   };
 }
 

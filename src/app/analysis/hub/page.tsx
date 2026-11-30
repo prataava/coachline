@@ -8,6 +8,8 @@
 // (detail tersimpan / replay terverifikasi); pertandingan lain tetap
 // muncul di riwayat dengan skornya.
 "use client";
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -28,7 +30,7 @@ import {
   buildTrends,
 } from "@/lib/analysis/hub";
 
-export default function DataHubPage() {
+function DataHubPageInner() {
   const [results, setResults] = useState<StoredMatchResult[]>([]);
   const [details, setDetails] = useState<Map<string, MatchDetail>>(
     new Map(),
@@ -309,5 +311,15 @@ export default function DataHubPage() {
         </Link>
       </div>
     </main>
+  );
+}
+
+// INTEGRATE-A: bungkus halaman legacy di dalam shell game — tombol
+// "Back to Title" konsisten. Logika halaman TIDAK diubah.
+export default function DataHubPage() {
+  return (
+    <GameLegacyWrapper title="Data Hub">
+      <DataHubPageInner />
+    </GameLegacyWrapper>
   );
 }

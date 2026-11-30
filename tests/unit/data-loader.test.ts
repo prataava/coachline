@@ -183,7 +183,8 @@ describe("isi database (gabungan semua liga)", () => {
         expect(player.attributes.reflexes).toBeUndefined();
       }
     }
-  }, 30000);
+    // Load + validasi penuh 7.977 pemain: ~40 dtk di VM shared 1,5 CPU.
+  }, 120_000);
 
   it("tidak ada ID pemain yang duplikat", async () => {
     const { players } = await loadAllPlayers();

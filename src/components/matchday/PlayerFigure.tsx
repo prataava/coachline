@@ -3,9 +3,17 @@
 // punggung dari canvas (bukan aset berlisensi, bukan kartun — tanpa
 // wajah detail). Kaki berayun saat berlari, mengikuti speed dari
 // PlayerState. Bola mengikuti BallState (x/y/z nyata).
+//
+// Performa: geometri + material diambil dari cache bersama
+// (figure-shared.ts) — 22 figur berbagi ±10 geometri dan ±6 material,
+// bukan membuat ~300 geometri baru per scene. `shadowCasters` membatasi
+// mesh yang melempar bayangan: "key-only" (Low/Medium) hanya kaki,
+// torso, dan kepala — shadow pass menggambar ulang tiap caster, jadi
+// ini memangkas draw call shadow pass hampir separuh.
 import type * as THREE from "three";
 import type { PlayerState } from "@/lib/engine/live/types";
 import { worldX, worldZ, type ThreeModule } from "./coords";
+import { boxGeo, cylinderGeo, sphereGeo, standardMat } from "./figure-shared";
 
 export interface PlayerFigure {
   group: THREE.Group;
@@ -43,32 +51,35 @@ export function createPlayerFigure(
     number: number;
     skin?: string;
     segments?: number;
+    /** "key-only" = hanya kaki/torso/kepala yang melempar bayangan. */
+    shadowCasters?: "key-only" | "all";
   },
 ): PlayerFigure {
   const seg = opts.segments ?? 12;
-  const skin = new THREE.MeshStandardMaterial({ color: opts.skin ?? "#c98f5f", roughness: 0.65 });
-  const shirt = new THREE.MeshStandardMaterial({ color: opts.shirt, roughness: 0.8 });
-  const shorts = new THREE.MeshStandardMaterial({ color: opts.shorts, roughness: 0.85 });
-  const socks = new THREE.MeshStandardMaterial({ color: opts.socks ?? opts.shorts, roughness: 0.85 });
-  const shoe = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
+  const castAll = opts.shadowCasters !== "key-only";
+  const skin = standardMat(THREE, opts.skin ?? "#c98f5f", 0.65);
+  const shirt = standardMat(THREE, opts.shirt, 0.8);
+  const shorts = standardMat(THREE, opts.shorts, 0.85);
+  const socks = standardMat(THREE, opts.socks ?? opts.shorts, 0.85);
+  const shoe = standardMat(THREE, 0x111111, 0.4);
   const g = new THREE.Group();
   g.name = `player-${opts.number}`;
 
   const legs: THREE.Mesh[] = [];
   const arms: THREE.Mesh[] = [];
-  const add = (mesh: THREE.Mesh, x: number, y: number, z: number) => {
+  const add = (mesh: THREE.Mesh, x: number, y: number, z: number, castShadow: boolean) => {
     mesh.position.set(x, y, z);
-    mesh.castShadow = true;
+    mesh.castShadow = castShadow;
     g.add(mesh);
     return mesh;
   };
   for (const side of [-1, 1]) {
-    const leg = add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.82, seg), socks), side * 0.09, 0.41, 0);
+    const leg = add(new THREE.Mesh(cylinderGeo(THREE, 0.06, 0.05, 0.82, seg), socks), side * 0.09, 0.41, 0, true);
     legs.push(leg);
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.27), shoe), side * 0.09, 0.03, 0.05);
+    add(new THREE.Mesh(boxGeo(THREE, 0.11, 0.06, 0.27), shoe), side * 0.09, 0.03, 0.05, castAll);
   }
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.3, seg), shorts), 0, 0.95, 0);
-  const torso = add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.58, seg), shirt), 0, 1.35, 0);
+  add(new THREE.Mesh(cylinderGeo(THREE, 0.16, 0.15, 0.3, seg), shorts), 0, 0.95, 0, castAll);
+  const torso = add(new THREE.Mesh(cylinderGeo(THREE, 0.17, 0.15, 0.58, seg), shirt), 0, 1.35, 0, true);
   torso.scale.z = 0.8;
   // Nomor punggung.
   const numTex = numberTexture(THREE, opts.number, opts.shirt);
@@ -80,19 +91,20 @@ export function createPlayerFigure(
   numPlane.rotation.y = Math.PI;
   g.add(numPlane);
   for (const side of [-1, 1]) {
-    const arm = add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.55, seg), shirt), side * 0.22, 1.32, 0);
+    const arm = add(new THREE.Mesh(cylinderGeo(THREE, 0.045, 0.04, 0.55, seg), shirt), side * 0.22, 1.32, 0, castAll);
     arm.rotation.z = side * 0.08;
     arms.push(arm);
-    add(new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skin), side * 0.24, 1.02, 0);
+    add(new THREE.Mesh(sphereGeo(THREE, 0.045, 8, 8), skin), side * 0.24, 1.02, 0, false);
   }
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.09, seg), skin), 0, 1.68, 0);
-  const head = add(new THREE.Mesh(new THREE.SphereGeometry(0.11, seg, seg), skin), 0, 1.82, 0);
+  add(new THREE.Mesh(cylinderGeo(THREE, 0.05, 0.06, 0.09, seg), skin), 0, 1.68, 0, false);
+  const head = add(new THREE.Mesh(sphereGeo(THREE, 0.11, seg, seg), skin), 0, 1.82, 0, true);
   head.scale.set(0.92, 1.08, 0.96);
   add(
-    new THREE.Mesh(new THREE.SphereGeometry(0.113, seg, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), shoe),
+    new THREE.Mesh(sphereGeo(THREE, 0.113, seg, 10, Math.PI * 2, Math.PI * 0.5), shoe),
     0,
     1.83,
     -0.005,
+    false,
   );
 
   return {
@@ -137,7 +149,7 @@ export function createBall(THREE: ThreeModule): THREE.Mesh {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const ball = new THREE.Mesh(
-    new THREE.SphereGeometry(0.11, 20, 14),
+    sphereGeo(THREE, 0.11, 20, 14),
     new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }),
   );
   ball.castShadow = true;

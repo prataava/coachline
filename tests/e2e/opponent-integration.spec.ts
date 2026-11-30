@@ -91,6 +91,24 @@ async function seedDirectConfig(page: Page): Promise<string> {
 }
 
 /**
+ * Tutup modal team talk half-time bila sedang terbuka (klik "demanding").
+ * Loop coach menahan laga di jeda babak sampai talk dipilih, jadi modal
+ * yang terbuka memblokir klik apa pun di belakangnya (Pause/Lanjutkan)
+ * dan membekukan jam di 05:00. Laga 10 menit di kecepatan 4x mencapai
+ * jeda dengan cepat — modal bisa terbuka di luar jendela tunggu chip
+ * (balapan timing bawaan: seed Quick Match acak tiap run).
+ */
+async function dismissHalftimeModalIfOpen(page: Page): Promise<void> {
+  const modal = page.getByTestId("team-talk-modal");
+  if ((await modal.count()) > 0 && (await modal.isVisible())) {
+    await page
+      .getByTestId("team-talk-demanding")
+      .click()
+      .catch(() => {});
+  }
+}
+
+/**
  * Tunggu chip adaptasi lawan; sambil menunggu, tangani modal team talk
  * half-time bila muncul (loop coach menahan laga sampai talk dipilih).
  * Kembalikan teks chip yang terlihat (null bila tak kunjung muncul).
@@ -153,6 +171,9 @@ test.describe("Integrasi AI lawan + stadion 3D", () => {
     console.log(`coach: chip adaptasi terlihat: ${chipText}`);
 
     // 3. Pause agar laga tidak keburu full-time saat memeriksa 3D.
+    // Modal half-time bisa sudah terbuka (balapan timing, lihat helper
+    // di atas) — tutup dulu, kalau tidak klik Pause terhalang modal.
+    await dismissHalftimeModalIfOpen(page);
     await page.getByRole("button", { name: "⏸ Pause" }).click();
 
     // 4. Toggle 3D: stadion merender tanpa pageerror.
@@ -178,10 +199,25 @@ test.describe("Integrasi AI lawan + stadion 3D", () => {
     await expect(page.getByTestId("pitch-canvas")).toBeVisible();
 
     // 7. Lanjutkan sampai full-time; hasil tersimpan sekali.
+    // Modal half-time bisa terbuka setelah resume (jeda 05:00) — tutup
+    // bila muncul, kalau tidak jam beku dan Full-time tak kunjung datang.
+    // Modal juga bisa sudah terbuka SEBELUM klik Lanjutkan (menghalangi
+    // klik itu sendiri), jadi tutup dulu.
+    await dismissHalftimeModalIfOpen(page);
     await page.getByRole("button", { name: "▶ Lanjutkan" }).click();
-    await expect(
-      page.getByText("Full-time", { exact: false }).first(),
-    ).toBeVisible({ timeout: 120_000 });
+    await expect
+      .poll(
+        async () => {
+          await dismissHalftimeModalIfOpen(page);
+          return page
+            .getByText("Full-time", { exact: false })
+            .first()
+            .isVisible()
+            .catch(() => false);
+        },
+        { timeout: 120_000 },
+      )
+      .toBe(true);
     await expect(page.getByText("satu matchId = satu hasil")).toBeVisible();
 
     expect(pageErrors, "tidak ada pageerror").toEqual([]);

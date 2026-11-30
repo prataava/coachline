@@ -17,6 +17,11 @@ import { defaultTactics } from "../../src/lib/engine/live/types";
 import type { LiveMatch, MatchConfig } from "../../src/lib/engine/live";
 import { makeBench, makePlayer, makeSquad, stepSeconds, testConfig } from "./live-helpers";
 
+// Simulasi laga penuh (liveStep berulang) butuh ~5–7 dtk CPU di VM shared
+// 1,5 CPU — di atas timeout default vitest 5 dtk. Bukan bug engine:
+// file yang sama lolos 15/15 saat dijalankan sendiri.
+vi.setConfig({ testTimeout: 30_000 });
+
 const DATA_DIR = join(process.cwd(), "public", "data");
 
 function installFetchStub(): void {

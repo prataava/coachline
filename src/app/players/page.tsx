@@ -3,6 +3,8 @@
 // musim 2026/27. Semua rating/nilai adalah estimasi game.
 
 "use client";
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -47,7 +49,7 @@ function toNum(v: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-export default function PlayersPage() {
+function PlayersPageInner() {
   // Data dimuat lazy (fetch public/data/*.json) — bukan impor statis,
   // supaya database 13,5 MB tidak masuk JS bundle.
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
@@ -347,5 +349,15 @@ export default function PlayersPage() {
         </>
       ) : null}
     </main>
+  );
+}
+
+// INTEGRATE-A: bungkus halaman legacy di dalam shell game — tombol
+// "Back to Title" konsisten. Logika halaman TIDAK diubah.
+export default function PlayersPage() {
+  return (
+    <GameLegacyWrapper title="Database Pemain">
+      <PlayersPageInner />
+    </GameLegacyWrapper>
   );
 }

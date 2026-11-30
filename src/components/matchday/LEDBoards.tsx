@@ -10,19 +10,21 @@ export function buildLEDBoards(
   group.name = "LEDBoards";
   const texts = opts.texts ?? ["COACHLINE", "MATCHDAY", "SEPAK BOLA", "COACHLINE"];
   const canvas = document.createElement("canvas");
-  canvas.width = 2048;
-  canvas.height = 64;
+  // 1024×32 cukup: papan LED setinggi 0,9 m dilihat dari jauh; sebelumnya
+  // 2048×64 (4× memori) tanpa beda visual pada jarak pandang kamera.
+  canvas.width = 1024;
+  canvas.height = 32;
   const ctx = canvas.getContext("2d");
   if (ctx) {
     ctx.fillStyle = "#06110a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = opts.color;
-    ctx.font = "bold 40px system-ui, sans-serif";
+    ctx.font = "bold 20px system-ui, sans-serif";
     ctx.textBaseline = "middle";
-    let x = 24;
+    let x = 12;
     for (const t of texts) {
-      ctx.fillText(t, x, 34);
-      x += ctx.measureText(t).width + 120;
+      ctx.fillText(t, x, 17);
+      x += ctx.measureText(t).width + 60;
     }
   }
   const tex = new THREE.CanvasTexture(canvas);

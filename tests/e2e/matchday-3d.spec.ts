@@ -25,7 +25,10 @@ async function setQuality(page: import("@playwright/test").Page, quality: string
     );
   }, quality);
   await page.goto("/play/stadium-preview");
-  await page.waitForSelector('[data-testid="matchday-scene"] canvas', { timeout: 60_000 });
+  // Ultra mount terukur 37,5 dtk di SwiftShader; 60 dtk terlalu ketat
+  // saat load VM berfluktuasi (VERIFY-FINAL §3.2 #5). 120 dtk = ambang
+  // yang sama dengan perf.spec.ts.
+  await page.waitForSelector('[data-testid="matchday-scene"] canvas', { timeout: 120_000 });
   await page.waitForTimeout(3000);
 }
 

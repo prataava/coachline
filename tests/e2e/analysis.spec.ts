@@ -318,7 +318,7 @@ test("settlement: career simulate tercatat tepat sekali, buka ulang laporan tida
 
   // Data Hub menampilkan riwayat pertandingan ini.
   await page.goto("/analysis/hub");
-  await expect(page.getByText("Data Hub")).toBeVisible();
+  await expect(page.getByText("Data Hub").first()).toBeVisible();
   await expect(
     page.getByText(`${mine.score[0]} – ${mine.score[1]}`),
   ).toBeVisible();

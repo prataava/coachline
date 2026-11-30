@@ -31,7 +31,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { getPlayersByClub } from "@/lib/data/loader";
+import { loadMatchSquads } from "@/lib/play/match-squads";
 import { getFormation } from "@/lib/engine/tactical-engine";
 import type { Player } from "@/lib/data/types";
 import PitchCanvas from "@/components/play/PitchCanvas";
@@ -290,15 +290,17 @@ export default function MatchPage() {
   }, [matchId]);
 
   // Susunan awal untuk tampilan prematch (dari formasi + skuad nyata).
+  // INTEGRATE-B: skuad dimuat via loadMatchSquads — bila config membawa
+  // pemain eksplisit (Legends / draft lintas-klub), pemain itu dipakai
+  // apa adanya; bila tidak, perilaku lama (per klub) dipertahankan.
   useEffect(() => {
     if (!config) return;
     (async () => {
       try {
-        const [homeSquad, awaySquad] = await Promise.all([
-          getPlayersByClub(config.home.clubId),
-          getPlayersByClub(config.away.clubId),
-        ]);
-        setSquads({ home: homeSquad, away: awaySquad });
+        const squads = await loadMatchSquads(config);
+        const homeSquad = squads.home;
+        const awaySquad = squads.away;
+        setSquads(squads);
         const byId = new Map(homeSquad.map((p) => [p.id, p]));
         setXiPlayers(
           config.home.lineup

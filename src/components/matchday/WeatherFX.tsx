@@ -9,7 +9,8 @@ import type { Weather } from "@/lib/engine/live/types";
 export interface WeatherFXResult {
   group: THREE.Group;
   setWeather: (w: Weather) => void;
-  update: (dt: number) => void;
+  /** @param time jam scene (detik) — dipakai fase goyangan salju. */
+  update: (dt: number, time: number) => void;
 }
 
 export function buildWeatherFX(
@@ -22,14 +23,22 @@ export function buildWeatherFX(
 
   const positions = new Float32Array(N * 3);
   const speeds = new Float32Array(N);
+  // Fase goyangan salju precomputed — update() per frame tidak boleh
+  // memanggil Math.sin dengan argumen yang dihitung dari posisi (mahal
+  // + bergantung urutan); hujan tidak butuh sin sama sekali.
+  const phases = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     positions[i * 3] = (Math.random() - 0.5) * (PITCH_LENGTH + 40);
     positions[i * 3 + 1] = Math.random() * 30;
     positions[i * 3 + 2] = (Math.random() - 0.5) * (PITCH_WIDTH + 40);
     speeds[i] = 0.7 + Math.random() * 0.6;
+    phases[i] = Math.random() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  // Cache atribut sekali — jangan lookup geo.attributes tiap frame.
+  const posAttr = geo.attributes.position as THREE.BufferAttribute;
+  const arr = posAttr.array as Float32Array;
   const rainMat = new THREE.PointsMaterial({
     color: 0x9db8d6,
     size: 0.14,
@@ -65,25 +74,28 @@ export function buildWeatherFX(
       weather = w;
       apply();
     },
-    update(dt: number) {
+    update(dt: number, time: number) {
       if (!points.visible) return;
       const fall = weather === "snow" ? 2.2 : 16;
-      const pos = geo.attributes.position as THREE.BufferAttribute;
-      const arr = pos.array as Float32Array;
+      const isSnow = weather === "snow";
+      // Loop tanpa alokasi, tanpa lookup atribut, tanpa sin untuk hujan.
+      // Salju: satu sin per partikel (fase precomputed) — tetap lebih
+      // murah dari sin(arg posisi) + tetap terlihat melayang.
       for (let i = 0; i < N; i++) {
-        arr[i * 3 + 1] -= fall * speeds[i] * dt;
-        arr[i * 3] += windX * speeds[i] * dt;
-        if (weather === "snow") {
-          arr[i * 3] += Math.sin(arr[i * 3 + 1] * 0.8 + i) * dt * 0.8;
+        const i3 = i * 3;
+        arr[i3 + 1] -= fall * speeds[i] * dt;
+        arr[i3] += windX * speeds[i] * dt;
+        if (isSnow) {
+          arr[i3] += Math.sin(time * 0.8 + phases[i]) * dt * 0.8;
         }
-        if (arr[i * 3 + 1] < 0) {
-          arr[i * 3 + 1] = 28 + Math.random() * 2;
-          arr[i * 3] = (Math.random() - 0.5) * (PITCH_LENGTH + 40);
-          arr[i * 3 + 2] = (Math.random() - 0.5) * (PITCH_WIDTH + 40);
+        if (arr[i3 + 1] < 0) {
+          arr[i3 + 1] = 28 + Math.random() * 2;
+          arr[i3] = (Math.random() - 0.5) * (PITCH_LENGTH + 40);
+          arr[i3 + 2] = (Math.random() - 0.5) * (PITCH_WIDTH + 40);
         }
-        if (arr[i * 3] > (PITCH_LENGTH + 40) / 2) arr[i * 3] = -(PITCH_LENGTH + 40) / 2;
+        if (arr[i3] > (PITCH_LENGTH + 40) / 2) arr[i3] = -(PITCH_LENGTH + 40) / 2;
       }
-      pos.needsUpdate = true;
+      posAttr.needsUpdate = true;
     },
   };
 }

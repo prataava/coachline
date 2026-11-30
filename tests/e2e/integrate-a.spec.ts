@@ -106,7 +106,8 @@ test("nav aktif segment-aware: /players tidak mengaktifkan Play Center", async (
 test("homepage / mengembalikan HTTP 200", async ({ page }) => {
   const res = await page.goto("/");
   expect(res?.status()).toBe(200);
-  await expect(
-    page.getByRole("heading", { name: "Coachline" }),
-  ).toBeVisible();
+  // Root Phase 3 = game entry (bukan homepage website Phase 2): intro
+  // cinematic (auto-selesai ≤6 dtk) lalu main menu fullscreen.
+  await expect(page.getByTestId("main-menu")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId("menu-play")).toBeVisible();
 });

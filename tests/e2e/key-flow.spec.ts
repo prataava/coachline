@@ -31,6 +31,12 @@ async function readCareer(page: import("@playwright/test").Page): Promise<Career
 test("alur kunci: creator → career → squad → tactics → training → saves → players", async ({
   page,
 }) => {
+  // Alur 9 langkah (termasuk canvas avatar 3D + muat indeks 7.977 pemain)
+  // melebihi timeout default 30 dtk di VM lambat — budget habis di langkah
+  // players padahal aplikasi me-render benar (snapshot error-context:
+  // searchbox "Cari nama pemain" sudah tampil). Sama seperti
+  // game-shell/matchday-3d yang memakai 180 dtk.
+  test.setTimeout(180_000);
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   page.on("console", (msg) => {
@@ -38,10 +44,11 @@ test("alur kunci: creator → career → squad → tactics → training → save
   });
   page.on("pageerror", (err) => pageErrors.push(String(err)));
 
-  // 1. Home
+  // 1. Home — root Phase 3 adalah game entry (intro → main menu),
+  // bukan homepage website Phase 2.
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "COACHLINE" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Buat Pelatih", exact: true })).toBeVisible();
+  await expect(page.getByTestId("main-menu")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId("menu-play")).toBeVisible();
 
   // 2. Creator — wizard 4 langkah
   await page.goto("/creator");
