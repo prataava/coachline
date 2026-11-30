@@ -1,0 +1,146 @@
+// COACHLINE — Matchday 3D: PlayerFigure (figur pemain + bola 3D).
+// Figur prosedural proporsi realistis (~1,8 m) dengan warna tim + nomor
+// punggung dari canvas (bukan aset berlisensi, bukan kartun — tanpa
+// wajah detail). Kaki berayun saat berlari, mengikuti speed dari
+// PlayerState. Bola mengikuti BallState (x/y/z nyata).
+import type * as THREE from "three";
+import type { PlayerState } from "@/lib/engine/live/types";
+import { worldX, worldZ, type ThreeModule } from "./coords";
+
+export interface PlayerFigure {
+  group: THREE.Group;
+  update: (p: PlayerState, time: number) => void;
+}
+
+function numberTexture(THREE: ThreeModule, num: number, shirtColor: string): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.clearRect(0, 0, 64, 64);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 44px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    // Bayangan tipis agar nomor terbaca di jersey terang/gelap.
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fillText(String(num), 33, 35);
+    ctx.fillStyle = shirtColor === "#f8fafc" ? "#111827" : "#ffffff";
+    ctx.fillText(String(num), 32, 33);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createPlayerFigure(
+  THREE: ThreeModule,
+  opts: {
+    shirt: string;
+    shorts: string;
+    socks?: string;
+    number: number;
+    skin?: string;
+    segments?: number;
+  },
+): PlayerFigure {
+  const seg = opts.segments ?? 12;
+  const skin = new THREE.MeshStandardMaterial({ color: opts.skin ?? "#c98f5f", roughness: 0.65 });
+  const shirt = new THREE.MeshStandardMaterial({ color: opts.shirt, roughness: 0.8 });
+  const shorts = new THREE.MeshStandardMaterial({ color: opts.shorts, roughness: 0.85 });
+  const socks = new THREE.MeshStandardMaterial({ color: opts.socks ?? opts.shorts, roughness: 0.85 });
+  const shoe = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
+  const g = new THREE.Group();
+  g.name = `player-${opts.number}`;
+
+  const legs: THREE.Mesh[] = [];
+  const arms: THREE.Mesh[] = [];
+  const add = (mesh: THREE.Mesh, x: number, y: number, z: number) => {
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    g.add(mesh);
+    return mesh;
+  };
+  for (const side of [-1, 1]) {
+    const leg = add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.82, seg), socks), side * 0.09, 0.41, 0);
+    legs.push(leg);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.27), shoe), side * 0.09, 0.03, 0.05);
+  }
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.3, seg), shorts), 0, 0.95, 0);
+  const torso = add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.58, seg), shirt), 0, 1.35, 0);
+  torso.scale.z = 0.8;
+  // Nomor punggung.
+  const numTex = numberTexture(THREE, opts.number, opts.shirt);
+  const numPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.22, 0.22),
+    new THREE.MeshBasicMaterial({ map: numTex, transparent: true }),
+  );
+  numPlane.position.set(0, 1.42, -0.145);
+  numPlane.rotation.y = Math.PI;
+  g.add(numPlane);
+  for (const side of [-1, 1]) {
+    const arm = add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.55, seg), shirt), side * 0.22, 1.32, 0);
+    arm.rotation.z = side * 0.08;
+    arms.push(arm);
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skin), side * 0.24, 1.02, 0);
+  }
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.09, seg), skin), 0, 1.68, 0);
+  const head = add(new THREE.Mesh(new THREE.SphereGeometry(0.11, seg, seg), skin), 0, 1.82, 0);
+  head.scale.set(0.92, 1.08, 0.96);
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.113, seg, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), shoe),
+    0,
+    1.83,
+    -0.005,
+  );
+
+  return {
+    group: g,
+    update(p: PlayerState, time: number) {
+      g.position.set(worldX(p.x), 0, worldZ(p.y));
+      const moving = Math.hypot(p.vx, p.vy) > 0.4;
+      if (moving) {
+        g.rotation.y = Math.atan2(p.vx, p.vy);
+      }
+      // Ayunan kaki + lengan sebanding kecepatan.
+      const speed = Math.min(p.speed, 9);
+      const swing = moving ? Math.sin(time * (4 + speed * 1.6)) * Math.min(0.7, speed * 0.09) : 0;
+      legs[0].rotation.x = swing;
+      legs[1].rotation.x = -swing;
+      arms[0].rotation.x = -swing * 0.8;
+      arms[1].rotation.x = swing * 0.8;
+      // Sedikit condong ke depan saat sprint.
+      g.rotation.x = moving ? Math.min(0.12, speed * 0.012) : 0;
+    },
+  };
+}
+
+/** Bola 3D: putih dengan panel gelap prosedural (canvas texture). */
+export function createBall(THREE: ThreeModule): THREE.Mesh {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = "#111827";
+    for (let i = 0; i < 10; i++) {
+      const x = (i % 5) * 52 + 26;
+      const y = Math.floor(i / 5) * 64 + 32;
+      ctx.beginPath();
+      ctx.arc(x, y, 13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 20, 14),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }),
+  );
+  ball.castShadow = true;
+  ball.name = "ball";
+  return ball;
+}
