@@ -1,0 +1,1258 @@
+/* ============================================================
+   COACHLINE Phase 3 — CSS game (INTRO-MENU).
+   SEMUA CSS baru INTRO-MENU hidup di file ini, diimport dari
+   src/app/page.tsx (bukan layout) agar tidak tabrakan dengan SHELL.
+   Token --cl-* berasal dari src/app/globals.css (jangan duplikasi).
+   Semua background = CSS gradient / SVG murni — BUKAN foto berlisensi.
+   ============================================================ */
+
+/* F2 (INTEGRATE-A): hack CSS body:has(.cl-game-root) DIHAPUS — Nav
+   website kini tidak di-mount di rute game secara struktural
+   (NavGate di layout.tsx). Rute legacy di luar "/" tetap menampilkan
+   Nav, kecuali dibuka dari shell (?shell=1). */
+
+.cl-game-root {
+  min-height: 100dvh;
+  background: var(--cl-bg);
+  color: var(--cl-text);
+  overflow: hidden;
+}
+
+.cl-game-screen,
+.cl-screen-motion {
+  min-height: 100dvh;
+}
+
+.cl-screen-motion {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------------- INTRO ---------------- */
+.cl-intro {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: #000;
+  display: grid;
+  place-items: center;
+}
+
+.cl-intro-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+.cl-intro[data-phase="stadium"] .cl-intro-scene,
+.cl-intro[data-phase="title"] .cl-intro-scene {
+  opacity: 1;
+}
+
+.cl-intro-floodlight {
+  position: absolute;
+  z-index: 2;
+  top: -12%;
+  width: 46vw;
+  height: 70vh;
+  background: conic-gradient(
+    from 180deg at 50% 0%,
+    transparent 40%,
+    rgba(255, 255, 230, 0.8) 50%,
+    transparent 60%
+  );
+  filter: blur(2px);
+  animation: cl-flood-sweep 5s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.cl-intro-floodlight-left {
+  left: -6%;
+}
+.cl-intro-floodlight-right {
+  right: -6%;
+  animation-delay: -2.5s;
+}
+@keyframes cl-flood-sweep {
+  from {
+    transform: rotate(-4deg);
+    opacity: 0.75;
+  }
+  to {
+    transform: rotate(4deg);
+    opacity: 1;
+  }
+}
+
+.cl-intro-stands {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 46%;
+  background:
+    linear-gradient(180deg, rgba(2, 6, 4, 0.9), rgba(2, 6, 4, 0.2) 70%, transparent),
+    repeating-linear-gradient(
+      90deg,
+      #101c15 0 34px,
+      #0b1410 34px 68px
+    );
+}
+.cl-intro-crowd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12%;
+  height: 30%;
+  background-image: radial-gradient(
+    rgba(255, 255, 255, 0.55) 1px,
+    transparent 1.6px
+  );
+  background-size: 9px 8px;
+  opacity: 0.5;
+  animation: cl-crowd-wave 1.6s ease-in-out infinite alternate;
+}
+@keyframes cl-crowd-wave {
+  from {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  to {
+    transform: translateY(-3px);
+    opacity: 0.6;
+  }
+}
+.cl-intro-pitch {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: 52%;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 30%),
+    repeating-linear-gradient(
+      90deg,
+      #0e7a37 0 9%,
+      #0b6a2f 9% 18%
+    );
+  transform: perspective(500px) rotateX(18deg);
+  transform-origin: bottom;
+  border-top: 2px solid rgba(255, 255, 255, 0.35);
+}
+.cl-intro-rain {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    105deg,
+    transparent 0 14px,
+    rgba(200, 220, 255, 0.18) 14px 15px,
+    transparent 15px 30px
+  );
+  background-size: 120px 120px;
+  animation: cl-rain-fall 0.7s linear infinite;
+}
+@keyframes cl-rain-fall {
+  from {
+    background-position: 0 -120px;
+  }
+  to {
+    background-position: -30px 0;
+  }
+}
+/* Varian stadion */
+.cl-intro-night .cl-intro-scene {
+  background: radial-gradient(120% 90% at 50% 0%, #0d2b18 0%, #050a07 70%);
+}
+.cl-intro-dusk .cl-intro-scene {
+  background: radial-gradient(120% 90% at 50% 0%, #3a2a12 0%, #160f08 70%);
+}
+.cl-intro-dusk .cl-intro-pitch {
+  filter: hue-rotate(-18deg) brightness(0.9);
+}
+.cl-intro-rain .cl-intro-scene {
+  background: radial-gradient(120% 90% at 50% 0%, #12283a 0%, #05090d 70%);
+}
+.cl-intro-rain .cl-intro-rain {
+  display: block;
+}
+.cl-intro-player {
+  position: absolute;
+  bottom: 16%;
+  color: rgba(255, 255, 255, 0.85);
+  animation: cl-player-in 1.4s var(--cl-ease) both;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.6));
+}
+@keyframes cl-player-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.cl-intro-cheer {
+  position: absolute;
+  top: 30%;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  color: var(--cl-gold);
+  font-size: 22px;
+}
+.cl-intro-cheer span {
+  animation: cl-cheer 0.9s ease-in-out infinite alternate;
+}
+.cl-intro-cheer span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.cl-intro-cheer span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.cl-intro-cheer span:nth-child(4) {
+  animation-delay: 0.45s;
+}
+.cl-intro-cheer span:nth-child(5) {
+  animation-delay: 0.6s;
+}
+@keyframes cl-cheer {
+  from {
+    transform: translateY(0) scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(-10px) scale(1.25);
+    opacity: 1;
+  }
+}
+
+.cl-intro-logo {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  animation: cl-logo-in 900ms var(--cl-ease) both;
+}
+.cl-intro-hidden {
+  opacity: 0;
+}
+@keyframes cl-logo-in {
+  from {
+    transform: scale(0.86);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.cl-intro-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--cl-pitch);
+  box-shadow: 0 0 60px rgba(34, 180, 92, 0.55);
+}
+.cl-intro-mark-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.7);
+}
+.cl-intro-mark-circle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+}
+.cl-intro-mark-letters {
+  position: relative;
+  font-size: 26px;
+  font-weight: 900;
+  color: #fff;
+}
+.cl-intro-name {
+  margin-top: 18px;
+  font-family: var(--font-display);
+  font-size: clamp(44px, 9vw, 84px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.8);
+}
+.cl-intro-name span {
+  color: var(--cl-pitch-bright);
+}
+.cl-intro-tagline {
+  margin-top: 10px;
+  font-size: 14px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cl-text-2);
+}
+.cl-intro-skip {
+  position: absolute;
+  z-index: 3;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--cl-line-strong);
+  background: rgba(7, 11, 9, 0.72);
+  color: var(--cl-text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.cl-intro-skip:hover {
+  border-color: var(--cl-pitch-bright);
+}
+.cl-intro-variant-label {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 2;
+  font-size: 12px;
+  color: var(--cl-text-3);
+}
+
+/* ---------------- MAIN MENU ---------------- */
+.cl-menu {
+  position: relative;
+  flex: 1;
+  min-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cl-menu-bg {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 0%, #0d2b18 0%, #050a07 70%);
+}
+.cl-menu-floodlight {
+  position: absolute;
+  z-index: 2;
+  top: -10%;
+  width: 44vw;
+  height: 64vh;
+  background: conic-gradient(
+    from 180deg at 50% 0%,
+    transparent 42%,
+    rgba(255, 255, 230, 0.4) 50%,
+    transparent 58%
+  );
+  pointer-events: none;
+}
+.cl-menu-floodlight-left {
+  left: -4%;
+}
+.cl-menu-floodlight-right {
+  right: -4%;
+}
+.cl-menu-stands {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 34%;
+  background: repeating-linear-gradient(
+    90deg,
+    #101c15 0 34px,
+    #0b1410 34px 68px
+  );
+  opacity: 0.85;
+}
+.cl-menu-crowd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 9%;
+  height: 30%;
+  background-image: radial-gradient(
+    rgba(255, 255, 255, 0.5) 1px,
+    transparent 1.6px
+  );
+  background-size: 9px 8px;
+  opacity: 0.4;
+}
+.cl-menu-pitch {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: 44%;
+  background: repeating-linear-gradient(
+    90deg,
+    #0e7a37 0 9%,
+    #0b6a2f 9% 18%
+  );
+  transform: perspective(500px) rotateX(16deg);
+  transform-origin: bottom;
+  border-top: 2px solid rgba(255, 255, 255, 0.28);
+}
+.cl-menu-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    90% 90% at 50% 45%,
+    transparent 55%,
+    rgba(0, 0, 0, 0.72) 100%
+  );
+}
+.cl-menu-inner {
+  position: relative;
+  z-index: 2;
+  width: min(680px, 92vw);
+  padding: max(20px, env(safe-area-inset-top)) 12px
+    max(20px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+.cl-menu-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--cl-pitch-bright);
+}
+.cl-menu-logo {
+  font-family: var(--font-display);
+  font-size: clamp(52px, 10vw, 88px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.85);
+}
+.cl-menu-logo span {
+  color: var(--cl-pitch-bright);
+}
+.cl-menu-season {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--cl-text-2);
+}
+.cl-menu-actions {
+  margin-top: 26px;
+}
+.cl-menu-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 54px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2fd673, #16a34a);
+  color: #04140a;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 3px rgba(74, 222, 128, 0.35),
+    0 12px 40px rgba(34, 180, 92, 0.5);
+  transition: transform 160ms var(--cl-ease), box-shadow 160ms var(--cl-ease);
+}
+.cl-menu-play:hover {
+  transform: translateY(-2px) scale(1.03);
+}
+.cl-menu-play:active {
+  transform: scale(0.97);
+}
+.cl-menu-play-icon {
+  font-size: 20px;
+}
+.cl-menu-grid {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.cl-menu-btn {
+  position: relative;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--cl-line-strong);
+  background: rgba(10, 18, 13, 0.78);
+  color: var(--cl-text);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: border-color 160ms, background 160ms;
+}
+.cl-menu-btn:hover:not(:disabled) {
+  border-color: var(--cl-pitch-bright);
+  background: rgba(20, 36, 26, 0.9);
+}
+.cl-menu-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.cl-menu-btn-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cl-text-2);
+}
+.cl-menu-btn-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cl-gold);
+  color: #241a02;
+  font-size: 11px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+.cl-menu-btn-quiet {
+  color: var(--cl-text-2);
+}
+.cl-menu-continue-note {
+  grid-column: 1 / -1;
+  margin: -2px 0 2px;
+  font-size: 13px;
+  color: var(--cl-text-2);
+  text-align: left;
+}
+.cl-menu-foot {
+  margin-top: 22px;
+  font-size: 12px;
+  color: var(--cl-text-3);
+}
+
+/* ---------------- MODE SELECTOR ---------------- */
+.cl-modes {
+  flex: 1;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: max(20px, env(safe-area-inset-top)) 0
+    max(20px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(100% 70% at 50% 0%, #0d2b18 0%, transparent 70%),
+    var(--cl-bg);
+}
+.cl-modes-header {
+  text-align: center;
+  padding: 0 16px;
+}
+.cl-modes-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--cl-pitch-bright);
+}
+.cl-modes-title {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 5vw, 44px);
+  font-weight: 900;
+}
+.cl-modes-hint {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--cl-text-3);
+}
+.cl-modes-carousel {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 0 8px;
+}
+.cl-modes-arrow {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 44px;
+  height: 64px;
+  border-radius: 12px;
+  border: 1px solid var(--cl-line-strong);
+  background: rgba(10, 18, 13, 0.8);
+  color: var(--cl-text);
+  font-size: 28px;
+  cursor: pointer;
+}
+.cl-modes-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.cl-modes-track {
+  display: flex;
+  flex: 1;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 6px 4px 14px;
+  scrollbar-width: thin;
+}
+.cl-mode-card {
+  scroll-snap-align: center;
+  flex: 0 0 min(280px, 72vw);
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 20px;
+  border-radius: 20px;
+  border: 2px solid transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transition: transform 180ms var(--cl-ease), border-color 180ms;
+}
+.cl-mode-card:hover {
+  transform: translateY(-4px);
+}
+.cl-mode-card-active {
+  border-color: #fff;
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.5), 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+.cl-mode-card-icon {
+  font-size: 40px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+}
+.cl-mode-card-title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.05;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+.cl-mode-card-tagline {
+  font-size: 13px;
+  opacity: 0.9;
+}
+.cl-mode-card-badge {
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+  font-weight: 800;
+}
+.cl-mode-card-badge-live {
+  background: var(--cl-gold);
+  color: #241a02;
+}
+.cl-modes-detail {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 0 20px;
+  text-align: center;
+}
+.cl-modes-detail h3 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 900;
+}
+.cl-modes-detail-desc {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--cl-text-2);
+}
+.cl-modes-detail-info {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--cl-pitch-bright);
+}
+.cl-modes-enter {
+  margin-top: 14px;
+  padding: 13px 30px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2fd673, #16a34a);
+  color: #04140a;
+  font-size: 16px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.cl-modes-coming {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--cl-line-strong);
+  background: rgba(10, 18, 13, 0.8);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--cl-text-2);
+}
+.cl-modes-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.cl-modes-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cl-line-strong);
+  cursor: pointer;
+}
+.cl-modes-dot-active {
+  background: var(--cl-pitch-bright) !important;
+  transform: scale(1.3);
+}
+
+/* ---------------- PLACEHOLDER / LOAD / SETTINGS ---------------- */
+.cl-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 80px 20px 40px;
+  text-align: center;
+}
+.cl-placeholder-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--cl-pitch-bright);
+}
+.cl-placeholder h2 {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 900;
+}
+.cl-placeholder p {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--cl-text-2);
+}
+.cl-placeholder-owner {
+  font-size: 13px !important;
+  color: var(--cl-text-3) !important;
+}
+.cl-placeholder-link {
+  margin-top: 8px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  border: 1px solid var(--cl-pitch-bright);
+  color: var(--cl-pitch-bright);
+  font-weight: 700;
+  font-size: 15px;
+}
+.cl-load-list {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.cl-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 1px solid var(--cl-line-strong);
+  border-radius: 14px;
+  background: var(--cl-surface);
+  font-size: 15px;
+  font-weight: 700;
+}
+.cl-settings-toggle {
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: none;
+  background: var(--cl-pitch);
+  color: #04140a;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+/* ---------------- BACK BUTTON ---------------- */
+.cl-back-btn {
+  position: fixed;
+  z-index: 30;
+  left: max(14px, env(safe-area-inset-left));
+  top: max(14px, env(safe-area-inset-top));
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--cl-line-strong);
+  background: rgba(7, 11, 9, 0.78);
+  color: var(--cl-text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.cl-back-btn:hover {
+  border-color: var(--cl-pitch-bright);
+}
+
+/* ---------------- RESPONSIVE ---------------- */
+@media (max-width: 640px) {
+  .cl-menu-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .cl-menu-play {
+    padding: 16px 44px;
+    font-size: 26px;
+  }
+  .cl-modes-arrow {
+    display: none;
+  }
+  .cl-mode-card {
+    min-height: 210px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-intro-floodlight,
+  .cl-intro-crowd,
+  .cl-intro-cheer span,
+  .cl-intro-player,
+  .cl-intro-rain {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   PHOTOREALISM PASS (arahan user 20:59 WIB 30 Nov) — standar
+   visual naik: intro + main menu + mode selector harus terasa
+   seperti foto stadion asli, bukan ilustrasi. Teknik yang dipakai
+   (tanpa foto berlisensi): layered gradients + floodlight bloom +
+   tekstur kerumunan multi-warna + film grain (feTurbulence) +
+   vignette + pencahayaan realistis + siluet pemain proporsi nyata.
+   BATASAN JUJUR: ini CSS/SVG murni — hasil terdekat yang bisa
+   dicapai adalah tampilan render sinematik 3D, BUKAN foto asli.
+   Foto stadion sungguhan butuh aset foto berlisensi/dimiliki, yang
+   tidak dipakai di sini. Jangan klaim hasil ini fotorealistik penuh.
+   Referensi dicek: FM27 Mobile main menu (render stadion 3D dari
+   belakang pelatih + pemain, tribun penuh, dua tombol besar) dan
+   foto stadion malam (langit biru gelap, menara lampu sorot, berkas
+   cahaya menembus langit, tribun multi-tier penuh, rumput terang
+   dengan garis putih, hoarding di pinggir lapangan).
+   ============================================================ */
+
+/* --- Film grain + vignette (di atas scene, di bawah teks) --- */
+.cl-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.08;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.cl-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(
+    115% 100% at 50% 42%,
+    transparent 52%,
+    rgba(0, 0, 0, 0.55) 88%,
+    rgba(0, 0, 0, 0.82) 100%
+  );
+}
+
+/* --- Langit berlapis per varian (haze di horizon, bukan flat) --- */
+.cl-intro-sky {
+  position: absolute;
+  inset: 0;
+}
+.cl-intro-night .cl-intro-sky {
+  background:
+    radial-gradient(60% 26% at 50% 52%, rgba(140, 210, 160, 0.16), transparent 70%),
+    radial-gradient(28% 18% at 12% 8%, rgba(210, 225, 255, 0.14), transparent 70%),
+    linear-gradient(180deg, #01040a 0%, #06121f 42%, #0a2417 62%, #050a07 100%);
+}
+.cl-intro-dusk .cl-intro-sky {
+  background:
+    radial-gradient(42% 13% at 50% 56%, rgba(255, 150, 60, 0.07), transparent 70%),
+    radial-gradient(40% 22% at 78% 20%, rgba(255, 120, 80, 0.14), transparent 70%),
+    linear-gradient(180deg, #120a2e 0%, #3a1a2e 38%, #4a2410 58%, #160f08 100%);
+}
+.cl-intro-rain .cl-intro-sky {
+  background:
+    radial-gradient(60% 26% at 50% 52%, rgba(160, 190, 220, 0.14), transparent 70%),
+    linear-gradient(180deg, #060b12 0%, #16222e 45%, #1c2c3a 62%, #05090d 100%);
+}
+
+/* --- Floodlight bloom: inti terang + streak lensa + halo --- */
+.cl-intro-flare {
+  position: absolute;
+  z-index: 2;
+  top: 3%;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 240, 0.95) 0%,
+    rgba(255, 255, 220, 0.5) 22%,
+    rgba(255, 255, 200, 0.14) 48%,
+    transparent 68%
+  );
+  filter: blur(1px);
+  pointer-events: none;
+}
+.cl-intro-flare::after {
+  content: "";
+  position: absolute;
+  left: -70px;
+  right: -70px;
+  top: 50%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 230, 0.75),
+    transparent
+  );
+  filter: blur(1px);
+}
+.cl-intro-flare-left {
+  left: 7%;
+}
+.cl-intro-flare-right {
+  right: 7%;
+}
+
+/* --- Tribun: tier berlapis + kerumunan multi-warna (bukan titik seragam) --- */
+.cl-intro-stands {
+  background:
+    linear-gradient(180deg, rgba(2, 6, 4, 0.55), rgba(2, 6, 4, 0.12) 70%, transparent),
+    repeating-linear-gradient(
+      180deg,
+      #131f18 0 26px,
+      #0b1410 26px 30px,
+      #101c15 30px 56px,
+      #0a120e 56px 60px
+    );
+}
+.cl-intro-crowd {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.32) 2.6px, transparent 4.2px),
+    radial-gradient(rgba(255, 200, 150, 0.28) 2.2px, transparent 3.8px),
+    radial-gradient(rgba(255, 220, 180, 0.75) 1px, transparent 1.8px),
+    radial-gradient(rgba(180, 200, 255, 0.6) 1px, transparent 1.8px),
+    radial-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1.6px),
+    radial-gradient(rgba(255, 180, 140, 0.5) 1px, transparent 1.7px);
+  background-size: 47px 31px, 61px 43px, 11px 9px, 13px 10px, 9px 8px, 15px 11px;
+  background-position: 3px 2px, 11px 7px, 0 0, 4px 3px, 2px 5px, 7px 1px;
+  opacity: 0.38;
+  filter: blur(1px);
+}
+.cl-intro-crowd-b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 26%;
+  height: 18%;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.55) 1.2px, transparent 2px),
+    radial-gradient(rgba(200, 220, 255, 0.5) 1px, transparent 1.8px);
+  background-size: 14px 11px, 10px 9px;
+  background-position: 5px 2px, 0 4px;
+  opacity: 0.4;
+}
+.cl-intro-hoardings {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 50%;
+  height: 10px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.13) 0 120px,
+    rgba(255, 255, 255, 0.04) 120px 240px
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.5);
+}
+
+/* --- Rumput: belang potong + sheen lampu + garis tengah --- */
+.cl-intro-pitch {
+  background:
+    radial-gradient(
+      ellipse 46% 30% at 50% 12%,
+      rgba(255, 255, 255, 0.16),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 84px 22px at 50% 16%,
+      transparent 62%,
+      rgba(255, 255, 255, 0.38) 64%,
+      rgba(255, 255, 255, 0.38) 67%,
+      transparent 69%
+    ),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.28), transparent 28%),
+    repeating-linear-gradient(
+      90deg,
+      #127a38 0 9%,
+      #0d6330 9% 18%
+    );
+}
+.cl-intro-player {
+  color: #04070a;
+  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.65));
+}
+
+/* --- Kilat kamera penonton (bokeh), ganti bintang kartun --- */
+.cl-intro-cheer {
+  color: transparent;
+}
+.cl-intro-cheer .cl-intro-flash {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 10px 3px rgba(255, 255, 255, 0.85),
+    0 0 26px 8px rgba(255, 255, 220, 0.35);
+  animation: cl-flash 2.4s ease-in-out infinite;
+}
+.cl-intro-flash:nth-child(2) {
+  animation-delay: 0.4s;
+  width: 5px;
+  height: 5px;
+}
+.cl-intro-flash:nth-child(3) {
+  animation-delay: 0.9s;
+  width: 8px;
+  height: 8px;
+}
+.cl-intro-flash:nth-child(4) {
+  animation-delay: 1.3s;
+  width: 5px;
+  height: 5px;
+}
+.cl-intro-flash:nth-child(5) {
+  animation-delay: 1.7s;
+  width: 6px;
+  height: 6px;
+}
+.cl-intro-flash:nth-child(6) {
+  animation-delay: 2s;
+  width: 4px;
+  height: 4px;
+}
+@keyframes cl-flash {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+/* --- Main menu: langit, bloom, kerumunan, hoarding, rumput yang sama --- */
+.cl-menu-bg {
+  background:
+    radial-gradient(60% 26% at 50% 52%, rgba(140, 210, 160, 0.16), transparent 70%),
+    radial-gradient(28% 18% at 12% 8%, rgba(210, 225, 255, 0.14), transparent 70%),
+    linear-gradient(180deg, #01040a 0%, #06121f 42%, #0a2417 62%, #050a07 100%);
+}
+.cl-menu-sky {
+  position: absolute;
+  inset: 0;
+}
+.cl-menu-flare {
+  position: absolute;
+  z-index: 2;
+  top: 4%;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 240, 0.95) 0%,
+    rgba(255, 255, 220, 0.5) 22%,
+    rgba(255, 255, 200, 0.14) 48%,
+    transparent 68%
+  );
+  pointer-events: none;
+}
+.cl-menu-flare-left {
+  left: 8%;
+}
+.cl-menu-flare-right {
+  right: 8%;
+}
+.cl-menu-stands {
+  background:
+    linear-gradient(180deg, rgba(2, 6, 4, 0.55), rgba(2, 6, 4, 0.12) 70%, transparent),
+    repeating-linear-gradient(
+      180deg,
+      #131f18 0 26px,
+      #0b1410 26px 30px,
+      #101c15 30px 56px,
+      #0a120e 56px 60px
+    );
+}
+.cl-menu-crowd {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.32) 2.6px, transparent 4.2px),
+    radial-gradient(rgba(255, 200, 150, 0.28) 2.2px, transparent 3.8px),
+    radial-gradient(rgba(255, 220, 180, 0.75) 1px, transparent 1.8px),
+    radial-gradient(rgba(180, 200, 255, 0.6) 1px, transparent 1.8px),
+    radial-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1.6px),
+    radial-gradient(rgba(255, 180, 140, 0.5) 1px, transparent 1.7px);
+  background-size: 47px 31px, 61px 43px, 11px 9px, 13px 10px, 9px 8px, 15px 11px;
+  background-position: 3px 2px, 11px 7px, 0 0, 4px 3px, 2px 5px, 7px 1px;
+  opacity: 0.45;
+  filter: blur(0.6px);
+}
+.cl-menu-crowd-b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 24%;
+  height: 18%;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.55) 1.2px, transparent 2px),
+    radial-gradient(rgba(200, 220, 255, 0.5) 1px, transparent 1.8px);
+  background-size: 14px 11px, 10px 9px;
+  opacity: 0.35;
+}
+.cl-menu-hoardings {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 43%;
+  height: 12px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.13) 0 120px,
+    rgba(255, 255, 255, 0.04) 120px 240px
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.5);
+}
+.cl-menu-pitch {
+  background:
+    radial-gradient(
+      ellipse 46% 30% at 50% 12%,
+      rgba(255, 255, 255, 0.16),
+      transparent 70%
+    ),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.5), transparent 28%),
+    repeating-linear-gradient(
+      90deg,
+      #127a38 0 9%,
+      #0d6330 9% 18%
+    );
+}
+.cl-menu-vignette {
+  display: none;
+}
+
+/* --- Mode selector: artwork berlapis (glow lampu + kerumunan + sheen) --- */
+.cl-mode-card {
+  position: relative;
+  overflow: hidden;
+}
+.cl-mode-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 45% at 50% 0%, rgba(255, 255, 235, 0.35), transparent 65%),
+    radial-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1.8px),
+    radial-gradient(rgba(255, 220, 180, 0.55) 1px, transparent 1.8px);
+  background-size: 100% 100%, 10px 8px, 13px 10px;
+  background-position: 0 0, 0 18%, 4px 22%;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.cl-mode-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.14) 45%,
+    transparent 60%
+  );
+  pointer-events: none;
+}
+.cl-mode-card > * {
+  position: relative;
+  z-index: 1;
+}
+.cl-mode-card-icon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.25),
+    0 4px 14px rgba(0, 0, 0, 0.5);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  filter: none;
+}
+
+
+/* --- Kepadatan UI (INTEGRATE-A, F3 Settings). Kelas dipasang di
+   root GameScreen dari pengaturan grafis (graphics-settings.ts).
+   Compact = padding/font lebih kecil + kartu mode lebih rapat;
+   Expanded = lebih lapang. Perubahan NYATA pada layout, bukan label. --- */
+.cl-density-compact .cl-menu-btn {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.cl-density-compact .cl-menu-play {
+  padding: 12px 28px;
+  font-size: 20px;
+}
+.cl-density-compact .cl-placeholder {
+  padding: 16px;
+}
+.cl-density-compact .cl-mode-card {
+  padding: 12px;
+}
+.cl-density-expanded .cl-menu-btn {
+  padding: 18px 20px;
+  font-size: 17px;
+}
+.cl-density-expanded .cl-menu-play {
+  padding: 24px 48px;
+  font-size: 30px;
+}
+.cl-density-expanded .cl-placeholder {
+  padding: 40px;
+}
+.cl-density-expanded .cl-mode-card {
+  padding: 28px;
+}

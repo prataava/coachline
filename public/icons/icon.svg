@@ -1,0 +1,71 @@
+<!-- COACHLINE — Touchline app icon, PREMIUM pass (original, bukan logo FM).
+     Night-stadium feel: mowing stripes + floodlight bloom + vignette +
+     realistic shaded ball + chalk lines; centre circle drawn as "C". -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="COACHLINE">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#101e17"/>
+      <stop offset="0.55" stop-color="#0d1411"/>
+      <stop offset="1" stop-color="#060a08"/>
+    </linearGradient>
+    <pattern id="stripes" width="172" height="512" patternUnits="userSpaceOnUse">
+      <rect width="86" height="512" fill="#ffffff" fill-opacity="0.035"/>
+    </pattern>
+    <radialGradient id="glowL" cx="0.06" cy="-0.04" r="0.32">
+      <stop offset="0" stop-color="#fff8d6" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#fff8d6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowR" cx="0.94" cy="-0.04" r="0.32">
+      <stop offset="0" stop-color="#fff8d6" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#fff8d6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.75">
+      <stop offset="0.62" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.42"/>
+    </radialGradient>
+    <radialGradient id="ball" cx="0.38" cy="0.32" r="0.85">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#eef4ee"/>
+      <stop offset="1" stop-color="#b9cdbd"/>
+    </radialGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g clip-path="none">
+    <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#stripes)"/>
+    <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#glowL)"/>
+    <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#glowR)"/>
+  </g>
+  <!-- Garis tepi lapangan (touchline) -->
+  <rect x="34" y="34" width="444" height="444" rx="18" fill="none" stroke="#f2f7f3" stroke-opacity="0.6" stroke-width="10"/>
+  <!-- Garis tengah -->
+  <line x1="256" y1="34" x2="256" y2="478" stroke="#f2f7f3" stroke-opacity="0.6" stroke-width="10"/>
+  <!-- Lingkaran tengah sebagai huruf "C" (terbuka ke kanan) -->
+  <path d="M 356 178 A 104 104 0 1 0 356 334" fill="none" stroke="#4ade80" stroke-width="16" stroke-linecap="round"/>
+  <!-- Titik penalti kiri/kanan -->
+  <circle cx="104" cy="256" r="10" fill="#f2f7f3" fill-opacity="0.6"/>
+  <circle cx="408" cy="256" r="10" fill="#f2f7f3" fill-opacity="0.6"/>
+
+  <!-- Bayangan kontak bola -->
+  <ellipse cx="262" cy="330" rx="82" ry="26" fill="#000000" fill-opacity="0.4" filter="url(#soft)"/>
+  <!-- Bola -->
+  <g>
+    <circle cx="256" cy="256" r="86" fill="url(#ball)"/>
+    <circle cx="256" cy="256" r="86" fill="none" stroke="#0c612c" stroke-opacity="0.4" stroke-width="4"/>
+    <polygon points="256,216 294,244 279,290 233,290 218,244" fill="#0c612c"/>
+    <g stroke="#0c612c" stroke-width="7" stroke-linecap="round">
+      <line x1="256" y1="216" x2="256" y2="176"/>
+      <line x1="294" y1="244" x2="330" y2="228"/>
+      <line x1="279" y1="290" x2="300" y2="326"/>
+      <line x1="233" y1="290" x2="212" y2="326"/>
+      <line x1="218" y1="244" x2="182" y2="228"/>
+    </g>
+    <!-- Highlight specular -->
+    <ellipse cx="222" cy="214" rx="26" ry="18" fill="#ffffff" fill-opacity="0.55" filter="url(#soft)"/>
+  </g>
+  <!-- Vignette -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#vignette)"/>
+</svg>

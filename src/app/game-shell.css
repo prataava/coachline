@@ -1,0 +1,355 @@
+/* ============================================================
+   COACHLINE — Game shell CSS (Phase 3, agen SHELL).
+   SEMUA CSS baru agen SHELL ada di sini; diimport dari layout.tsx.
+   JANGAN edit src/app/globals.css (milik bersama).
+   Token warna memakai --cl-* dari globals.css (identitas Touchline).
+   ============================================================ */
+
+/* ---------- Fullscreen shell ---------- */
+.cl-game-shell {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+  background-color: var(--cl-bg, #070b09);
+  color: var(--cl-text, #f2f7f3);
+  /* Latar shell: ambience stadion malam yang sangat redup (bukan flat):
+     bloom lampu sorot samar di atas + vignette, supaya konten game
+     tetap terbaca. Grain ditambahkan di layer atas via .cl-grain. */
+  background-image:
+    radial-gradient(900px 260px at 18% -120px, rgba(255, 248, 214, 0.07), transparent 70%),
+    radial-gradient(900px 260px at 82% -120px, rgba(255, 248, 214, 0.06), transparent 70%),
+    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.45) 100%),
+    linear-gradient(180deg, #05080a 0%, #070b09 60%, #081009 100%);
+  /* Safe area notch / gesture bar / status bar. */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- Safe-area utilities ---------- */
+.cl-safe-top { padding-top: env(safe-area-inset-top, 0px); }
+.cl-safe-right { padding-right: env(safe-area-inset-right, 0px); }
+.cl-safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.cl-safe-left { padding-left: env(safe-area-inset-left, 0px); }
+.cl-safe-x {
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+.cl-safe-y {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---------- Tombol gaya game (dipakai shell + gate) ---------- */
+.cl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0.75rem 1.5rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform var(--cl-fast, 160ms) var(--cl-ease, ease),
+    background-color var(--cl-fast, 160ms) var(--cl-ease, ease),
+    border-color var(--cl-fast, 160ms) var(--cl-ease, ease);
+}
+.cl-btn:active { transform: scale(0.97); }
+.cl-btn:focus-visible {
+  outline: 2px solid var(--cl-pitch-bright, #4ade80);
+  outline-offset: 2px;
+}
+.cl-btn-primary {
+  background-color: var(--cl-pitch, #22b45c);
+  color: #ffffff;
+}
+.cl-btn-primary:hover { background-color: var(--cl-pitch-bright, #4ade80); }
+.cl-btn-ghost {
+  background-color: transparent;
+  color: var(--cl-text-2, #a7b8ad);
+  border-color: var(--cl-line-strong, rgba(255, 255, 255, 0.16));
+}
+.cl-btn-ghost:hover {
+  color: var(--cl-text, #f2f7f3);
+  border-color: var(--cl-text-2, #a7b8ad);
+}
+
+/* ---------- Latar stadion fotorealistik (splash + loading) ----------
+   Dibangun dari layer murni CSS/SVG (tanpa aset foto eksternal):
+   langit malam -> bloom lampu sorot -> tribun + tekstur kerumunan ->
+   rumput bergaris (mowing stripes) -> grain film + vignette.
+   Urutan layer: ::before = lampu + kerumunan; elemen = langit + rumput;
+   ::after = grain + vignette (paling atas, pointer-events none).
+   Konten (logo/judul/progress) berada di atas semua layer. */
+.cl-splash-screen,
+.cl-loading-screen {
+  background-color: #04070a;
+  background-image:
+    /* Rumput: garis potong vertikal samar di sepertiga bawah */
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.035) 0 110px,
+      rgba(0, 0, 0, 0.06) 110px 220px
+    ),
+    /* Rumput: gradasi hijau stadion, gelap di bawah */
+    linear-gradient(180deg, transparent 0 68%, #143722 72%, #0e2a19 84%, #0a1f12 100%),
+    /* Langit malam pertandingan */
+    linear-gradient(180deg, #03060a 0%, #071009 38%, #0a1710 62%, #0c1d12 100%);
+  background-size:
+    100% 32%,
+    100% 100%,
+    100% 100%;
+  background-position:
+    0 100%,
+    0 0,
+    0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+}
+.cl-splash-screen::before,
+.cl-loading-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    /* Berkas cahaya lampu sorot dari kiri atas */
+    linear-gradient(115deg, transparent 0 30%, rgba(255, 252, 230, 0.05) 44%, transparent 58%),
+    /* Berkas cahaya lampu sorot dari kanan atas */
+    linear-gradient(245deg, transparent 0 30%, rgba(255, 252, 230, 0.045) 44%, transparent 58%),
+    /* Bloom lampu sorot kiri */
+    radial-gradient(520px 240px at 10% -6%, rgba(255, 248, 214, 0.34), rgba(255, 248, 214, 0.08) 45%, transparent 70%),
+    /* Bloom lampu sorot kanan */
+    radial-gradient(520px 240px at 90% -6%, rgba(255, 248, 214, 0.3), rgba(255, 248, 214, 0.07) 45%, transparent 70%),
+    /* Cahaya ambien di atas tribun */
+    radial-gradient(760px 180px at 50% 40%, rgba(140, 210, 160, 0.14), transparent 70%),
+    /* Tekstur kerumunan tribun (tile SVG: titik-titik penonton) —
+       repeat-x SAJA: satu pita tribun di ~26% tinggi layar. */
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22260%22%20height%3D%2272%22%20viewBox%3D%220%200%20260%2072%22%3E%3Crect%20y%3D%2222%22%20width%3D%22260%22%20height%3D%221.5%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.04%22%2F%3E%3Crect%20y%3D%2248%22%20width%3D%22260%22%20height%3D%221.5%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.04%22%2F%3E%3Crect%20x%3D%22-5.5%22%20y%3D%2214.9%22%20width%3D%2214.2%22%20height%3D%2210.0%22%20rx%3D%224.2%22%20fill%3D%22%235d6b7a%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%221.6%22%20cy%3D%2212.0%22%20r%3D%224.2%22%20fill%3D%22%235d6b7a%22%20opacity%3D%220.29%22%2F%3E%3Crect%20x%3D%2211.4%22%20y%3D%2214.5%22%20width%3D%2212.2%22%20height%3D%228.6%22%20rx%3D%223.6%22%20fill%3D%22%237a6a58%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%2217.5%22%20cy%3D%2212.0%22%20r%3D%223.6%22%20fill%3D%22%237a6a58%22%20opacity%3D%220.28%22%2F%3E%3Crect%20x%3D%2224.0%22%20y%3D%2214.4%22%20width%3D%2211.6%22%20height%3D%228.2%22%20rx%3D%223.4%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%2229.8%22%20cy%3D%2212.0%22%20r%3D%223.4%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.29%22%2F%3E%3Crect%20x%3D%2235.5%22%20y%3D%2215.5%22%20width%3D%2216.9%22%20height%3D%2212.0%22%20rx%3D%225.0%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%2243.9%22%20cy%3D%2212.0%22%20r%3D%225.0%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.2%22%2F%3E%3Crect%20x%3D%2259.0%22%20y%3D%2214.8%22%20width%3D%2213.7%22%20height%3D%229.7%22%20rx%3D%224.0%22%20fill%3D%22%236b7280%22%20opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%2265.9%22%20cy%3D%2212.0%22%20r%3D%224.0%22%20fill%3D%22%236b7280%22%20opacity%3D%220.2%22%2F%3E%3Crect%20x%3D%2275.3%22%20y%3D%2214.6%22%20width%3D%2212.4%22%20height%3D%228.8%22%20rx%3D%223.7%22%20fill%3D%22%237a6a58%22%20opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%2281.5%22%20cy%3D%2212.0%22%20r%3D%223.7%22%20fill%3D%22%237a6a58%22%20opacity%3D%220.2%22%2F%3E%3Crect%20x%3D%2292.4%22%20y%3D%2214.4%22%20width%3D%2211.6%22%20height%3D%228.2%22%20rx%3D%223.4%22%20fill%3D%22%234b5563%22%20opacity%3D%220.13%22%2F%3E%3Ccircle%20cx%3D%2298.2%22%20cy%3D%2212.0%22%20r%3D%223.4%22%20fill%3D%22%234b5563%22%20opacity%3D%220.26%22%2F%3E%3Crect%20x%3D%22105.9%22%20y%3D%2215.2%22%20width%3D%2215.5%22%20height%3D%2210.9%22%20rx%3D%224.6%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%22113.6%22%20cy%3D%2212.0%22%20r%3D%224.6%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.27%22%2F%3E%3Crect%20x%3D%22124.5%22%20y%3D%2214.2%22%20width%3D%2210.7%22%20height%3D%227.5%22%20rx%3D%223.1%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.16%22%2F%3E%3Ccircle%20cx%3D%22129.8%22%20cy%3D%2212.0%22%20r%3D%223.1%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.32%22%2F%3E%3Crect%20x%3D%22133.3%22%20y%3D%2215.5%22%20width%3D%2216.8%22%20height%3D%2211.9%22%20rx%3D%225.0%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%22141.7%22%20cy%3D%2212.0%22%20r%3D%225.0%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.19%22%2F%3E%3Crect%20x%3D%22157.6%22%20y%3D%2214.2%22%20width%3D%2210.6%22%20height%3D%227.5%22%20rx%3D%223.1%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%22162.9%22%20cy%3D%2212.0%22%20r%3D%223.1%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.36%22%2F%3E%3Crect%20x%3D%22169.3%22%20y%3D%2214.4%22%20width%3D%2211.4%22%20height%3D%228.1%22%20rx%3D%223.4%22%20fill%3D%22%232f3a44%22%20opacity%3D%220.20%22%2F%3E%3Ccircle%20cx%3D%22175.0%22%20cy%3D%2212.0%22%20r%3D%223.4%22%20fill%3D%22%232f3a44%22%20opacity%3D%220.41%22%2F%3E%3Crect%20x%3D%22180.3%22%20y%3D%2214.7%22%20width%3D%2213.0%22%20height%3D%229.2%22%20rx%3D%223.8%22%20fill%3D%22%234b5563%22%20opacity%3D%220.09%22%2F%3E%3Ccircle%20cx%3D%22186.8%22%20cy%3D%2212.0%22%20r%3D%223.8%22%20fill%3D%22%234b5563%22%20opacity%3D%220.18%22%2F%3E%3Crect%20x%3D%22196.6%22%20y%3D%2215.2%22%20width%3D%2215.6%22%20height%3D%2211.0%22%20rx%3D%224.6%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%22204.4%22%20cy%3D%2212.0%22%20r%3D%224.6%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.33%22%2F%3E%3Crect%20x%3D%22217.5%22%20y%3D%2214.5%22%20width%3D%2212.0%22%20height%3D%228.5%22%20rx%3D%223.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.24%22%2F%3E%3Ccircle%20cx%3D%22223.5%22%20cy%3D%2212.0%22%20r%3D%223.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.48%22%2F%3E%3Crect%20x%3D%22233.2%22%20y%3D%2214.4%22%20width%3D%2211.5%22%20height%3D%228.1%22%20rx%3D%223.4%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.23%22%2F%3E%3Ccircle%20cx%3D%22239.0%22%20cy%3D%2212.0%22%20r%3D%223.4%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.46%22%2F%3E%3Crect%20x%3D%22246.0%22%20y%3D%2214.2%22%20width%3D%2210.6%22%20height%3D%227.5%22%20rx%3D%223.1%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.11%22%2F%3E%3Ccircle%20cx%3D%22251.3%22%20cy%3D%2212.0%22%20r%3D%223.1%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.22%22%2F%3E%3Crect%20x%3D%22257.6%22%20y%3D%2214.1%22%20width%3D%2210.3%22%20height%3D%227.3%22%20rx%3D%223.0%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.23%22%2F%3E%3Ccircle%20cx%3D%22262.8%22%20cy%3D%2212.0%22%20r%3D%223.0%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.47%22%2F%3E%3Crect%20x%3D%22-5.5%22%20y%3D%2239.1%22%20width%3D%2215.2%22%20height%3D%2210.8%22%20rx%3D%224.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%222.1%22%20cy%3D%2236.0%22%20r%3D%224.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.42%22%2F%3E%3Crect%20x%3D%2211.7%22%20y%3D%2239.8%22%20width%3D%2218.6%22%20height%3D%2213.1%22%20rx%3D%225.5%22%20fill%3D%22%23565d66%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%2221.1%22%20cy%3D%2236.0%22%20r%3D%225.5%22%20fill%3D%22%23565d66%22%20opacity%3D%220.33%22%2F%3E%3Crect%20x%3D%2232.6%22%20y%3D%2239.1%22%20width%3D%2215.2%22%20height%3D%2210.7%22%20rx%3D%224.5%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.20%22%2F%3E%3Ccircle%20cx%3D%2240.2%22%20cy%3D%2236.0%22%20r%3D%224.5%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.4%22%2F%3E%3Crect%20x%3D%2252.3%22%20y%3D%2239.0%22%20width%3D%2214.8%22%20height%3D%2210.4%22%20rx%3D%224.3%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%2259.7%22%20cy%3D%2236.0%22%20r%3D%224.3%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.28%22%2F%3E%3Crect%20x%3D%2270.7%22%20y%3D%2238.5%22%20width%3D%2211.9%22%20height%3D%228.4%22%20rx%3D%223.5%22%20fill%3D%22%237d8590%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%2276.7%22%20cy%3D%2236.0%22%20r%3D%223.5%22%20fill%3D%22%237d8590%22%20opacity%3D%220.27%22%2F%3E%3Crect%20x%3D%2283.0%22%20y%3D%2239.2%22%20width%3D%2215.3%22%20height%3D%2210.8%22%20rx%3D%224.5%22%20fill%3D%22%234b5563%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%2290.7%22%20cy%3D%2236.0%22%20r%3D%224.5%22%20fill%3D%22%234b5563%22%20opacity%3D%220.33%22%2F%3E%3Crect%20x%3D%22100.2%22%20y%3D%2239.2%22%20width%3D%2215.5%22%20height%3D%2210.9%22%20rx%3D%224.6%22%20fill%3D%22%23565d66%22%20opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%22108.0%22%20cy%3D%2236.0%22%20r%3D%224.6%22%20fill%3D%22%23565d66%22%20opacity%3D%220.43%22%2F%3E%3Crect%20x%3D%22118.9%22%20y%3D%2238.9%22%20width%3D%2214.3%22%20height%3D%2210.1%22%20rx%3D%224.2%22%20fill%3D%22%235d6b7a%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%22126.0%22%20cy%3D%2236.0%22%20r%3D%224.2%22%20fill%3D%22%235d6b7a%22%20opacity%3D%220.28%22%2F%3E%3Crect%20x%3D%22137.0%22%20y%3D%2238.9%22%20width%3D%2214.0%22%20height%3D%229.9%22%20rx%3D%224.1%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.19%22%2F%3E%3Ccircle%20cx%3D%22144.0%22%20cy%3D%2236.0%22%20r%3D%224.1%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.38%22%2F%3E%3Crect%20x%3D%22152.4%22%20y%3D%2239.8%22%20width%3D%2218.4%22%20height%3D%2213.0%22%20rx%3D%225.4%22%20fill%3D%22%234b5563%22%20opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%22161.6%22%20cy%3D%2236.0%22%20r%3D%225.4%22%20fill%3D%22%234b5563%22%20opacity%3D%220.24%22%2F%3E%3Crect%20x%3D%22177.8%22%20y%3D%2238.7%22%20width%3D%2213.3%22%20height%3D%229.4%22%20rx%3D%223.9%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%22184.5%22%20cy%3D%2236.0%22%20r%3D%223.9%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.2%22%2F%3E%3Crect%20x%3D%22191.6%22%20y%3D%2239.2%22%20width%3D%2215.3%22%20height%3D%2210.8%22%20rx%3D%224.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%22199.3%22%20cy%3D%2236.0%22%20r%3D%224.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.24%22%2F%3E%3Crect%20x%3D%22213.3%22%20y%3D%2238.8%22%20width%3D%2213.5%22%20height%3D%229.5%22%20rx%3D%224.0%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%22220.0%22%20cy%3D%2236.0%22%20r%3D%224.0%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.24%22%2F%3E%3Crect%20x%3D%22227.6%22%20y%3D%2239.2%22%20width%3D%2215.7%22%20height%3D%2211.1%22%20rx%3D%224.6%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%22235.5%22%20cy%3D%2236.0%22%20r%3D%224.6%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.34%22%2F%3E%3Crect%20x%3D%22247.6%22%20y%3D%2239.8%22%20width%3D%2218.2%22%20height%3D%2212.9%22%20rx%3D%225.4%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%22256.8%22%20cy%3D%2236.0%22%20r%3D%225.4%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.37%22%2F%3E%3Crect%20x%3D%22-6.3%22%20y%3D%2263.4%22%20width%3D%2216.3%22%20height%3D%2211.5%22%20rx%3D%224.8%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%221.8%22%20cy%3D%2260.0%22%20r%3D%224.8%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.36%22%2F%3E%3Crect%20x%3D%2214.6%22%20y%3D%2263.7%22%20width%3D%2217.9%22%20height%3D%2212.7%22%20rx%3D%225.3%22%20fill%3D%22%236b7280%22%20opacity%3D%220.16%22%2F%3E%3Ccircle%20cx%3D%2223.5%22%20cy%3D%2260.0%22%20r%3D%225.3%22%20fill%3D%22%236b7280%22%20opacity%3D%220.32%22%2F%3E%3Crect%20x%3D%2235.1%22%20y%3D%2264.1%22%20width%3D%2220.0%22%20height%3D%2214.1%22%20rx%3D%225.9%22%20fill%3D%22%23565d66%22%20opacity%3D%220.24%22%2F%3E%3Ccircle%20cx%3D%2245.1%22%20cy%3D%2260.0%22%20r%3D%225.9%22%20fill%3D%22%23565d66%22%20opacity%3D%220.48%22%2F%3E%3Crect%20x%3D%2257.9%22%20y%3D%2263.8%22%20width%3D%2218.4%22%20height%3D%2213.0%22%20rx%3D%225.4%22%20fill%3D%22%235d5348%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%2267.1%22%20cy%3D%2260.0%22%20r%3D%225.4%22%20fill%3D%22%235d5348%22%20opacity%3D%220.35%22%2F%3E%3Crect%20x%3D%2276.8%22%20y%3D%2263.7%22%20width%3D%2218.0%22%20height%3D%2212.7%22%20rx%3D%225.3%22%20fill%3D%22%236b7280%22%20opacity%3D%220.15%22%2F%3E%3Ccircle%20cx%3D%2285.7%22%20cy%3D%2260.0%22%20r%3D%225.3%22%20fill%3D%22%236b7280%22%20opacity%3D%220.3%22%2F%3E%3Crect%20x%3D%2299.5%22%20y%3D%2262.9%22%20width%3D%2213.9%22%20height%3D%229.8%22%20rx%3D%224.1%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.15%22%2F%3E%3Ccircle%20cx%3D%22106.4%22%20cy%3D%2260.0%22%20r%3D%224.1%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.3%22%2F%3E%3Crect%20x%3D%22114.6%22%20y%3D%2263.6%22%20width%3D%2217.7%22%20height%3D%2212.5%22%20rx%3D%225.2%22%20fill%3D%22%237d8590%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%22123.5%22%20cy%3D%2260.0%22%20r%3D%225.2%22%20fill%3D%22%237d8590%22%20opacity%3D%220.27%22%2F%3E%3Crect%20x%3D%22134.6%22%20y%3D%2264.2%22%20width%3D%2220.4%22%20height%3D%2214.4%22%20rx%3D%226.0%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%22144.8%22%20cy%3D%2260.0%22%20r%3D%226.0%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.35%22%2F%3E%3Crect%20x%3D%22159.6%22%20y%3D%2263.7%22%20width%3D%2218.1%22%20height%3D%2212.8%22%20rx%3D%225.3%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%22168.7%22%20cy%3D%2260.0%22%20r%3D%225.3%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.23%22%2F%3E%3Crect%20x%3D%22177.6%22%20y%3D%2263.8%22%20width%3D%2218.3%22%20height%3D%2212.9%22%20rx%3D%225.4%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%22186.8%22%20cy%3D%2260.0%22%20r%3D%225.4%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.33%22%2F%3E%3Crect%20x%3D%22201.0%22%20y%3D%2263.7%22%20width%3D%2217.9%22%20height%3D%2212.6%22%20rx%3D%225.3%22%20fill%3D%22%235d5348%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%22209.9%22%20cy%3D%2260.0%22%20r%3D%225.3%22%20fill%3D%22%235d5348%22%20opacity%3D%220.28%22%2F%3E%3Crect%20x%3D%22222.6%22%20y%3D%2262.9%22%20width%3D%2214.0%22%20height%3D%229.9%22%20rx%3D%224.1%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.20%22%2F%3E%3Ccircle%20cx%3D%22229.6%22%20cy%3D%2260.0%22%20r%3D%224.1%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.4%22%2F%3E%3Crect%20x%3D%22240.7%22%20y%3D%2263.2%22%20width%3D%2215.4%22%20height%3D%2210.9%22%20rx%3D%224.5%22%20fill%3D%22%235d5348%22%20opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%22248.4%22%20cy%3D%2260.0%22%20r%3D%224.5%22%20fill%3D%22%235d5348%22%20opacity%3D%220.25%22%2F%3E%3C%2Fsvg%3E");
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    520px 144px;
+  background-position:
+    0 0,
+    0 0,
+    0 0,
+    0 0,
+    0 0,
+    0 26%;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat-x;
+}
+.cl-splash-screen::after,
+.cl-loading-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    /* Grain film (feTurbulence) — menghilangkan kesan flat digital */
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%22180%22%3E%3Cfilter%20id%3D%22n%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.9%22%20numOctaves%3D%222%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22180%22%20height%3D%22180%22%20filter%3D%22url%28%23n%29%22%20opacity%3D%220.16%22%2F%3E%3C%2Fsvg%3E"),
+    /* Vignette fotografis */
+    radial-gradient(130% 100% at 50% 42%, transparent 52%, rgba(0, 0, 0, 0.52) 100%);
+  background-size:
+    180px 180px,
+    100% 100%;
+  background-repeat: repeat, no-repeat;
+  opacity: 1;
+}
+.cl-splash-screen > *,
+.cl-loading-screen > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Splash screen ---------- */
+.cl-splash-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: cl-splash-in 500ms var(--cl-ease, ease) both;
+  z-index: 40;
+}
+.cl-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  padding: 1rem;
+}
+.cl-splash-title {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: clamp(2.25rem, 8vw, 3.5rem);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  color: var(--cl-text, #f2f7f3);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85), 0 0 42px rgba(34, 180, 92, 0.35);
+}
+.cl-splash-tagline {
+  font-size: 0.85rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--cl-pitch-bright, #4ade80);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.cl-splash-skip {
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+@keyframes cl-splash-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* ---------- Loading screen ---------- */
+.cl-loading-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+}
+.cl-loading-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(420px, 86vw);
+  text-align: center;
+  padding: 1rem;
+}
+.cl-mark { filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.5)); }
+.cl-loading-title {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.85);
+}
+.cl-loading-subtitle {
+  font-size: 0.75rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #a7b8ad);
+}
+.cl-progress {
+  width: 100%;
+  height: 10px;
+  margin-top: 0.75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--cl-surface-3, #1a2620);
+}
+.cl-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cl-pitch-deep, #0c612c), var(--cl-pitch-bright, #4ade80));
+  transition: width 200ms var(--cl-ease, ease);
+}
+.cl-progress-indeterminate {
+  width: 40%;
+  animation: cl-progress-slide 1.2s ease-in-out infinite alternate;
+}
+@keyframes cl-progress-slide {
+  from { margin-left: 0; }
+  to { margin-left: 60%; }
+}
+.cl-loading-label {
+  font-size: 0.85rem;
+  color: var(--cl-text-2, #a7b8ad);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+}
+.cl-loading-tip {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--cl-text-3, #6f8177);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- Orientation gate ---------- */
+.cl-orientation-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
+    max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+  background-color: rgba(7, 11, 9, 0.92);
+  backdrop-filter: blur(6px);
+  animation: cl-gate-in 300ms var(--cl-ease, ease) both;
+}
+.cl-orientation-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(440px, 92vw);
+  padding: 2rem 1.5rem;
+  text-align: center;
+  border: 1px solid var(--cl-line-strong, rgba(255, 255, 255, 0.16));
+  border-radius: 20px;
+  background-color: var(--cl-surface, #0e1512);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+.cl-rotate-icon {
+  color: var(--cl-pitch-bright, #4ade80);
+  animation: cl-rotate-hint 1.8s ease-in-out infinite;
+}
+.cl-orientation-title {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+}
+.cl-orientation-text {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--cl-text-2, #a7b8ad);
+}
+.cl-orientation-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+@keyframes cl-gate-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes cl-rotate-hint {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-90deg); }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .cl-splash-screen,
+  .cl-orientation-gate { animation: none; }
+  .cl-rotate-icon { animation: none; }
+  .cl-progress-indeterminate { animation-duration: 2.4s; }
+}
