@@ -1,0 +1,431 @@
+// COACHLINE — Career (Impl-2).
+// Pilih liga → pilih klub → kontrak → tandatangani → /squad.
+//
+// Data liga/klub dari loader Impl-1 ("@/lib/data/loader") — database hasil
+// riset manual musim 2026/27 (13 liga / 250 klub / 7.977 pemain).
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  boardTargetFor,
+  generateContract,
+  initialCareer,
+} from "@/lib/engine/career-engine";
+import {
+  clearCareer,
+  loadCareer,
+  loadManagerDraft,
+  saveCareer,
+} from "@/lib/store/career-store";
+import { getClubs, getLeagues } from "@/lib/data/loader";
+import type { CareerState, Club, Contract, League, Manager } from "@/lib/data/types";
+
+/** Data liga/klub dari loader (database riset manual 2026/27) — dimuat lazy. */
+function loadLeagueData(): Promise<{ leagues: League[]; clubs: Club[] }> {
+  return Promise.all([getLeagues(), getClubs()]).then(([leagues, clubs]) => ({
+    leagues,
+    clubs,
+  }));
+}
+
+function formatEur(value: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  }).format(Math.round(value));
+}
+
+function financeLabel(finances: number): string {
+  if (finances >= 75) return "Sehat";
+  if (finances >= 50) return "Stabil";
+  if (finances >= 30) return "Ketat";
+  return "Kritis";
+}
+
+export default function CareerPage() {
+  const router = useRouter();
+  const [manager, setManager] = useState<Manager | null>(null);
+  const [existing, setExisting] = useState<CareerState | null>(null);
+  const [leagues, setLeagues] = useState<League[]>([]);
+  const [clubs, setClubs] = useState<Club[]>([]);
+  const [leagueId, setLeagueId] = useState<string>("");
+  const [clubId, setClubId] = useState<string>("");
+  const [duration, setDuration] = useState(2);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setManager(loadManagerDraft());
+    setExisting(loadCareer());
+    let cancelled = false;
+    (async () => {
+      try {
+        const [leaguesData, clubsData] = await Promise.all([
+          getLeagues(),
+          getClubs(),
+        ]);
+        if (!cancelled) {
+          setLeagues(leaguesData);
+          setClubs(clubsData);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : "Gagal memuat data liga.",
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filteredClubs = useMemo(
+    () => (leagueId ? clubs.filter((c) => c.leagueId === leagueId) : clubs),
+    [clubs, leagueId],
+  );
+
+  const selectedClub = useMemo(
+    () => clubs.find((c) => c.id === clubId) ?? null,
+    [clubs, clubId],
+  );
+
+  const contract: Contract | null = useMemo(() => {
+    if (!selectedClub || !manager) return null;
+    return generateContract(selectedClub, manager, duration);
+  }, [selectedClub, manager, duration]);
+
+  function pickLeague(id: string) {
+    setLeagueId(id);
+    setClubId("");
+  }
+
+  function signContract() {
+    if (!manager || !contract) return;
+    const career = initialCareer(manager, contract);
+    saveCareer(career);
+    router.push("/squad");
+  }
+
+  function resetCareer() {
+    clearCareer();
+    setExisting(null);
+    setConfirmReset(false);
+  }
+
+  // Karier sudah ada: tawarkan lanjut atau mulai baru.
+  if (existing) {
+    const clubName =
+      clubs.find((c) => c.id === existing.contract.clubId)?.name ??
+      existing.contract.clubId;
+    return (
+      <main className="mx-auto max-w-4xl px-4 py-8">
+        <h1 className="text-3xl font-black">Karier Saya</h1>
+        <div className="mt-6 rounded-2xl border border-pitch-500/40 bg-pitch-500/10 p-5">
+          <p className="text-sm text-zinc-300">Pelatih</p>
+          <p className="text-xl font-black">{existing.manager.name}</p>
+          <p className="mt-1 text-sm text-zinc-400">
+            {clubName} · Musim {existing.season} · Minggu {existing.week}
+          </p>
+          <dl className="mt-4 grid gap-2 sm:grid-cols-3">
+            <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+              <dt className="text-xs text-zinc-500">Gaji / tahun</dt>
+              <dd className="font-bold">{formatEur(existing.contract.salaryPerYear)}</dd>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+              <dt className="text-xs text-zinc-500">Target liga</dt>
+              <dd className="font-bold">{existing.contract.leagueTarget}</dd>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+              <dt className="text-xs text-zinc-500">Durasi kontrak</dt>
+              <dd className="font-bold">{existing.contract.durationYears} tahun</dd>
+            </div>
+          </dl>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => router.push("/squad")}
+              className="rounded-xl bg-pitch-500 px-6 py-2.5 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+            >
+              Lanjutkan ke Skuad
+            </button>
+            {confirmReset ? (
+              <>
+                <button
+                  type="button"
+                  onClick={resetCareer}
+                  className="rounded-xl border border-red-400/60 px-5 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/10"
+                >
+                  Ya, hapus karier ini
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold text-zinc-200 transition hover:bg-night-700"
+                >
+                  Batal
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="rounded-xl border border-red-400/60 px-5 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/10"
+              >
+                Mulai Karier Baru
+              </button>
+            )}
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-8">
+      <h1 className="text-3xl font-black">Pilih Karier</h1>
+      <p className="mt-1 text-sm text-zinc-400">
+        Pilih liga dan klub, pelajari target dewan, lalu tandatangani kontrakmu.
+      </p>
+
+      {!manager && (
+        <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-5">
+          <p className="font-bold text-amber-300">Kamu belum membuat pelatih.</p>
+          <p className="mt-1 text-sm text-zinc-300">
+            Buat dulu identitas pelatihmu di Manager Creator sebelum memilih klub.
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push("/creator")}
+            className="mt-4 rounded-xl bg-pitch-500 px-6 py-2.5 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+          >
+            Buka Manager Creator
+          </button>
+        </div>
+      )}
+
+      {manager && (
+        <div className="mt-6 rounded-2xl border border-white/10 bg-night-800/70 p-4">
+          <p className="text-sm text-zinc-400">
+            Melatih sebagai{" "}
+            <span className="font-bold text-white">{manager.name}</span> ·{" "}
+            {manager.license} · Reputasi {manager.reputation} ·{" "}
+            {manager.nationality}
+          </p>
+        </div>
+      )}
+
+      {loadError && (
+        <div className="mt-6 rounded-2xl border border-red-400/40 bg-red-500/10 p-5">
+          <p className="font-bold text-red-300">Data liga gagal dimuat.</p>
+          <p className="mt-1 text-sm text-zinc-300">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoadError(null);
+              loadLeagueData()
+                .then(({ leagues: l, clubs: c }) => {
+                  setLeagues(l);
+                  setClubs(c);
+                })
+                .catch((err: unknown) =>
+                  setLoadError(
+                    err instanceof Error
+                      ? err.message
+                      : "Gagal memuat data liga.",
+                  ),
+                );
+            }}
+            className="mt-4 rounded-xl bg-pitch-500 px-6 py-2.5 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      )}
+
+      {!loadError && leagues.length === 0 && (
+        <div className="mt-6 rounded-2xl border border-white/10 bg-night-800/70 p-5">
+          <p className="font-bold">Memuat database liga…</p>
+          <p className="mt-1 text-sm text-zinc-400">
+            Daftar liga dan klub dunia (musim 2026/27) sedang dimuat. Setelah
+            tersedia, daftar klub akan muncul di sini dan kamu bisa langsung
+            memilih klub serta menandatangani kontrak.
+          </p>
+        </div>
+      )}
+
+      {manager && leagues.length > 0 && (
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1fr]">
+          {/* Pilih liga + klub */}
+          <section>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400" htmlFor="liga">
+              Liga
+            </label>
+            <select
+              id="liga"
+              className="w-full rounded-xl border border-white/10 bg-night-800 px-3 py-2.5 text-sm outline-none focus:border-pitch-500"
+              value={leagueId}
+              onChange={(e) => pickLeague(e.target.value)}
+            >
+              <option value="">Semua liga</option>
+              {leagues.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name} ({l.country})
+                </option>
+              ))}
+            </select>
+
+            <ul className="mt-4 grid gap-2">
+              {filteredClubs.length === 0 && (
+                <li className="rounded-xl border border-white/10 p-4 text-sm text-zinc-400">
+                  Tidak ada klub untuk pilihan ini.
+                </li>
+              )}
+              {filteredClubs.map((club) => {
+                const active = club.id === clubId;
+                return (
+                  <li key={club.id}>
+                    <button
+                      type="button"
+                      onClick={() => setClubId(club.id)}
+                      aria-pressed={active}
+                      className={`w-full rounded-xl border p-4 text-left transition ${
+                        active
+                          ? "border-pitch-400 bg-pitch-500/10"
+                          : "border-white/10 hover:border-white/30"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-bold">{club.name}</span>
+                        <span className="rounded-lg bg-night-700 px-2 py-1 text-xs font-semibold">
+                          Rep. {club.reputation}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-xs text-zinc-400">
+                        {club.stadium} · {club.country}
+                      </span>
+                      <span className="mt-2 flex flex-wrap gap-2 text-xs">
+                        <span className="rounded-md bg-white/5 px-2 py-1">
+                          Keuangan: {financeLabel(club.finances)} ({club.finances})
+                        </span>
+                        <span className="rounded-md bg-white/5 px-2 py-1">
+                          Fasilitas: {club.facilities}
+                        </span>
+                        <span className="rounded-md bg-white/5 px-2 py-1">
+                          Target: {club.boardTarget}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          {/* Detail klub + kontrak */}
+          <section>
+            {!selectedClub && (
+              <div className="rounded-2xl border border-white/10 bg-night-800/70 p-5 text-sm text-zinc-400">
+                Pilih sebuah klub untuk melihat detail dan kontrak yang ditawarkan.
+              </div>
+            )}
+            {selectedClub && contract && (
+              <div className="rounded-2xl border border-white/10 bg-night-800/70 p-5">
+                <h2 className="text-xl font-black">{selectedClub.name}</h2>
+                <p className="mt-1 text-sm text-zinc-400">
+                  {selectedClub.stadium} · {selectedClub.country}
+                </p>
+                <dl className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+                    <dt className="text-xs text-zinc-500">Reputasi klub</dt>
+                    <dd className="font-bold">{selectedClub.reputation}</dd>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+                    <dt className="text-xs text-zinc-500">Kondisi finansial</dt>
+                    <dd className="font-bold">
+                      {financeLabel(selectedClub.finances)} ({selectedClub.finances})
+                    </dd>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+                    <dt className="text-xs text-zinc-500">Fasilitas latihan</dt>
+                    <dd className="font-bold">{selectedClub.facilities}</dd>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+                    <dt className="text-xs text-zinc-500">Rival utama</dt>
+                    <dd className="font-bold">{selectedClub.rival}</dd>
+                  </div>
+                </dl>
+                <p className="mt-3 text-sm">
+                  <span className="text-zinc-500">Target dewan: </span>
+                  <span className="font-semibold">{boardTargetFor(selectedClub)}</span>
+                </p>
+
+                <h3 className="mt-5 text-sm font-bold uppercase tracking-wide text-zinc-400">
+                  Kontrak yang ditawarkan
+                </h3>
+                <div className="mt-2">
+                  <label className="mb-1 block text-xs font-semibold text-zinc-400" htmlFor="durasi">
+                    Durasi kontrak
+                  </label>
+                  <div className="flex gap-2" role="group" aria-label="Durasi kontrak">
+                    {[1, 2, 3].map((y) => (
+                      <button
+                        key={y}
+                        type="button"
+                        onClick={() => setDuration(y)}
+                        aria-pressed={duration === y}
+                        className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                          duration === y
+                            ? "bg-pitch-500 text-night-900"
+                            : "border border-white/15 text-zinc-300 hover:bg-night-700"
+                        }`}
+                      >
+                        {y} tahun
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <dl className="mt-3 grid gap-2">
+                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+                    <dt className="text-xs text-zinc-500">Gaji per tahun</dt>
+                    <dd className="text-lg font-black text-pitch-400">{formatEur(contract.salaryPerYear)}</dd>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+                    <dt className="text-xs text-zinc-500">Target liga</dt>
+                    <dd className="font-semibold">{contract.leagueTarget}</dd>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+                    <dt className="text-xs text-zinc-500">Target piala</dt>
+                    <dd className="font-semibold">{contract.cupTarget}</dd>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+                    <dt className="text-xs text-zinc-500">Target pemain muda</dt>
+                    <dd className="font-semibold">{contract.youthTarget}</dd>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+                    <dt className="text-xs text-zinc-500">Bonus</dt>
+                    <dd className="text-sm font-semibold">{contract.bonus}</dd>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-night-900/60 px-3 py-2">
+                    <dt className="text-xs text-zinc-500">Klausul pemutusan</dt>
+                    <dd className="text-sm font-semibold">{contract.releaseClause}</dd>
+                  </div>
+                </dl>
+                <button
+                  type="button"
+                  onClick={signContract}
+                  className="mt-5 w-full rounded-xl bg-pitch-500 px-6 py-3 text-sm font-bold text-night-900 transition hover:bg-pitch-400"
+                >
+                  Tandatangani Kontrak
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}

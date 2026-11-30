@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+# Data turunan hasil scripts/split-database.ts — artifak build, di-generate
+# otomatis oleh predev/prebuild/pretest, jadi tidak di-commit.
+public/data/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

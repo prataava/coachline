@@ -1,0 +1,114 @@
+// COACHLINE — skema database (PostgreSQL / Neon).
+// Tahap 1: aplikasi berjalan dengan dataset JSON + localStorage untuk save;
+// skema ini adalah kontrak data untuk wiring Neon saat deploy.
+// JANGAN taruh API key apa pun di sini atau di frontend.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model League {
+  id        String   @id @default(cuid())
+  name      String
+  country   String
+  season    String
+  tier      Int      @default(1)
+  clubs     Club[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([name, season])
+}
+
+model Club {
+  id             String   @id @default(cuid())
+  name           String
+  leagueId       String
+  league         League   @relation(fields: [leagueId], references: [id])
+  country        String
+  stadium        String?
+  reputation     Int      @default(50)
+  finances       Int      @default(50)
+  facilities     Int      @default(50)
+  dataSource     String?
+  dataVerifiedAt DateTime?
+  players        Player[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Player {
+  id           String   @id @default(cuid())
+  name         String
+  clubId       String?
+  club         Club?    @relation(fields: [clubId], references: [id])
+  position     String
+  detail       String?
+  number       Int?
+  nationality  String
+  dob          DateTime?
+  age          Int?
+  // Atribut 1-99 adalah ESTIMASI GAME, bukan data resmi.
+  overall      Int      @default(60)
+  potential    Int      @default(60)
+  attributes   Json     @default("{}")
+  fitness      Int      @default(90)
+  morale       Int      @default(70)
+  sharpness    Int      @default(70)
+  dataSource   String?
+  dataVerifiedAt DateTime?
+  isSimulated  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([clubId])
+  @@index([position])
+}
+
+model Manager {
+  id           String   @id @default(cuid())
+  name         String
+  age          Int
+  nationality  String
+  leadership   String
+  philosophy   String
+  license      String
+  reputation   Int      @default(30)
+  outfit       String   @default("formal")
+  careers      Career[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Career {
+  id          String   @id @default(cuid())
+  managerId   String
+  manager     Manager  @relation(fields: [managerId], references: [id])
+  clubName    String
+  leagueName  String
+  season      String   @default("2026/27")
+  salary      Int      @default(0)
+  durationYrs Int      @default(2)
+  state       Json     @default("{}")
+  saves       SaveSlot[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SaveSlot {
+  id        String   @id @default(cuid())
+  careerId  String
+  career    Career   @relation(fields: [careerId], references: [id])
+  slot      Int
+  label     String
+  state     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([careerId, slot])
+}
