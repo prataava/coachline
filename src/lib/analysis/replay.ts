@@ -8,7 +8,12 @@
 //
 // KEAMANAN REPLAY (teruji — lihat tests/unit/analysis-settlement.test.ts):
 // - Engine deterministik: seed sama + input sama = state akhir identik
-//   bit-per-bit, tidak peduli ukuran chunk liveStep (100 ms vs 5 dtk).
+//   bit-per-bit. Replay memajukan engine dalam HITUNGAN SUBSTEP BULAT
+//   (stepSubsteps), bukan potongan detik float: jam perintah tercatat
+//   membawa noise float ~1e-12 (131.9999999999972, bukan 132) dan
+//   potongan float itu pernah membuat perintah diterapkan 1 substep
+//   terlambat sehingga replay menyimpang (seed 142, 30 Nov 2026:
+//   tembakan live 4–9 vs replay 3–11, skor tetap sama).
 // - Perintah ADAPTASI LAWAN yang tercatat (`config.opponentCommands`,
 //   ditulis match shell saat full-time) diterapkan ulang pada detik
 //   yang sama selama replay — lihat `replayStep`. Tanpa ini, team talk
@@ -34,6 +39,7 @@
 
 import { getLiveEngine } from "@/lib/play/engine-bridge";
 import type { LiveEngineApi } from "@/lib/play/engine-bridge";
+import { LIVE_SUBSTEP_SECONDS } from "@/lib/engine/live";
 import type {
   LiveMatch,
   MatchConfig,
@@ -119,15 +125,29 @@ function isEnded(m: { phase: string }): boolean {
 
 /** Toleransi perbandingan jam replay (noise float dari penjumlahan substep 1/60 dtk). */
 const REPLAY_EPSILON_SECONDS = 1e-6;
-/** Langkah di bawah 1 ms tidak memajukan satu substep pun — jangan spin di tempat. */
-const MIN_STEP_MS = 1;
+/** Satu chunk replay = 5 detik sim (300 substep), seperti sebelumnya (5000 ms). */
+const REPLAY_CHUNK_STEPS = 300;
+
+/**
+ * Jepit detik ke grid substep terdekat (kelipatan 1/60 dtk).
+ * Jam internal engine adalah jumlah substep × 1/60 ditambah noise float
+ * ~1e-12 (mis. 131.9999999999972 untuk substep ke-7920 = 132,0 dtk) —
+ * pembulatan ini memulihkan nomor substep yang tepat.
+ */
+function snapToSubstep(seconds: number): number {
+  return (
+    Math.round(seconds / LIVE_SUBSTEP_SECONDS) * LIVE_SUBSTEP_SECONDS
+  );
+}
 
 /**
  * Perintah lawan tercatat dari konfigurasi, terurut naik berdasarkan
  * detik pertandingan. Entri rusak (jam bukan angka / perintah bukan
  * objek / payload null) dibuang defensif — data ini dibaca dari
  * localStorage dan bisa korup. Urutan perintah pada detik yang sama
- * dipertahankan (sort stabil).
+ * dipertahankan (sort stabil). Jam tiap entri DIJEPIT ke grid substep
+ * terdekat (lihat snapToSubstep) agar replay menerapkan perintah pada
+ * substep yang sama persis seperti di laga live.
  */
 export function recordedOpponentCommands(
   config: MatchConfig,
@@ -146,6 +166,7 @@ export function recordedOpponentCommands(
         (e.command as { payload?: unknown }).payload !== null &&
         (e.command as { payload?: unknown }).payload !== undefined,
     )
+    .map((e) => ({ ...e, clockSeconds: snapToSubstep(e.clockSeconds) }))
     .slice()
     .sort((a, b) => a.clockSeconds - b.clockSeconds);
 }
@@ -174,31 +195,46 @@ function applyDueOpponentCommands(
 
 /**
  * Satu langkah replay: terapkan perintah yang jatuh tempo, lalu majukan
- * simulasi — tanpa pernah melewati detik perintah berikutnya (chunk
- * dipotong ke detik itu). Bila perintah berikutnya kurang dari 1 ms
- * lagi (noise float), terapkan langsung daripada step 0 ms berulang.
+ * simulasi dalam HITUNGAN SUBSTEP BULAT — tanpa pernah melewati substep
+ * perintah berikutnya.
+ *
+ * Kenapa bilangan bulat (bukan potongan detik float seperti sebelumnya)?
+ * Jam perintah tercatat adalah jam internal engine — jumlah substep ×
+ * 1/60 ditambah noise float ~1e-12 (mis. 131.9999999999972, bukan 132).
+ * Bila potongan chunk dihitung dari selisih detik float itu, akumulator
+ * liveStep bisa berjalan 1 substep lebih sedikit lalu potongan susulan
+ * 1 substep lebih banyak, sehingga perintah diterapkan 1 substep
+ * terlambat dan replay menyimpang dari laga asli (seed 142, 30 Nov
+ * 2026: tembakan live 4–9 vs replay 3–11, skor tetap sama). Dengan
+ * stepSubsteps + Math.round ke substep terdekat, perintah diterapkan
+ * pada substep yang sama persis seperti di laga live.
  */
 function replayStep(
   engine: LiveEngineApi,
   match: LiveMatch,
   commands: RecordedOpponentCommand[],
   next: { index: number },
-  chunkMs: number,
+  chunkSteps: number,
 ): void {
   applyDueOpponentCommands(engine, match, commands, next);
   if (isEnded(match)) return;
-  let stepMs = chunkMs;
+  let steps = chunkSteps;
   if (next.index < commands.length) {
-    const remainingMs =
-      (commands[next.index].clockSeconds - match.clockSeconds) * 1000;
-    if (remainingMs <= MIN_STEP_MS) {
+    // Sisa substep bulat sampai detik perintah berikutnya.
+    const remaining = Math.round(
+      (commands[next.index].clockSeconds - match.clockSeconds) /
+        LIVE_SUBSTEP_SECONDS,
+    );
+    if (remaining <= 0) {
+      // Sudah sampai (dalam setengah substep) tapi applyDue belum
+      // memicunya karena noise float — terapkan langsung.
       engine.applyOpponentCommand(match, commands[next.index].command);
       next.index += 1;
       return;
     }
-    stepMs = Math.min(stepMs, remainingMs);
+    steps = Math.min(steps, remaining);
   }
-  engine.liveStep(match, stepMs);
+  engine.stepSubsteps(match, steps);
 }
 
 /**
@@ -214,9 +250,15 @@ export function replayMatchSync(
   const match = engine.createLiveMatch(config);
   const commands = recordedOpponentCommands(config);
   const next = { index: 0 };
+  // chunkMs dipertahankan sebagai parameter (kompatibilitas test) tapi
+  // diubah menjadi jumlah substep bulat (5 dtk = 300 substep).
+  const chunkSteps = Math.max(
+    1,
+    Math.round(chunkMs / 1000 / LIVE_SUBSTEP_SECONDS),
+  );
   let guard = 0;
   while (!isEnded(match) && guard < MAX_ITERATIONS) {
-    replayStep(engine, match, commands, next, chunkMs);
+    replayStep(engine, match, commands, next, chunkSteps);
     guard += 1;
   }
   if (!isEnded(match)) {
@@ -238,9 +280,9 @@ export async function replayMatchAsync(
   const totalSeconds = config.durationMinutes * 60;
   let guard = 0;
   while (!isEnded(match) && guard < MAX_ITERATIONS) {
-    // 40 step × 5 dtk sim per giliran, lalu lepas event loop.
+    // 40 step × 5 dtk sim (300 substep) per giliran, lalu lepas event loop.
     for (let i = 0; i < 40 && !isEnded(match); i++) {
-      replayStep(engine, match, commands, next, 5000);
+      replayStep(engine, match, commands, next, REPLAY_CHUNK_STEPS);
       guard += 1;
     }
     onProgress?.({

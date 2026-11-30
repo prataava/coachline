@@ -17,6 +17,7 @@ import {
   createLiveMatch,
   getState,
   liveStep,
+  stepSubsteps,
 } from "@/lib/engine/live";
 import type {
   CoachCommand,
@@ -39,6 +40,12 @@ export type {
 export interface LiveEngineApi {
   createLiveMatch(config: MatchConfig): LiveMatch;
   liveStep(match: LiveMatch, dtMs: number, input?: LiveInput): void;
+  /**
+   * Majukan engine tepat n substep (tanpa akumulator) — dipakai replay
+   * deterministik agar perintah diterapkan pada substep yang sama persis
+   * seperti di laga live (lihat stepSubsteps di engine).
+   */
+  stepSubsteps(match: LiveMatch, n: number): number;
   getState(match: LiveMatch): MatchState;
   applyCoachCommand(match: LiveMatch, cmd: CoachCommand): void;
   /** Perintah pelatih lawan / AI tim away (Gelombang 3, INTEGRASI-B). */
@@ -51,6 +58,7 @@ const READY_EVENT = "coachline:live-engine-ready";
 const realEngine: LiveEngineApi = {
   createLiveMatch,
   liveStep,
+  stepSubsteps,
   getState,
   applyCoachCommand,
   applyOpponentCommand,

@@ -11,6 +11,8 @@ export {
   createLiveMatch,
   getState,
   liveStep,
+  stepSubsteps,
+  LIVE_SUBSTEP_SECONDS,
   __debug,
 } from "./simulation";
 export type {

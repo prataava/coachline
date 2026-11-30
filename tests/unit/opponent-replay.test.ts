@@ -262,3 +262,196 @@ describe("recordedOpponentCommands (sanitasi + round-trip)", () => {
     ).toEqual(record);
   }, 60000);
 });
+
+// ---------------------------------------------------------------------------
+// REGRESI SEED 142 (30 Nov 2026) — replay menyimpang 1 substep.
+// Akar masalah: jam perintah tercatat membawa noise float ~1e-12
+// (131.9999999999972, bukan 132). Potongan chunk replay yang dihitung
+// dari selisih detik float itu berjalan 1 substep lebih sedikit, lalu
+// potongan susulan 1 substep lebih banyak, sehingga perintah tweak
+// lawan diterapkan 1 substep terlambat. Laga live 4x vs replay 5 dtk:
+// tembakan 4–9 vs 3–11, xG 0,927–2,817 vs 1,244–2,632, skor tetap 1–2.
+// Perbaikan: replay memajukan engine dalam hitungan substep bulat
+// (stepSubsteps) + jam perintah dijepit ke grid substep terdekat.
+// Blok ini memakai skuad ASLI Arsenal vs Chelsea + loop shell browser
+// (tick 400 ms × timeScale 10, kecepatan 4x) — konfigurasi yang sama
+// dengan temuan verifikasi live.
+import { readFileSync } from "node:fs";
+import { defaultTactics } from "../../src/lib/engine/live";
+import { getFormation } from "../../src/lib/engine/tactical-engine";
+import { autoPickBench, autoPickLineup } from "../../src/lib/play/lineup";
+import type { Player } from "../../src/lib/data/types";
+
+const REAL_DB = JSON.parse(
+  readFileSync("src/lib/data/database.json", "utf8"),
+) as { players: Player[] };
+
+function realSquad(clubId: string): Player[] {
+  return REAL_DB.players.filter((p) => p.clubId === clubId);
+}
+
+/** Konfigurasi Quick Match browser: Arsenal 4-4-2 vs Chelsea (filosofi), 2×5 mnt, Semi-Pro. */
+function realQuickConfig(seed: number): MatchConfig {
+  const homeSquad = realSquad("premier-league:arsenal");
+  const awaySquad = realSquad("premier-league:chelsea");
+  const { tactics: awayTactics } = opponentTactics("premier-league:chelsea");
+  const homeSlots = getFormation("4-4-2")!.slots;
+  const awaySlots = getFormation(awayTactics.formation)!.slots;
+  const homeLineup = autoPickLineup(homeSquad, homeSlots);
+  const awayLineup = autoPickLineup(awaySquad, awaySlots);
+  const homeBench = autoPickBench(homeSquad, homeLineup);
+  const awayBench = autoPickBench(awaySquad, awayLineup);
+  const pick = (squad: Player[], ids: (string | null)[]) => {
+    const byId = new Map(squad.map((p) => [p.id, p]));
+    return ids
+      .map((id) => (id ? byId.get(id) : undefined))
+      .filter((p): p is Player => p !== undefined);
+  };
+  const homeIds = homeSlots.map((_, i) => homeLineup[i] ?? "");
+  const awayIds = awaySlots.map((_, i) => awayLineup[i] ?? "");
+  return {
+    home: {
+      clubId: "premier-league:arsenal",
+      name: "Arsenal",
+      lineup: homeIds,
+      bench: homeBench,
+      formation: "4-4-2",
+      players: [
+        ...pick(homeSquad, homeIds),
+        ...pick(homeSquad, homeBench),
+      ],
+    },
+    away: {
+      clubId: "premier-league:chelsea",
+      name: "Chelsea",
+      lineup: awayIds,
+      bench: awayBench,
+      formation: awayTactics.formation,
+      players: [
+        ...pick(awaySquad, awayIds),
+        ...pick(awaySquad, awayBench),
+      ],
+    },
+    tactics: defaultTactics("4-4-2"),
+    awayTactics,
+    difficulty: "semipro",
+    durationMinutes: 10,
+    stadium: "Emirates",
+    weather: "clear",
+    seed,
+    mode: "coach",
+    timeScale: 10,
+  };
+}
+
+/**
+ * Mainkan laga seperti shell browser Coach Mode pada 4x: tick 400 ms
+ * (4 dtk sim per tick). Saat jeda babak, liveStep TIDAK dipanggil
+ * sampai team talk dipilih — tapi adaptasi lawan tetap dievaluasi
+ * tiap tick (team talk lawan diterapkan pada tick hold pertama).
+ * Tanpa team talk/tweak/shout/sub dari pengguna.
+ */
+function playLiveMatch4x(cfg: MatchConfig) {
+  const m = createLiveMatch(cfg);
+  const ai = createOpponentAi("premier-league:chelsea");
+  const record: RecordedOpponentCommand[] = [];
+  const all = [...(cfg.home.players ?? []), ...(cfg.away.players ?? [])];
+  const overalls = new Map(all.map((p) => [p.id, p.overall]));
+  let halftimeHeld = false;
+  let guard = 0;
+  while (m.phase !== "ended" && guard < 100000) {
+    const st = getState(m);
+    if (st.phase === "halftime" && !halftimeHeld) {
+      runOpponentAdaptation({
+        match: m,
+        state: st,
+        ai,
+        difficulty: cfg.difficulty,
+        ourFormation: cfg.home.formation,
+        bench: opponentBenchFromMatch(m, overalls),
+        applyCommand: (mm, cmd) => applyOpponentCommand(mm, cmd),
+        record,
+      });
+      halftimeHeld = true;
+      continue;
+    }
+    liveStep(m, 400);
+    runOpponentAdaptation({
+      match: m,
+      state: getState(m),
+      ai,
+      difficulty: cfg.difficulty,
+      ourFormation: cfg.home.formation,
+      bench: opponentBenchFromMatch(m, overalls),
+      applyCommand: (mm, cmd) => applyOpponentCommand(mm, cmd),
+      record,
+    });
+    guard += 1;
+  }
+  expect(m.phase).toBe("ended");
+  return { finalState: getState(m), record };
+}
+
+describe("REGRESI seed 142 — replay substep (30 Nov 2026)", () => {
+  it("jam perintah tercatat dijepit ke grid substep terdekat", () => {
+    const cfg = testConfig({
+      opponentCommands: [
+        {
+          clockSeconds: 131.9999999999972,
+          command: { type: "tweak", payload: {} },
+        },
+        {
+          clockSeconds: 300.0000000000558,
+          command: { type: "teamtalk", payload: { kind: "calm" } },
+        },
+      ] as unknown as RecordedOpponentCommand[],
+    });
+    expect(
+      recordedOpponentCommands(cfg).map((r) => r.clockSeconds),
+    ).toEqual([132, 300]);
+  });
+
+  it("seed 142: laga live 4x (skuad asli, tembakan babak 2) -> replay identik angka per angka", () => {
+    const cfg = realQuickConfig(142);
+    const { finalState, record } = playLiveMatch4x(cfg);
+    // Laga ini memang punya tembakan di babak kedua (7 event shot).
+    const shots2ndHalf = finalState.events.filter(
+      (e) => e.type === "shot" && e.minute >= 5,
+    ).length;
+    expect(shots2ndHalf).toBeGreaterThan(0);
+    const { timeScale: _ts, ...savedCfg } = cfg as MatchConfig & {
+      timeScale?: number;
+    };
+    const replayed = replayMatchSync({
+      ...savedCfg,
+      opponentCommands: record,
+    });
+    // Bandingkan statistik angka per angka (bukan hanya skor).
+    expect(replayed.score).toEqual(finalState.score);
+    expect(replayed.stats.shots).toEqual(finalState.stats.shots);
+    expect(replayed.stats.xG[0]).toBeCloseTo(finalState.stats.xG[0], 9);
+    expect(replayed.stats.xG[1]).toBeCloseTo(finalState.stats.xG[1], 9);
+    expect(replayed.events).toHaveLength(finalState.events.length);
+    // Dan state akhir identik bit-per-bit.
+    expect(JSON.stringify(replayed)).toBe(JSON.stringify(finalState));
+  }, 120000);
+
+  // Sweep seed 1–20 (skuad asli): satu `it` per seed (bukan satu loop
+  // panjang) — tiap seed ~2 dtk, dan bila satu seed menyimpang, nama
+  // test langsung menunjukkannya. (Satu test loop 35 dtk juga memicu
+  // timeout RPC worker vitest di VM ini.)
+  for (let seed = 1; seed <= 20; seed++) {
+    it(`sweep seed ${seed}: live 4x vs replay identik`, () => {
+      const cfg = realQuickConfig(seed);
+      const { finalState, record } = playLiveMatch4x(cfg);
+      const { timeScale: _ts, ...savedCfg } = cfg as MatchConfig & {
+        timeScale?: number;
+      };
+      const replayed = replayMatchSync({
+        ...savedCfg,
+        opponentCommands: record,
+      });
+      expect(JSON.stringify(replayed)).toBe(JSON.stringify(finalState));
+    }, 120000);
+  }
+});

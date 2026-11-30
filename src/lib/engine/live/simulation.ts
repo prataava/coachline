@@ -2300,6 +2300,43 @@ export function liveStep(m: LiveMatch, dtMs: number, input?: LiveInput): void {
   }
 }
 
+/**
+ * Durasi satu substep simulasi, dalam detik. Satu-satunya sumber
+ * kebenaran untuk grid waktu engine (dipakai replay + perekaman).
+ */
+export const LIVE_SUBSTEP_SECONDS = SUBSTEP;
+
+/**
+ * Majukan engine TEPAT n substep (1/60 dtk tiap substep), tanpa melalui
+ * akumulator — mengembalikan jumlah substep yang benar-benar berjalan
+ * (bisa kurang bila fase menjadi "ended" di tengah jalan).
+ *
+ * Dipakai replay deterministik (src/lib/analysis/replay.ts). Alasan:
+ * liveStep mengonversi milidetik menjadi substep lewat akumulator float
+ * — bila potongan chunk berakhir 1e-12 dtk di bawah kelipatan substep
+ * (jam perintah tercatat memang begitu: 131.9999999999972, bukan 132),
+ * chunk itu bisa berjalan 1 substep lebih sedikit dan potongan susulan
+ * malah 1 substep lebih banyak, sehingga perintah adaptasi lawan
+ * diterapkan 1 substep terlambat dan replay menyimpang dari laga asli
+ * (seed 142, 30 Nov 2026: tembakan live 4–9 vs replay 3–11, skor tetap
+ * sama). Dengan hitungan substep bilangan bulat, perintah diterapkan
+ * pada substep yang sama persis seperti di laga live.
+ *
+ * TIDAK dipakai jalur live (match shell tetap memakai liveStep) —
+ * perilaku gameplay tidak berubah.
+ */
+export function stepSubsteps(m: LiveMatch, n: number): number {
+  if (m.phase === "paused") return 0;
+  let run = 0;
+  let guard = 0;
+  while (run < n && guard < 200000 && m.phase !== "ended") {
+    substep(m, SUBSTEP);
+    run += 1;
+    guard += 1;
+  }
+  return run;
+}
+
 function substep(m: LiveMatch, dt: number): void {
   m.simTime += dt;
   const rng = rngOf(m);

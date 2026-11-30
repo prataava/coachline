@@ -32,6 +32,7 @@ import type {
   PhilosophySource,
 } from "@/lib/engine/ai";
 import type { AdaptationTrigger } from "@/lib/engine/ai/types";
+import { LIVE_SUBSTEP_SECONDS } from "@/lib/engine/live";
 import type {
   Difficulty,
   LiveMatch,
@@ -182,7 +183,16 @@ export function runOpponentAdaptation(args: {
     try {
       applyCommand(match, cmd);
       // Hanya perintah yang benar-benar diterapkan yang dicatat.
-      record?.push({ clockSeconds: match.clockSeconds, command: cmd });
+      // Jam dijepit ke grid substep terdekat: jam internal engine adalah
+      // jumlah substep × 1/60 ditambah noise float ~1e-12 (mis.
+      // 131.9999999999972 untuk substep ke-7920). Tanpa penjepitan,
+      // replay bisa menerapkan perintah 1 substep terlambat (seed 142).
+      record?.push({
+        clockSeconds:
+          Math.round(match.clockSeconds / LIVE_SUBSTEP_SECONDS) *
+          LIVE_SUBSTEP_SECONDS,
+        command: cmd,
+      });
     } catch (err) {
       console.error("[opponent-ai] applyOpponentCommand gagal:", err);
     }
