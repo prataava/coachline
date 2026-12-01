@@ -145,3 +145,21 @@
 @media (max-width: 640px) {
   .cl-myclub-shell { padding-bottom: 110px; }
 }
+
+/* --- FM VIDEO REBUILD B2-G: landscape My Club --- */
+.cl-myclub-shell { max-width: 1280px; }
+.cl-mc-home-cols {
+  display: grid; gap: 14px; align-items: start;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 1024px) {
+  .cl-mc-home-cols { grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); }
+}
+.cl-mc-home-main { display: grid; gap: 14px; min-width: 0; }
+.cl-mc-home-main > section { margin-bottom: 0; }
+.cl-mc-home-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.cl-mc-home-side .cl-myclub-panel { margin-bottom: 0; }
+/* Wizard: panel konten dua kolom di langkah berilustrasi (logo/kit). */
+@media (min-width: 1024px) {
+  .cl-myclub-panel .grid.lg\:grid-cols-\[220px_1fr\] { align-items: start; }
+}

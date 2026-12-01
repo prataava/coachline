@@ -1,15 +1,33 @@
 // COACHLINE Phase 3 — GameScreen wrapper (INTRO-MENU).
-// Transisi antar layar (framer-motion AnimatePresence) + tombol kembali
-// konsisten di tiap layar (kecuali intro / title / menu). Layar yang
-// belum dibangun agen lain tampil sebagai layar info JUJUR (bukan layar
-// kosong) dengan tautan ke rute lama yang masih berfungsi, bila ada.
+// Transisi antar layar (framer-motion AnimatePresence) + SATU tombol
+// kembali yang konsisten di tiap layar (kecuali intro / title / menu).
+//
+// ATURAN SATU TOMBOL KEMBALI (FM VIDEO REBUILD, B1-A): tombol
+// `.cl-back-btn` di bawah ini — sticky di dalam flow, di atas konten
+// layar — adalah SATU-SATUNYA tombol kembali shell. Karena in-flow,
+// ia mereservasi ruang di zona header sehingga TIDAK PERNAH menutupi
+// heading layar (V2 must-fix #6: pill fixed lama menutupi heading di
+// 844×390 dan 1280×720). Layar di dalam shell TIDAK BOLEH me-render
+// tombol kembali sendiri ("← Kembali" / "← Menu Utama" / "← Main
+// Menu" duplikat); pengecualian hanya navigasi INTERNAL langkah
+// wizard/sub-view di dalam layar itu sendiri, dan itu pun harus
+// berlabel langkahnya, bukan "Kembali" generik. Daftar duplikat yang
+// ditemukan saat rebuild ada di laporan B1-A — agen layar masing-masing
+// yang menghapusnya dari file layar mereka.
+//
+// Settings / Load / Profile dulu inline di file ini; sejak B1-A mereka
+// tinggal di file sendiri (SettingsScreen.tsx, LoadScreen.tsx,
+// ProfileScreen.tsx) supaya agen layar lain bisa bekerja tanpa
+// menyentuh router ini. Layar yang belum dibangun agen lain tampil
+// sebagai layar info JUJUR (bukan layar kosong) dengan tautan ke rute
+// lama yang masih berfungsi, bila ada.
 //
 // Hook useGameScreens: state machine + persist layar terakhir.
 // Inisialisasi di useEffect (bukan saat render) supaya SSR dan
 // hydrasi pertama sama-sama "intro" — tidak ada hydration mismatch.
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import {
@@ -30,7 +48,6 @@ import {
   saveGameGraphicsSettings,
   uiDensityClass,
   type GameGraphicsSettings,
-  type UiDensity,
 } from "@/lib/game/graphics-settings";
 import { GameCareerWizard } from "@/components/game/career/CareerWizardRoute";
 import { GameCareerHubRoute } from "@/components/game/career/CareerHubRoute";
@@ -47,6 +64,12 @@ import MainMenu from "./MainMenu";
 import ModeSelector from "./ModeSelector";
 import ChallengeScreen from "./challenge/ChallengeScreen";
 import TrainingScreen from "./training/TrainingScreen";
+import SettingsScreen from "./SettingsScreen";
+import LoadScreen from "./LoadScreen";
+import ProfileScreen from "./ProfileScreen";
+import DressingRoomScreen from "./dressing-room/DressingRoomScreen";
+import "@/components/game/dressing-room/dressing-room.css";
+import PlaceholderScreen from "./PlaceholderScreen";
 import { gameSound } from "./sound-shim";
 
 export function useGameScreens() {
@@ -116,234 +139,6 @@ function useSaveInfo() {
   return info;
 }
 
-/* ---------------- layar info jujur (placeholder) ---------------- */
-
-function PlaceholderScreen({
-  title,
-  body,
-  owner,
-  legacyHref,
-  legacyLabel,
-}: {
-  title: string;
-  body: string;
-  /** Agen/gelombang yang membangun layar ini. */
-  owner: string;
-  legacyHref?: string;
-  legacyLabel?: string;
-}) {
-  return (
-    <div className="cl-placeholder" data-testid="placeholder-screen">
-      <p className="cl-placeholder-eyebrow">COACHLINE</p>
-      <h2>{title}</h2>
-      <p>{body}</p>
-      <p className="cl-placeholder-owner">Status: {owner}</p>
-      {legacyHref ? (
-        <Link href={legacyHref} className="cl-placeholder-link">
-          {legacyLabel ?? "Buka versi lama yang masih berfungsi"} →
-        </Link>
-      ) : null}
-    </div>
-  );
-}
-
-function LoadScreen({ onOpenCareerHub }: { onOpenCareerHub?: () => void }) {
-  const [slots, setSlots] = useState<
-    { slot: number; label: string }[]
-  >([]);
-  const [gameSlots, setGameSlots] = useState<
-    { slot: number; label: string }[]
-  >([]);
-  useEffect(() => {
-    try {
-      setSlots(
-        loadSaves().map((s) => ({
-          slot: s.slot,
-          label: `Slot ${s.slot} — ${s.career.manager.name} · ${s.career.contract.clubId}`,
-        })),
-      );
-      setGameSlots(
-        listGameCareerSlots().map((s) => ({
-          slot: s.slot,
-          label: `Slot ${s.slot} — ${s.managerName} · ${s.clubName ?? "Tanpa Klub"}`,
-        })),
-      );
-    } catch {
-      setSlots([]);
-      setGameSlots([]);
-    }
-  }, []);
-  return (
-    <div className="cl-placeholder" data-testid="load-screen">
-      <p className="cl-placeholder-eyebrow">COACHLINE</p>
-      <h2>Load Game</h2>
-      {gameSlots.length > 0 ? (
-        <>
-          <p>Karier game (format baru):</p>
-          <ul className="cl-load-list">
-            {gameSlots.map((s) => (
-              <li key={s.slot}>
-                <button
-                  type="button"
-                  className="cl-placeholder-link"
-                  data-testid={`load-game-slot-${s.slot}`}
-                  onClick={() => onOpenCareerHub?.()}
-                >
-                  {s.label} →
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {slots.length === 0 && gameSlots.length === 0 ? (
-        <p>
-          Belum ada save game. Mulai New Game dulu — save akan muncul di sini.
-        </p>
-      ) : slots.length > 0 ? (
-        <>
-          <p>Save lama (Phase 1–2):</p>
-          <ul className="cl-load-list">
-            {slots.map((s) => (
-              <li key={s.slot}>
-                <Link href="/saves" className="cl-placeholder-link">
-                  {s.label} →
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      <p className="cl-placeholder-owner">
-        Save lama (coachline:saves) dibaca apa adanya — tidak dihapus.
-        Karier game tersimpan di coachline:game:career:*.
-      </p>
-    </div>
-  );
-}
-
-/* Settings game sungguhan (F3/F5a): suara + kualitas grafis (PERF) +
-   kepadatan UI Compact/Standard/Expanded yang benar-benar mengubah
-   density layar (kelas cl-density-* di root GameScreen). Tersimpan di
-   coachline:game:graphics dan tersinkron ke pengaturan stadion 3D. */
-const GRAPHICS_MODES = ["auto", "low", "medium", "high", "ultra"] as const;
-const DENSITIES: UiDensity[] = ["compact", "standard", "expanded"];
-
-function SettingsScreen({
-  gfx,
-  onGfxChange,
-}: {
-  gfx: GameGraphicsSettings;
-  onGfxChange: (next: GameGraphicsSettings) => void;
-}) {
-  const [soundOn, setSoundOn] = useState(true);
-  const [savedNote, setSavedNote] = useState(false);
-  useEffect(() => {
-    setSoundOn(gameSound.isEnabled());
-  }, []);
-  const update = (patch: Partial<GameGraphicsSettings>) => {
-    onGfxChange({ ...gfx, ...patch });
-    setSavedNote(true);
-  };
-  return (
-    <div className="cl-placeholder" data-testid="settings-screen">
-      <p className="cl-placeholder-eyebrow">COACHLINE</p>
-      <h2>Settings</h2>
-      <label className="cl-settings-row">
-        <span>Sound effect</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={soundOn}
-          data-testid="sound-toggle"
-          className="cl-settings-toggle"
-          onClick={() => {
-            const next = !soundOn;
-            gameSound.setEnabled(next);
-            setSoundOn(next);
-            if (next) gameSound.playClick();
-          }}
-        >
-          {soundOn ? "ON" : "OFF"}
-        </button>
-      </label>
-      <div className="cl-settings-row">
-        <span>Kualitas grafis</span>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {GRAPHICS_MODES.map((m) => (
-            <button
-              key={m}
-              type="button"
-              data-testid={`graphics-mode-${m}`}
-              aria-pressed={gfx.qualityMode === m}
-              className="cl-settings-toggle"
-              style={
-                gfx.qualityMode === m
-                  ? { background: "var(--cl-pitch-bright)", color: "#06130b" }
-                  : undefined
-              }
-              onClick={() =>
-                update({
-                  qualityMode: m,
-                  quality: m === "auto" ? gfx.quality : m,
-                })
-              }
-            >
-              {m === "auto" ? "Auto" : m[0].toUpperCase() + m.slice(1)}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className="cl-placeholder-owner">
-        Kualitas grafis tersimpan dan tersinkron ke pengaturan stadion 3D
-        (key coachline:graphics). Saat ini:{" "}
-        <strong data-testid="graphics-current">
-          {gfx.qualityMode === "auto"
-            ? `Auto (kualitas dasar ${gfx.quality})`
-            : gfx.qualityMode}
-        </strong>
-      </p>
-      <div className="cl-settings-row">
-        <span>Kepadatan UI</span>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {DENSITIES.map((d) => (
-            <button
-              key={d}
-              type="button"
-              data-testid={`ui-density-${d}`}
-              aria-pressed={gfx.uiDensity === d}
-              className="cl-settings-toggle"
-              style={
-                gfx.uiDensity === d
-                  ? { background: "var(--cl-pitch-bright)", color: "#06130b" }
-                  : undefined
-              }
-              onClick={() => update({ uiDensity: d })}
-            >
-              {d === "compact"
-                ? "Compact"
-                : d === "standard"
-                  ? "Standard"
-                  : "Expanded"}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className="cl-placeholder-owner">
-        Kepadatan UI mengubah ukuran tombol dan jarak antar elemen di
-        seluruh layar game (kelas{" "}
-        <code>{uiDensityClass(gfx.uiDensity)}</code>). Saat ini:{" "}
-        <strong data-testid="ui-density-current">{gfx.uiDensity}</strong>
-        {savedNote ? " — tersimpan." : ""}
-      </p>
-      <p className="cl-placeholder-owner">
-        Pengaturan bahasa, kontrol keyboard, dan aksesibilitas mengikuti
-        Gelombang 3 (rute lama /play/controls tetap berfungsi).
-      </p>
-    </div>
-  );
-}
-
 function LegacyScreen() {
   // Link rute lama dibuka DARI shell (?shell=1): Nav website tidak
   // di-mount (NavGate) dan halaman menampilkan "Back to Title"
@@ -399,6 +194,25 @@ export default function GameScreen() {
     setGfx(saveGameGraphicsSettings(next));
   }, []);
 
+  // Scroll-reset (V2 must-fix #10): `.cl-game-screen` adalah SATU-SATUNYA
+  // scroll container shell; client-side navigation mempertahankan
+  // scrollTop sehingga layar bisa mendarat tergulir melewati pitch /
+  // header (844×390). Reset di onExitComplete AnimatePresence — yaitu
+  // tepat saat layar lama selesai keluar dan layar baru ter-mount —
+  // supaya layar lama tidak melonjak ke atas selama animasi keluarnya
+  // dan transisi framer-motion tidak terganggu. Reset memakai
+  // behavior "instant" agar tidak ada animasi gulir yang terlihat.
+  // TIDAK ada layar shell yang sengaja memulihkan posisi scroll, jadi
+  // tidak ada pengecualian (scrollIntoView di
+  // src/app/analysis/match/[id]/page.tsx:539 adalah rute legacy di
+  // luar shell dan tidak tersentuh reset ini).
+  const screenRef = useRef<HTMLDivElement | null>(null);
+  const resetScreenScroll = useCallback(() => {
+    screenRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
+
+  const showBack = !NO_BACK.includes(screen);
+
   const renderScreen = () => {
     switch (screen) {
       case "intro":
@@ -434,6 +248,12 @@ export default function GameScreen() {
         // F3 + F1: hub NYATA di dalam shell. Tanpa karier game tapi ada
         // karier legacy → panel migrasi satu klik (key lama utuh).
         return <GameCareerHubRoute />;
+      case "dressing-room":
+        // FM VIDEO REBUILD B2-G: Ruang Ganti — team talk, shouts,
+        // dynamics, talk to player. Dibangun dari TeamTalkModal +
+        // lib/coach/tweaks; efeknya dicatat di log ruang ganti (lihat
+        // layar untuk batasan jujur vs engine live).
+        return <DressingRoomScreen />;
       case "quickplay":
         // F3: Quick Play NYATA di dalam shell (QUICKPLAY-WATCH).
         // START MATCH membuka match shell Phase 2 (/match/[id] atau
@@ -473,15 +293,7 @@ export default function GameScreen() {
       case "settings":
         return <SettingsScreen gfx={gfx} onGfxChange={handleGfxChange} />;
       case "profile":
-        return (
-          <PlaceholderScreen
-            title="Profile"
-            body="Profil manajer (riwayat karier, trofi, reputasi) mengikuti hub karier — Gelombang 1/3."
-            owner="Gelombang 1/3 — CAREER"
-            legacyHref="/creator"
-            legacyLabel="Buka Manager Creator (versi lama)"
-          />
-        );
+        return <ProfileScreen />;
       case "load":
         return <LoadScreen onOpenCareerHub={() => goTo("career-hub")} />;
       case "legacy":
@@ -491,7 +303,6 @@ export default function GameScreen() {
           <PlaceholderScreen
             title="Layar belum dikenal"
             body="State layar tidak valid — kembali ke main menu."
-            owner="INTRO-MENU"
           />
         );
     }
@@ -499,12 +310,30 @@ export default function GameScreen() {
 
   return (
     <div
-      className={`cl-game-screen ${uiDensityClass(gfx.uiDensity)}`}
+      ref={screenRef}
+      className={`cl-game-screen ${uiDensityClass(gfx.uiDensity)}${showBack ? " cl-has-back" : ""}`}
       data-testid="game-screen"
       data-screen={screen}
       data-ui-density={gfx.uiDensity}
     >
-      <AnimatePresence mode="wait">
+      {/* Back pill in-flow (V2 must-fix #6): dirender SEBELUM layar dan
+          position: sticky (lihat game.css) — mereservasi ruang di zona
+          header sehingga heading layar tidak pernah tertutup pill, di
+          844×390 maupun 1280×720. Tetap SATU tombol kembali per layar,
+          tetap terlihat + bisa diketuk saat konten di-scroll. */}
+      {showBack ? (
+        <button
+          type="button"
+          className="cl-back-btn"
+          data-testid="game-back"
+          aria-label="Kembali"
+          onClick={back}
+        >
+          ← Kembali
+        </button>
+      ) : null}
+
+      <AnimatePresence mode="wait" onExitComplete={resetScreenScroll}>
         <motion.div
           key={ready ? screen : "boot"}
           className="cl-screen-motion"
@@ -516,18 +345,6 @@ export default function GameScreen() {
           {renderScreen()}
         </motion.div>
       </AnimatePresence>
-
-      {!NO_BACK.includes(screen) ? (
-        <button
-          type="button"
-          className="cl-back-btn"
-          data-testid="game-back"
-          aria-label="Kembali"
-          onClick={back}
-        >
-          ← Kembali
-        </button>
-      ) : null}
     </div>
   );
 }

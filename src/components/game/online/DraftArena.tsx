@@ -25,6 +25,7 @@ import {
   buildDraftMatchConfig,
   pickDraftOpponentClubId,
 } from "@/lib/play/draft-match";
+import { GameSelect } from "@/components/game/ui-kit";
 import {
   buildSquadRecord,
   clearActiveDraft,
@@ -73,7 +74,7 @@ export default function DraftArena() {
       .then((players) => setPool(players.map(toDraftPoolPlayer)))
       .catch(() =>
         setLoadError(
-          "Gagal memuat database pemain. Jalankan \"npm run data:split\" lalu muat ulang halaman.",
+          "Gagal memuat database pemain. Coba muat ulang halaman."
         ),
       );
     getClubs()
@@ -292,20 +293,13 @@ export default function DraftArena() {
           />
         </div>
         <div className="cl-online-field">
-          <label htmlFor="draft-formation">Formasi</label>
-          <select
-            id="draft-formation"
-            data-testid="draft-formation"
-            className="cl-online-select"
+          <GameSelect
+            label="Formasi"
             value={createFormation}
-            onChange={(e) => setCreateFormation(e.target.value)}
-          >
-            {draftFormations().map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </select>
+            testId="draft-formation"
+            options={draftFormations().map((f) => ({ value: f.id, label: f.name }))}
+            onChange={(v) => setCreateFormation(v)}
+          />
           <p className="cl-online-hint">
             Formasi menentukan posisi tiap slot. Setelah draft dimulai,
             formasi tidak bisa diubah — buat draft baru untuk formasi lain.

@@ -1,14 +1,15 @@
-// COACHLINE Phase 3 — Intro cinematic (INTRO-MENU).
-// Urutan: black screen → animasi logo → cinematic stadion (lampu
-// menyala, pemain memasuki lapangan, sorakan visual) → logo + nama
-// game → transisi ke main menu. Total ≤ 6 detik bila tidak di-skip.
-// Background cinematic = CSS gradient + SVG murni (bukan foto/gambar
-// berlisensi). 3 varian stadion berotasi per hari: malam/lampu sorot,
-// senja, hujan.
+// COACHLINE — Intro cinematic (Wave B2-A, FM VIDEO REBUILD).
+// Urutan: black screen → animasi logo → cinematic stadion → logo +
+// nama game → transisi ke main menu. Total ≤ 6 detik bila tidak
+// di-skip. Background = StadiumBackdrop (SVG original: menara lampu
+// sorot lengkap, tribun dengan kerumunan figur bervariasi, lapangan
+// bertekstur + garis) — BUKAN pola titik / blob cahaya.
+// 3 varian stadion berotasi per hari: malam/lampu sorot, senja, hujan.
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { markIntroSeen } from "@/lib/game/screens";
+import StadiumBackdrop from "./StadiumBackdrop";
 
 export type StadiumVariant = "night" | "dusk" | "rain";
 
@@ -137,19 +138,9 @@ export default function Intro({
       data-phase={phase}
       data-variant={activeVariant}
     >
-      {/* Lampu sorot + tribun + lapangan (CSS/SVG murni) */}
+      {/* Stadion sinematik (SVG original — lihat StadiumBackdrop) */}
       <div aria-hidden className="cl-intro-scene">
-        <div className="cl-intro-sky" />
-        <div className="cl-intro-flare cl-intro-flare-left" />
-        <div className="cl-intro-flare cl-intro-flare-right" />
-        <div className="cl-intro-floodlight cl-intro-floodlight-left" />
-        <div className="cl-intro-floodlight cl-intro-floodlight-right" />
-        <div className="cl-intro-stands" />
-        <div className="cl-intro-crowd" />
-        <div className="cl-intro-crowd-b" />
-        <div className="cl-intro-hoardings" />
-        <div className="cl-intro-pitch" />
-        <div className="cl-intro-rain" />
+        <StadiumBackdrop variant={activeVariant} className="cl-intro-backdrop" />
         <PlayerSilhouette x={22} delay={150} />
         <PlayerSilhouette x={46} delay={450} />
         <PlayerSilhouette x={68} delay={750} />

@@ -634,3 +634,33 @@ body:has(.cl-online-root) > header {
   border: 1px solid rgba(56, 189, 248, 0.35);
   color: #bae6fd;
 }
+
+/* --- FM VIDEO REBUILD B2-G: landscape lobby --- */
+.cl-online-inner { max-width: 1280px; }
+.cl-online-split {
+  display: grid; gap: 14px; margin-top: 18px;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 900px) {
+  .cl-online-split { grid-template-columns: minmax(0, 1.9fr) minmax(240px, 1fr); }
+  .cl-online-split-main { min-width: 0; }
+}
+.cl-online-split-side {
+  border: 1px solid #27272a; border-radius: 16px;
+  background: rgba(24, 24, 27, 0.85); padding: 16px;
+}
+.cl-online-split-side h3 { font-size: 15px; font-weight: 800; margin: 0 0 6px; }
+.cl-online-split-side p { color: #a1a1aa; font-size: 13px; line-height: 1.6; }
+.cl-online-split-side .cl-online-mode-action { margin-top: 12px; }
+.cl-online-leaderboard { margin-top: 18px; }
+.cl-online-leaderboard h2 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+.cl-online-leaderboard p { color: #d4d4d8; font-size: 13px; line-height: 1.6; margin-top: 8px; }
+.cl-online-leaderboard p strong { color: #f4f4f5; }
+.cl-online-leaderboard .cl-online-mode-action { margin-top: 14px; }
+@media (min-width: 1200px) {
+  .cl-online-modes { grid-template-columns: repeat(3, 1fr); }
+}
+/* Draft Arena internal grid: lapangan + pool berdampingan di landscape. */
+@media (min-width: 900px) {
+  .cl-online-draft-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+}

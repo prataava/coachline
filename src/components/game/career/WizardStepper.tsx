@@ -1,5 +1,11 @@
-// COACHLINE Phase 3 — Wizard stepper game-style (Manager Career).
+// COACHLINE Phase 3 — Wizard stepper (Wave B2-B: adapter ke kit GameStepper).
+// Semua 13 langkah dirender sebagai chip bernomor yang membungkus (wrap) —
+// perbaikan cacat audit: stepper lama terpotong, langkah 9–13 keluar layar.
+// Props lama (step/onJump/visited) dipertahankan agar CareerWizardRoute
+// tidak berubah; di dalam memakai GameStepper dari shared UI kit.
 "use client";
+
+import { GameStepper } from "@/components/game/ui-kit";
 
 export const WIZARD_STEPS = [
   "Tipe Karier",
@@ -27,40 +33,12 @@ export default function WizardStepper({
   visited: number[];
 }) {
   return (
-    <div>
-      <div
-        className="cl-career-bar"
-        role="progressbar"
-        aria-valuenow={step + 1}
-        aria-valuemin={1}
-        aria-valuemax={WIZARD_STEPS.length}
-        aria-label={`Langkah ${step + 1} dari ${WIZARD_STEPS.length}`}
-      >
-        <span style={{ width: `${((step + 1) / WIZARD_STEPS.length) * 100}%` }} />
-      </div>
-      <ol className="cl-career-stepper" aria-label="Langkah wizard karier">
-        {WIZARD_STEPS.map((label, i) => {
-          const done = i < step;
-          const active = i === step;
-          const canJump = visited.includes(i) || done;
-          return (
-            <li key={label}>
-              <button
-                type="button"
-                className="cl-career-step"
-                data-active={active}
-                data-done={done}
-                disabled={!canJump}
-                onClick={() => onJump(i)}
-                aria-current={active ? "step" : undefined}
-              >
-                <span className="num">{done ? "✓" : i + 1}</span>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>{label}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+    <GameStepper
+      steps={WIZARD_STEPS}
+      current={step}
+      onJump={onJump}
+      visited={visited}
+      testId="wizard-stepper"
+    />
   );
 }

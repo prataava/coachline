@@ -24,9 +24,20 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import DraftArena from "./DraftArena";
 import PrivateRoom from "./PrivateRoom";
+import { GameTabs } from "@/components/game/ui-kit";
 
 type OnlineView = "modes" | "draft" | "room";
 type ModeStatus = "soon" | "local" | "preview";
+type LobbyTab = "all" | "ranked" | "lobby" | "matchmaking" | "friends" | "leaderboard";
+
+const LOBBY_TABS: { id: LobbyTab; label: string }[] = [
+  { id: "all", label: "Semua Mode" },
+  { id: "ranked", label: "Ranked" },
+  { id: "lobby", label: "Lobby" },
+  { id: "matchmaking", label: "Matchmaking" },
+  { id: "friends", label: "Teman" },
+  { id: "leaderboard", label: "Peringkat" },
+];
 
 const VIEW_KEY = "coachline:game:online:view";
 
@@ -47,6 +58,8 @@ interface OnlineMode {
   why: string;
   needed: string;
   status: ModeStatus;
+  /** Kategori lobby tempat mode ini muncul. */
+  tabs: LobbyTab[];
 }
 
 const MODES: OnlineMode[] = [
@@ -57,6 +70,7 @@ const MODES: OnlineMode[] = [
     why: "Butuh lobby + room + presence (Supabase Realtime) dan pertandingan P2P via WebRTC dengan host sebagai otoritas sementara.",
     needed: "Proyek Supabase “coachline” + signaling WebRTC — belum dibuat (keputusan user, Wave 2a).",
     status: "soon",
+    tabs: ["lobby", "friends"],
   },
   {
     slug: "versus",
@@ -65,6 +79,7 @@ const MODES: OnlineMode[] = [
     why: "Mode ranking TIDAK BOLEH berjalan di atas host/P2P — wajib server simulasi dedicated yang server-authoritative.",
     needed: "Server sim dedicated (Fly.io ~$2,19/bln atau Railway — butuh kartu) + keputusan user soal biaya.",
     status: "soon",
+    tabs: ["ranked", "matchmaking"],
   },
   {
     slug: "league",
@@ -73,6 +88,7 @@ const MODES: OnlineMode[] = [
     why: "Jadwal liga, transfer antar manajer, dan klasemen harus konsisten untuk semua peserta — wajib server-side.",
     needed: "Server sim dedicated + database liga bersama — menunggu server Versus stabil dulu.",
     status: "soon",
+    tabs: ["ranked", "lobby"],
   },
   {
     slug: "career",
@@ -81,6 +97,7 @@ const MODES: OnlineMode[] = [
     why: "Satu dunia karier bersama = satu database bersama; sinkronisasi hasil + transfer antar klub tidak bisa dipercaya dari klien.",
     needed: "Server + database karier bersama — menunggu server sim dedicated.",
     status: "soon",
+    tabs: ["lobby", "friends"],
   },
   {
     slug: "draft",
@@ -89,6 +106,7 @@ const MODES: OnlineMode[] = [
     why: "Draft pick + turnamen butuh server (urutan pick, timer pick, bracket). TAPI pool draft & UI pick bisa dibangun lokal — dan itu yang berfungsi di sini.",
     needed: "Untuk turnamen antar pemain: server (Wave 3). Untuk draft lokal vs AI: sudah bisa dimainkan di bawah ini.",
     status: "local",
+    tabs: ["lobby"],
   },
   {
     slug: "private-room",
@@ -97,6 +115,7 @@ const MODES: OnlineMode[] = [
     why: "Kode room bisa digenerate lokal, tapi room tidak bisa di-host tanpa server lobby yang mendaftarkan kode dan mempertemukan pemain.",
     needed: "Server lobby (Supabase rooms + Realtime) — belum ada. Kode di bawah ini hanya pratinjau format.",
     status: "preview",
+    tabs: ["lobby", "friends"],
   },
   {
     slug: "matchmaking",
@@ -105,6 +124,7 @@ const MODES: OnlineMode[] = [
     why: "Antrean + rating + pencarian lawan butuh server matchmaking. Tanpa server, tidak ada lawan yang bisa dicari.",
     needed: "Server matchmaking + rating (Supabase matchmaking_queue) — menunggu proyek Supabase coachline.",
     status: "soon",
+    tabs: ["matchmaking", "ranked"],
   },
   {
     slug: "tournament",
@@ -113,6 +133,7 @@ const MODES: OnlineMode[] = [
     why: "Bracket, jadwal ronde, dan hasil butuh server. 32 peserta = 16 pertandingan per ronde — di Supabase free (200 koneksi) itu maks ~6 pertandingan konkuren.",
     needed: "Server sim dedicated + bracket server-side. Wave 2 menargetkan 8 peserta dulu — setelah server ada.",
     status: "soon",
+    tabs: ["ranked", "matchmaking"],
   },
 ];
 
@@ -127,7 +148,12 @@ export default function OnlineScreen() {
   // baru dibaca di effect setelah mount. Membaca localStorage langsung
   // di useState initializer membuat server me-render "modes" sementara
   // klien me-render "draft" → React hydration error #418.
+  // Tombol pindah view disabled sampai hydrated: tombol hasil SSR belum
+  // punya handler sebelum hydration React selesai — klik yang mendarat
+  // di jeda itu hilang tanpa jejak (flake Private Room V2: klik
+  // private-room-open hilang, view tetap "modes").
   const [view, setView] = useState<OnlineView>("modes");
+  const [lobbyTab, setLobbyTab] = useState<LobbyTab>("all");
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -144,13 +170,14 @@ export default function OnlineScreen() {
     }
   }, [view, hydrated]);
 
+  const visibleModes =
+    lobbyTab === "all"
+      ? MODES
+      : MODES.filter((m) => m.tabs.includes(lobbyTab));
+
   return (
     <div className="cl-online-root" data-testid="game-online-screen">
       <div className="cl-online-inner">
-        <Link href="/" className="cl-online-back">
-          ← Menu Utama
-        </Link>
-
         <p className="cl-online-eyebrow">COACHLINE — Online</p>
         <h1 className="cl-online-title">Online</h1>
         <p className="cl-online-subtitle">
@@ -164,11 +191,8 @@ export default function OnlineScreen() {
             <strong>Multiplayer online belum tersedia.</strong>
           </p>
           <p>
-            Pertandingan online butuh server yang menjalankan simulasi
-            (server-authoritative, 20 Hz) — saat ini belum ada server
-            multiplayer COACHLINE. Vercel tidak bisa menjadi game server
-            (serverless, tanpa WebSocket persisten). Sampai ada server, tidak
-            ada pertandingan online yang bisa dimulai dari layar ini.
+            Pertandingan online butuh server game — server itu belum ada,
+            jadi tidak ada laga online yang bisa dimulai dari layar ini.
           </p>
         </div>
 
@@ -178,24 +202,103 @@ export default function OnlineScreen() {
             data-testid="online-back-to-modes"
             className="cl-online-back"
             style={{ marginTop: 18, marginBottom: 0 }}
+            disabled={!hydrated}
             onClick={() => setView("modes")}
           >
             ← Semua Mode Online
           </button>
         )}
 
-        {view === "draft" && <DraftArena />}
-        {view === "room" && <PrivateRoom />}
+        {view === "draft" && (
+          <div className="cl-online-split">
+            <div className="cl-online-split-main">
+              <DraftArena />
+            </div>
+            <aside className="cl-online-split-side" aria-label="Private Room">
+              <h3>Private Room</h3>
+              <p>
+                Buat kode room CL-XXXXXX untuk bermain dengan teman — begitu
+                server lobby tersedia. Hari ini hanya pratinjau format.
+              </p>
+              <button
+                type="button"
+                className="cl-online-mode-action cl-online-mode-action--secondary"
+                disabled={!hydrated}
+                onClick={() => setView("room")}
+              >
+                Buat Kode Room (Pratinjau) →
+              </button>
+            </aside>
+          </div>
+        )}
+        {view === "room" && (
+          <div className="cl-online-split">
+            <div className="cl-online-split-main">
+              <PrivateRoom />
+            </div>
+            <aside className="cl-online-split-side" aria-label="Draft Arena">
+              <h3>Draft Arena</h3>
+              <p>
+                Draft pemain dari database nyata melawan rival AI lokal —
+                satu-satunya mode online yang bisa dimainkan hari ini.
+              </p>
+              <button
+                type="button"
+                className="cl-online-mode-action"
+                disabled={!hydrated}
+                onClick={() => setView("draft")}
+              >
+                Buka Draft Arena (Lokal) →
+              </button>
+            </aside>
+          </div>
+        )}
 
         {view === "modes" && (
           <>
-            <h2 className="cl-online-section-title">Mode Online</h2>
-            <p className="cl-online-section-sub">
-              8 mode dari spec §E.5. Enam masih menunggu server; Draft Arena
-              bisa dimainkan lokal; Private Room baru pratinjau kode.
-            </p>
-            <div className="cl-online-modes" data-testid="online-mode-list">
-              {MODES.map((mode) => {
+            <GameTabs
+              tabs={LOBBY_TABS}
+              active={lobbyTab}
+              onChange={(id) => setLobbyTab(id as LobbyTab)}
+              testId="online-lobby-tabs"
+            />
+
+            {lobbyTab === "leaderboard" ? (
+              <div
+                className="cl-online-panel cl-online-leaderboard"
+                data-testid="online-leaderboard"
+              >
+                <h2>Peringkat Online</h2>
+                <p>
+                  <strong>Belum ada peringkat online.</strong> Peringkat Elo
+                  dan klasemen antar pemain butuh server matchmaking yang
+                  menyimpan hasil pertandingan — server itu belum ada, jadi
+                  tidak ada peringkat yang bisa ditampilkan (dan tidak ada
+                  peringkat palsu yang dibuat-buat).
+                </p>
+                <p>
+                  Yang sudah tercatat di perangkat ini: skuad hasil Draft
+                  Arena lokal. Buka Draft Arena untuk melihat skuad
+                  draft-mu.
+                </p>
+                <button
+                  type="button"
+                  className="cl-online-mode-action"
+                  disabled={!hydrated}
+                  onClick={() => setView("draft")}
+                >
+                  Buka Draft Arena (Lokal) →
+                </button>
+              </div>
+            ) : (
+              <>
+                <h2 className="cl-online-section-title">Mode Online</h2>
+                <p className="cl-online-section-sub">
+                  Delapan mode online. Enam masih menunggu server; Draft Arena
+                  bisa dimainkan lokal; Private Room baru pratinjau kode.
+                </p>
+                <div className="cl-online-modes" data-testid="online-mode-list">
+                  {visibleModes.map((mode) => {
                 const badge = STATUS_BADGE[mode.status];
                 return (
                   <article
@@ -229,6 +332,7 @@ export default function OnlineScreen() {
                         type="button"
                         data-testid="draft-arena-open"
                         className="cl-online-mode-action"
+                        disabled={!hydrated}
                         onClick={() => setView("draft")}
                       >
                         Buka Draft Arena (Lokal) →
@@ -239,6 +343,7 @@ export default function OnlineScreen() {
                         type="button"
                         data-testid="private-room-open"
                         className="cl-online-mode-action cl-online-mode-action--secondary"
+                        disabled={!hydrated}
                         onClick={() => setView("room")}
                       >
                         Buat Kode Room (Pratinjau) →
@@ -249,20 +354,49 @@ export default function OnlineScreen() {
               })}
             </div>
 
+            {/* Dua yang bisa dipakai hari ini — berdampingan, bukan bertumpuk. */}
+            <div className="cl-online-split" aria-label="Yang bisa dimainkan hari ini">
+              <div className="cl-online-split-side">
+                <h3>Draft Arena — Bisa Dimainkan Lokal</h3>
+                <p>
+                  Draft pemain dari database nyata melawan rival AI lokal.
+                  Skuad hasil draft bisa dimainkan vs AI.
+                </p>
+                <button
+                  type="button"
+                  className="cl-online-mode-action"
+                  disabled={!hydrated}
+                  onClick={() => setView("draft")}
+                >
+                  Buka Draft Arena (Lokal) →
+                </button>
+              </div>
+              <div className="cl-online-split-side">
+                <h3>Private Room — Pratinjau Kode</h3>
+                <p>
+                  Kode room format CL-XXXXXX. Tanpa server lobby, kode hanya
+                  pratinjau dan belum bisa dipakai mengundang siapa pun.
+                </p>
+                <button
+                  type="button"
+                  className="cl-online-mode-action cl-online-mode-action--secondary"
+                  disabled={!hydrated}
+                  onClick={() => setView("room")}
+                >
+                  Buat Kode Room (Pratinjau) →
+                </button>
+              </div>
+            </div>
+
             <div className="cl-online-footer">
               <p>
                 Sementara server belum ada, pertandingan yang bisa dimainkan
                 adalah Quick Match melawan AI —{" "}
-                <Link href="/play/quick">buka Quick Match</Link>. Arsitektur
-                lengkap (transport, protokol, anti-cheat, rencana gelombang)
-                ada di{" "}
-                <span style={{ color: "#e4e4e7" }}>
-                  MULTIPLAYER-ARCHITECTURE.md
-                </span>
-                . Skeleton lobby lama tetap ada di{" "}
-                <Link href="/play/online">/play/online</Link>.
+                <Link href="/play/quick">buka Quick Match</Link>.
               </p>
             </div>
+              </>
+            )}
           </>
         )}
       </div>

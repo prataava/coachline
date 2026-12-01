@@ -1,28 +1,21 @@
-// COACHLINE Phase 3 — Quick Play di shell game (QUICKPLAY-WATCH).
-// 6 mode spec §E.4 → alur pilih klub → opsi → line-up (12 formasi) →
-// START MATCH ke match shell Phase 2 yang sudah live (/match/[id] atau
-// /match/direct/[id]). Logika setup memakai ulang helper Quick Match:
-// autoPickLineup, FORMATIONS, DIFFICULTIES/DURATIONS/WEATHERS, dan
-// buildQuickPlayConfig (src/lib/game/quickplay.ts).
-//
-// JUJUR — Penalty Shootout: engine TIDAK punya API publik untuk adu
-// penalti mandiri (startShootout internal, hanya dipicu laga knockout
-// seri setelah extra time). Mode shootout di sini = laga singkat
-// knockout; bila seri setelah ET, adu penalti engine berjalan di
-// match shell. Catatan ini tampil di kartu mode + ringkasan.
+// COACHLINE Phase 3 — Quick Play di shell game (QUICKPLAY-WATCH) —
+// Wave B2-F rebuild: kartu mode berilustrasi, pilih klub 250 klub dengan
+// crest + warna klub (grid paginasi, tanpa kotak scroll terpotong),
+// line-up di lapangan bergaris lengkap + token kit bernomor, line-up
+// berbasis kecocokan slot (lihat lib/game/quickplay.ts), layar "Mulai"
+// sebagai presentasi pra-laga, dan Arena Adu Penalti mandiri (engine
+// live — lihat ShootoutArena.tsx). Satu tombol kembali per layar: tombol
+// global shell (tidak ada lagi "← Main Menu" di sini).
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { getClubs, getLeagues, getPlayersByClub } from "@/lib/data/loader";
 import type { Club, League, Player, PositionCode } from "@/lib/data/types";
 import { FORMATIONS } from "@/lib/engine/tactical-engine";
 import { POSITION_LABELS } from "@/lib/data/player-query";
 import {
   autoPickBench,
-  autoPickLineup,
-  autoPickLineupForFormations,
   filledSlots,
   isLineupComplete,
 } from "@/lib/play/lineup";
@@ -39,10 +32,25 @@ import {
   applyModeDefaults,
   buildQuickPlayConfig,
   defaultQuickPlayDraft,
+  lineupSlotScore,
+  pickLineupBySlotFit,
+  pickLineupForFormationsBySlotFit,
   quickPlayCanStart,
   type QuickPlayDraft,
   type QuickPlayModeId,
 } from "@/lib/game/quickplay";
+import { clubColours, clubCrestStyle } from "@/lib/game/club-colours";
+import {
+  formatDurationMinutes,
+  formatFixture,
+  formatMatchDuration,
+  joinWithSeparator,
+  joinWithSpaces,
+} from "@/lib/game/format";
+import { ClubCrest } from "@/components/game/identity";
+import { GameCheckbox, GameSelect } from "@/components/game/ui-kit";
+import { PitchLines } from "@/components/game/ui-kit/PitchLines";
+import ShootoutArena from "./ShootoutArena";
 import "./quickplay.css";
 
 const STEP_LABELS = [
@@ -53,6 +61,51 @@ const STEP_LABELS = [
   "Line-up",
   "Mulai",
 ];
+
+/** Gradien ilustrasi per mode (original, bukan aset game lain). */
+const MODE_ART: Record<QuickPlayModeId, string> = {
+  friendly: "linear-gradient(135deg, #166534, #22c55e 55%, #86efac)",
+  "versus-ai": "linear-gradient(135deg, #7c2d12, #ea580c 55%, #fdba74)",
+  direct: "linear-gradient(135deg, #1e3a8a, #3b82f6 55%, #93c5fd)",
+  coach: "linear-gradient(135deg, #4c1d95, #8b5cf6 55%, #c4b5fd)",
+  shootout: "linear-gradient(135deg, #854d0e, #eab308 55%, #fde047)",
+  custom: "linear-gradient(135deg, #134e4a, #14b8a6 55%, #5eead4)",
+};
+
+const MODE_ICON: Record<QuickPlayModeId, string> = {
+  friendly: "Persahabatan",
+  "versus-ai": "Lawan AI",
+  direct: "Kendalikan",
+  coach: "Dari Pinggir",
+  shootout: "Titik Putih",
+  custom: "Atur Sendiri",
+};
+
+function ModeArt({ mode }: { mode: QuickPlayModeId }) {
+  return (
+    <span
+      className="qp-mode-art"
+      style={{ background: MODE_ART[mode] }}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 120 48" className="qp-mode-art-svg">
+        <circle cx="96" cy="24" r="16" fill="#ffffff" opacity="0.92" />
+        <polygon points="96,17 102,21 100,28 92,28 90,21" fill="#111827" />
+        <line x1="96" y1="8" x2="96" y2="17" stroke="#111827" strokeWidth="1.5" />
+        <line x1="110" y1="18" x2="102" y2="21" stroke="#111827" strokeWidth="1.5" />
+        <line x1="82" y1="18" x2="90" y2="21" stroke="#111827" strokeWidth="1.5" />
+        <line x1="8" y1="40" x2="60" y2="40" stroke="#ffffff" strokeWidth="2" opacity="0.7" />
+        <line x1="8" y1="33" x2="44" y2="33" stroke="#ffffff" strokeWidth="2" opacity="0.45" />
+      </svg>
+      <span className="qp-mode-art-tag">{MODE_ICON[mode]}</span>
+    </span>
+  );
+}
+
+function surname(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts[parts.length - 1] ?? name;
+}
 
 export default function QuickPlayScreen() {
   const router = useRouter();
@@ -105,7 +158,7 @@ export default function QuickPlayScreen() {
         const slots =
           FORMATIONS.find((f) => f.id === draft.formationId)?.slots ??
           FORMATIONS[0].slots;
-        const auto = autoPickLineup(squad, slots);
+        const auto = pickLineupBySlotFit(squad, slots);
         setLineup(auto);
         setBench(autoPickBench(squad, auto));
       })
@@ -125,7 +178,7 @@ export default function QuickPlayScreen() {
 
   useEffect(() => {
     if (homeSquad.length === 0) return;
-    const auto = autoPickLineup(homeSquad, formation.slots);
+    const auto = pickLineupBySlotFit(homeSquad, formation.slots);
     setLineup(auto);
     setBench(autoPickBench(homeSquad, auto));
     setSelectedSlot(null);
@@ -137,17 +190,17 @@ export default function QuickPlayScreen() {
     if (homeClub?.stadium) {
       opts.push({
         value: homeClub.stadium,
-        label: `${homeClub.stadium} (kandang ${homeClub.name})`,
+        label: joinWithSpaces(homeClub.stadium, `(kandang ${homeClub.name})`),
       });
     }
     if (awayClub?.stadium && awayClub.stadium !== homeClub?.stadium) {
       opts.push({
         value: awayClub.stadium,
-        label: `${awayClub.stadium} (kandang ${awayClub.name})`,
+        label: joinWithSpaces(awayClub.stadium, `(kandang ${awayClub.name})`),
       });
     }
     for (const g of GENERIC_STADIUMS) {
-      opts.push({ value: g, label: `${g} (netral)` });
+      opts.push({ value: g, label: joinWithSpaces(g, "(netral)") });
     }
     return opts;
   }, [homeClub, awayClub]);
@@ -165,12 +218,29 @@ export default function QuickPlayScreen() {
       formation,
       ...FORMATIONS.filter((f) => f.id !== formation.id),
     ];
-    const { formationIndex, lineup: picked } = autoPickLineupForFormations(
-      awaySquad,
-      ordered.map((f) => f.slots),
-    );
+    const { formationIndex, lineup: picked } =
+      pickLineupForFormationsBySlotFit(
+        awaySquad,
+        ordered.map((f) => f.slots),
+      );
     return { formation: ordered[formationIndex], lineup: picked };
   }, [awaySquad, formation]);
+
+  /** XI kandang + tandang sebagai array Player urut slot (untuk arena + ringkasan). */
+  const homeXI = useMemo(
+    () =>
+      formation.slots
+        .map((_, i) => homeSquad.find((p) => p.id === lineup[i]))
+        .filter((p): p is Player => p !== undefined),
+    [formation, homeSquad, lineup],
+  );
+  const awayXI = useMemo(
+    () =>
+      awayPick.formation.slots
+        .map((_, i) => awaySquad.find((p) => p.id === awayPick.lineup[i]))
+        .filter((p): p is Player => p !== undefined),
+    [awayPick, awaySquad],
+  );
 
   function pickMode(id: QuickPlayModeId) {
     setDraft((d) => applyModeDefaults(d, id));
@@ -221,6 +291,10 @@ export default function QuickPlayScreen() {
 
   const slotPlayer = (i: number): Player | undefined =>
     homeSquad.find((p) => p.id === lineup[i]);
+  const awayBench = useMemo(
+    () => autoPickBench(awaySquad, awayPick.lineup),
+    [awaySquad, awayPick],
+  );
 
   return (
     <div className="qp-wrap" data-testid="quickplay-screen">
@@ -231,9 +305,6 @@ export default function QuickPlayScreen() {
           Pilih mode, pilih dua klub dari database nyata (250 klub), atur
           line-up, dan mainkan lewat match engine Phase 2.
         </p>
-        <Link href="/" className="qp-back">
-          ← Main Menu
-        </Link>
       </header>
 
       <ol className="qp-steps" aria-label="Kemajuan setup">
@@ -267,25 +338,27 @@ export default function QuickPlayScreen() {
                   aria-pressed={draft.mode === m.id}
                   className={`qp-mode ${draft.mode === m.id ? "qp-mode-active" : ""}`}
                 >
+                  <ModeArt mode={m.id} />
                   <span className="qp-mode-label">{m.label}</span>
                   <span className="qp-mode-desc">{m.description}</span>
                   <span className="qp-mode-meta">
-                    {m.engineMode === "direct" ? "Direct Play" : "Coach Mode"}
-                    {" · "}
-                    {m.defaultDurationMinutes === 90
-                      ? "2 × 45 mnt"
-                      : `2 × ${m.defaultDurationMinutes / 2} mnt`}
-                    {m.knockout ? " · Knockout" : ""}
+                    {joinWithSeparator(
+                      " · ",
+                      m.engineMode === "direct" ? "Direct Play" : "Coach Mode",
+                      formatMatchDuration(m.defaultDurationMinutes),
+                      m.knockout ? "Knockout" : null,
+                    )}
                   </span>
                 </button>
               ))}
             </div>
             {draft.mode === "shootout" && (
               <p className="qp-note" data-testid="qp-shootout-note">
-                Jujur: adu penalti mandiri belum tersedia di engine (tidak ada
-                API publik untuk memulainya). Mode ini memainkan laga singkat
-                mode knockout — bila seri setelah extra time, adu penalti
-                engine berjalan di match shell.
+                Adu penalti dimainkan di akhir laga singkat knockout ini —
+                bila seri setelah extra time, pemenang ditentukan lewat adu
+                penalti. Di Langkah 6 kamu juga bisa langsung ke Arena Adu
+                Penalti: pilih 5 penendang tiap tim dan mainkan adu penaltinya
+                saja.
               </p>
             )}
           </div>
@@ -384,19 +457,13 @@ export default function QuickPlayScreen() {
               ))}
             </div>
             {draft.mode === "custom" && (
-              <label className="qp-check">
-                <input
-                  type="checkbox"
+              <div className="qp-check">
+                <GameCheckbox
                   checked={draft.knockout}
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, knockout: e.target.checked }))
-                  }
+                  onChange={(v) => setDraft((d) => ({ ...d, knockout: v }))}
+                  label="Mode knockout — bila seri setelah extra time, lanjut adu penalti engine."
                 />
-                <span>
-                  Mode knockout — bila seri setelah extra time, lanjut adu
-                  penalti engine.
-                </span>
-              </label>
+              </div>
             )}
           </div>
         )}
@@ -405,27 +472,27 @@ export default function QuickPlayScreen() {
           <div>
             <h2>Langkah 5 — Atur line-up</h2>
             <p className="qp-sub">
-              {homeClub ? `${homeClub.name} — ` : ""}klik slot di lapangan
-              untuk mengganti pemain, atau pakai Isi Otomatis. Formasi:{" "}
-              <select
+              {homeClub ? joinWithSpaces(homeClub.name, "—") + " " : ""}klik
+              slot di lapangan untuk mengganti pemain, atau pakai Isi
+              Otomatis. Line-up otomatis memilih pemain yang paling cocok
+              untuk tiap posisi (atribut + kebugaran), bukan sekadar rating
+              tertinggi.
+            </p>
+            <div className="qp-lineup-tools">
+              <GameSelect
+                label="Formasi"
+                options={FORMATIONS.map((f) => ({
+                  value: f.id,
+                  label: f.name,
+                }))}
                 value={draft.formationId}
-                onChange={(e) =>
-                  setDraft((d) => ({ ...d, formationId: e.target.value }))
-                }
-                className="qp-select"
-                aria-label="Formasi"
-                data-testid="qp-formation"
-              >
-                {FORMATIONS.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>{" "}
+                onChange={(v) => setDraft((d) => ({ ...d, formationId: v }))}
+                testId="qp-formation"
+              />
               <button
                 type="button"
                 onClick={() => {
-                  const auto = autoPickLineup(homeSquad, formation.slots);
+                  const auto = pickLineupBySlotFit(homeSquad, formation.slots);
                   setLineup(auto);
                   setBench(autoPickBench(homeSquad, auto));
                 }}
@@ -433,7 +500,7 @@ export default function QuickPlayScreen() {
               >
                 Isi Otomatis
               </button>
-            </p>
+            </div>
             <p className="qp-xi">
               Starting XI: {filledSlots(lineup, formation.slots)}/11
               {lineupDone ? " ✓" : " — lengkapi semua slot untuk lanjut"}
@@ -444,21 +511,37 @@ export default function QuickPlayScreen() {
                 role="group"
                 aria-label="Lapangan line-up"
               >
+                <PitchLines orientation="vertical" />
                 {formation.slots.map((slot, i) => {
                   const p = slotPlayer(i);
+                  const colours = homeClub ? clubColours(homeClub.name) : { primary: "#16a34a", secondary: "#ffffff" };
+                  // Jepit posisi agar tombol slot (3 baris, ~67px, berpusat di
+                  // titik) tidak terpotong tepi lapangan: GK y=5 → top 95%
+                  // membuat "Raya" terpotong bawah (V2). Batas 90%/10%.
+                  const leftPct = Math.min(Math.max(slot.x, 8), 92);
+                  const topPct = Math.min(Math.max(100 - slot.y, 10), 90);
                   return (
                     <button
                       key={i}
                       type="button"
                       onClick={() => setSelectedSlot(i)}
-                      style={{ left: `${slot.x}%`, top: `${100 - slot.y}%` }}
+                      style={{ left: `${leftPct}%`, top: `${topPct}%` }}
                       aria-label={`Slot ${i + 1} ${slot.detail}${p ? `: ${p.name}` : " (kosong)"}`}
                       className={`qp-slot ${selectedSlot === i ? "qp-slot-active" : p ? "qp-slot-filled" : "qp-slot-empty"}`}
                     >
-                      <span>{slot.detail}</span>
-                      <span className="qp-slot-name">
-                        {p ? p.name : "— kosong —"}
+                      <span
+                        className="qp-kit"
+                        style={{
+                          background: colours.primary,
+                          color: colours.secondary,
+                        }}
+                      >
+                        {p?.number ?? slot.detail}
                       </span>
+                      <span className="qp-slot-name">
+                        {p ? surname(p.name) : "— kosong —"}
+                      </span>
+                      <span className="qp-slot-pos">{slot.detail}</span>
                     </button>
                   );
                 })}
@@ -467,16 +550,20 @@ export default function QuickPlayScreen() {
                 {selectedSlot !== null ? (
                   <div>
                     <h3>
-                      Slot {selectedSlot + 1} —{" "}
-                      {formation.slots[selectedSlot].detail} (
-                      {
-                        POSITION_LABELS[
-                          formation.slots[selectedSlot]
-                            .position as PositionCode
-                        ]
-                      }
-                      )
+                      {joinWithSpaces(
+                        `Slot ${selectedSlot + 1} —`,
+                        formation.slots[selectedSlot].detail,
+                        `(${
+                          POSITION_LABELS[
+                            formation.slots[selectedSlot]
+                              .position as PositionCode
+                          ]
+                        })`,
+                      )}
                     </h3>
+                    <p className="qp-muted">
+                      Diurutkan berdasarkan kecocokan untuk posisi ini.
+                    </p>
                     <ul className="qp-list">
                       {homeSquad
                         .filter(
@@ -484,7 +571,11 @@ export default function QuickPlayScreen() {
                             p.position ===
                             formation.slots[selectedSlot].position,
                         )
-                        .sort((a, b) => b.overall - a.overall)
+                        .sort(
+                          (a, b) =>
+                            lineupSlotScore(b, formation.slots[selectedSlot]) -
+                            lineupSlotScore(a, formation.slots[selectedSlot]),
+                        )
                         .map((p) => {
                           const inUse = Object.values(lineup).includes(p.id);
                           return (
@@ -530,36 +621,61 @@ export default function QuickPlayScreen() {
                   </p>
                 )}
                 <h3 className="qp-h3">Cadangan ({bench.length}/7)</h3>
-                <ul className="qp-list qp-list-short">
+                <ul className="qp-list">
+                  {bench.map((id) => {
+                    const p = homeSquad.find((x) => x.id === id);
+                    if (!p) return null;
+                    return (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBench((prev) =>
+                              prev.filter((x) => x !== p.id),
+                            )
+                          }
+                          className="qp-player qp-player-bench"
+                        >
+                          <span>
+                            {p.number ? `#${p.number} ` : ""}
+                            {p.name}{" "}
+                            <span className="qp-muted">({p.detail})</span>
+                          </span>
+                          <span className="qp-ovr">{p.overall}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                  {bench.length === 0 && (
+                    <li className="qp-muted">Belum ada cadangan.</li>
+                  )}
+                </ul>
+                <h3 className="qp-h3">Pemain lain — ketuk untuk jadi cadangan</h3>
+                <ul className="qp-list">
                   {homeSquad
-                    .filter((p) => !Object.values(lineup).includes(p.id))
+                    .filter(
+                      (p) =>
+                        !Object.values(lineup).includes(p.id) &&
+                        !bench.includes(p.id),
+                    )
                     .sort((a, b) => b.overall - a.overall)
-                    .map((p) => {
-                      const onBench = bench.includes(p.id);
-                      return (
-                        <li key={p.id}>
-                          <button
-                            type="button"
-                            disabled={!onBench && bench.length >= 7}
-                            onClick={() =>
-                              setBench((prev) =>
-                                onBench
-                                  ? prev.filter((id) => id !== p.id)
-                                  : [...prev, p.id],
-                              )
-                            }
-                            className={`qp-player ${onBench ? "qp-player-bench" : ""}`}
-                          >
-                            <span>
-                              {p.number ? `#${p.number} ` : ""}
-                              {p.name}{" "}
-                              <span className="qp-muted">({p.detail})</span>
-                            </span>
-                            <span className="qp-ovr">{p.overall}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
+                    .map((p) => (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          disabled={bench.length >= 7}
+                          onClick={() => setBench((prev) => [...prev, p.id])}
+                          className="qp-player"
+                        >
+                          <span>
+                            {p.number ? `#${p.number} ` : ""}
+                            {p.name}{" "}
+                            <span className="qp-muted">({p.detail})</span>
+                          </span>
+                          <span className="qp-ovr">{p.overall}</span>
+                        </button>
+                      </li>
+                    ))}
                 </ul>
               </div>
             </div>
@@ -569,60 +685,96 @@ export default function QuickPlayScreen() {
         {step === 5 && (
           <div>
             <h2>Langkah 6 — Siap bertanding</h2>
-            <dl className="qp-summary">
-              <div>
-                <dt>Mode</dt>
-                <dd>
-                  {QUICKPLAY_MODES.find((m) => m.id === draft.mode)?.label}
-                </dd>
+            <div className="qp-prematch">
+              <div className="qp-prematch-teams">
+                <TeamBadge club={homeClub} formation={formation.name} label="Kandang" />
+                <span className="qp-prematch-vs">VS</span>
+                <TeamBadge club={awayClub} formation={awayPick.formation.name} label="Tandang" />
               </div>
-              <div>
-                <dt>Pertandingan</dt>
-                <dd>
-                  {homeClub?.name} vs {awayClub?.name}
-                </dd>
+              <dl className="qp-summary">
+                <div>
+                  <dt>Mode</dt>
+                  <dd>
+                    {QUICKPLAY_MODES.find((m) => m.id === draft.mode)?.label}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Pertandingan</dt>
+                  <dd>{formatFixture(homeClub?.name ?? "—", awayClub?.name ?? "—")}</dd>
+                </div>
+                <div>
+                  <dt>Stadion</dt>
+                  <dd>{draft.stadium || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Cuaca · Durasi</dt>
+                  <dd>
+                    {joinWithSeparator(
+                      " · ",
+                      WEATHERS.find((w) => w.id === draft.weather)?.label,
+                      DURATIONS.find((d) => d.minutes === draft.durationMinutes)?.label ??
+                        formatDurationMinutes(draft.durationMinutes),
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Kesulitan · Formasi</dt>
+                  <dd>
+                    {joinWithSeparator(
+                      " · ",
+                      DIFFICULTIES.find((d) => d.id === draft.difficulty)?.label,
+                      formation.name,
+                      draft.knockout ? "Knockout" : null,
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              <div className="qp-prematch-xis">
+                <XiList title={joinWithSpaces("XI", homeClub?.name ?? "")} players={homeXI} benchIds={bench} squad={homeSquad} />
+                <XiList title={joinWithSpaces("XI", awayClub?.name ?? "")} players={awayXI} benchIds={awayBench} squad={awaySquad} />
               </div>
-              <div>
-                <dt>Stadion</dt>
-                <dd>{draft.stadium || "—"}</dd>
-              </div>
-              <div>
-                <dt>Cuaca · Durasi</dt>
-                <dd>
-                  {WEATHERS.find((w) => w.id === draft.weather)?.label} ·{" "}
-                  {DURATIONS.find((d) => d.minutes === draft.durationMinutes)
-                    ?.label ?? `${draft.durationMinutes} menit`}
-                </dd>
-              </div>
-              <div>
-                <dt>Kesulitan · Formasi</dt>
-                <dd>
-                  {DIFFICULTIES.find((d) => d.id === draft.difficulty)
-                    ?.label}{" "}
-                  · {formation.name}
-                  {draft.knockout ? " · Knockout" : ""}
-                </dd>
-              </div>
-            </dl>
-            {draft.mode === "shootout" && (
-              <p className="qp-note">
-                Mode Penalty Shootout: laga singkat knockout. Adu penalti
-                engine hanya berjalan bila laga seri setelah extra time.
-              </p>
+            </div>
+            {draft.mode === "shootout" && homeClub && awayClub ? (
+              <ShootoutArena
+                homeName={homeClub.name}
+                awayName={awayClub.name}
+                homeClubId={homeClub.id}
+                awayClubId={awayClub.id}
+                homeXI={homeXI}
+                awayXI={awayXI}
+                homeSquad={homeSquad}
+                awaySquad={awaySquad}
+                homeBenchIds={bench}
+                awayBenchIds={awayBench}
+                formation={formation.id}
+                stadium={draft.stadium}
+                weather={draft.weather}
+                difficulty={draft.difficulty}
+                onExit={() => setStep(4)}
+              />
+            ) : (
+              <>
+                {draft.mode === "shootout" && (
+                  <p className="qp-note">
+                    Mode Penalty Shootout: laga singkat knockout. Adu penalti
+                    engine hanya berjalan bila laga seri setelah extra time.
+                  </p>
+                )}
+                <p className="qp-muted">
+                  Line-up lawan ({awayClub?.name}) diisi otomatis dengan XI
+                  terbaik berdasarkan kecocokan posisi.
+                </p>
+                <button
+                  type="button"
+                  onClick={startMatch}
+                  disabled={starting || !quickPlayCanStart(draft)}
+                  data-testid="qp-start"
+                  className="qp-start"
+                >
+                  {starting ? "Memulai…" : "▶ START MATCH"}
+                </button>
+              </>
             )}
-            <p className="qp-muted">
-              Line-up lawan ({awayClub?.name}) diisi otomatis dengan XI
-              terbaik berdasarkan rating.
-            </p>
-            <button
-              type="button"
-              onClick={startMatch}
-              disabled={starting || !quickPlayCanStart(draft)}
-              data-testid="qp-start"
-              className="qp-start"
-            >
-              {starting ? "Memulai…" : "▶ START MATCH"}
-            </button>
           </div>
         )}
       </section>
@@ -648,13 +800,88 @@ export default function QuickPlayScreen() {
           </button>
         ) : (
           <span className="qp-muted">
-            Langkah terakhir — tekan START MATCH di atas.
+            {draft.mode === "shootout"
+              ? "Langkah terakhir — mainkan adu penalti di Arena di atas."
+              : "Langkah terakhir — tekan START MATCH di atas."}
           </span>
         )}
       </div>
     </div>
   );
 }
+
+function TeamBadge({
+  club,
+  formation,
+  label,
+}: {
+  club: Club | null;
+  formation: string;
+  label: string;
+}) {
+  if (!club) return null;
+  const colours = clubColours(club.name);
+  const style = clubCrestStyle(club.name);
+  return (
+    <div className="qp-team-badge">
+      <ClubCrest
+        name={club.name}
+        primary={colours.primary}
+        secondary={colours.secondary}
+        shape={style.shape}
+        pattern={style.pattern}
+        size={72}
+      />
+      <span className="qp-team-label">{label}</span>
+      <strong>{club.name}</strong>
+      <span className="qp-muted">{club.stadium}</span>
+      <span className="qp-muted">Formasi {formation}</span>
+    </div>
+  );
+}
+
+function XiList({
+  title,
+  players,
+  benchIds,
+  squad,
+}: {
+  title: string;
+  players: Player[];
+  benchIds: string[];
+  squad: Player[];
+}) {
+  return (
+    <div className="qp-xi-list">
+      <h3>{title}</h3>
+      <ol>
+        {players.map((p) => (
+          <li key={p.id}>
+            <span className="qp-xi-num">{p.number ?? "–"}</span>
+            <span>{p.name}</span>
+            <span className="qp-muted">{p.detail}</span>
+          </li>
+        ))}
+      </ol>
+      <h4>Cadangan</h4>
+      <ol>
+        {benchIds.map((id) => {
+          const p = squad.find((x) => x.id === id);
+          if (!p) return null;
+          return (
+            <li key={id}>
+              <span className="qp-xi-num">{p.number ?? "–"}</span>
+              <span>{p.name}</span>
+              <span className="qp-muted">{p.detail}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+const CLUBS_PER_PAGE = 24;
 
 function ClubPicker({
   title,
@@ -675,6 +902,7 @@ function ClubPicker({
 }) {
   const [leagueId, setLeagueId] = useState("");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return clubs.filter((c) => {
@@ -685,28 +913,42 @@ function ClubPicker({
     });
   }, [clubs, excludeId, leagueId, query]);
   const selected = clubs.find((c) => c.id === selectedId) ?? null;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / CLUBS_PER_PAGE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageClubs = filtered.slice(
+    safePage * CLUBS_PER_PAGE,
+    (safePage + 1) * CLUBS_PER_PAGE,
+  );
+  const leagueName = (id: string) =>
+    leagues.find((l) => l.id === id)?.name ?? "";
 
   return (
     <div>
       <h2>{title}</h2>
       <div className="qp-filters">
-        <select
+        <GameSelect
+          label="Liga"
+          options={[
+            { value: "", label: "Semua liga (250 klub)" },
+            ...leagues.map((l) => ({
+              value: l.id,
+              label: joinWithSeparator(" — ", l.name, l.country),
+            })),
+          ]}
           value={leagueId}
-          onChange={(e) => setLeagueId(e.target.value)}
-          aria-label="Filter liga"
-          className="qp-select"
-        >
-          <option value="">Semua liga (250 klub)</option>
-          {leagues.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name} — {l.country}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => {
+            setLeagueId(v);
+            setPage(0);
+          }}
+          testId={`club-league-${testId}`}
+        />
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(0);
+          }}
           placeholder="Cari klub…"
           aria-label="Cari klub"
           data-testid={`club-search-${testId}`}
@@ -715,27 +957,75 @@ function ClubPicker({
       </div>
       {selected && (
         <p className="qp-picked">
-          Terpilih: {selected.name} — {selected.stadium}
+          {joinWithSpaces("Terpilih:", selected.name, "—", selected.stadium)}
         </p>
       )}
+      <p className="qp-muted">
+        {joinWithSeparator(
+          " · ",
+          `Menampilkan ${pageClubs.length} dari ${filtered.length} klub`,
+          `Halaman ${safePage + 1} dari ${pageCount}`,
+        )}
+      </p>
       <ul className="qp-clubs">
-        {filtered.map((c) => (
-          <li key={c.id}>
-            <button
-              type="button"
-              onClick={() => onSelect(c.id)}
-              data-testid={`club-option-${testId}-${c.id}`}
-              className={`qp-club ${selectedId === c.id ? "qp-club-active" : ""}`}
-            >
-              {c.name}
-              <span className="qp-muted">{c.stadium}</span>
-            </button>
-          </li>
-        ))}
+        {pageClubs.map((c) => {
+          const colours = clubColours(c.name);
+          const style = clubCrestStyle(c.name);
+          return (
+            <li key={c.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(c.id)}
+                data-testid={`club-option-${testId}-${c.id}`}
+                className={`qp-club ${selectedId === c.id ? "qp-club-active" : ""}`}
+              >
+                <span
+                  className="qp-club-strip"
+                  style={{ background: colours.primary }}
+                  aria-hidden="true"
+                />
+                <ClubCrest
+                  name={c.name}
+                  primary={colours.primary}
+                  secondary={colours.secondary}
+                  shape={style.shape}
+                  pattern={style.pattern}
+                  size={40}
+                />
+                <span className="qp-club-name">{c.name}</span>
+                <span className="qp-muted">{c.stadium}</span>
+                <span className="qp-muted">{leagueName(c.leagueId)}</span>
+              </button>
+            </li>
+          );
+        })}
         {filtered.length === 0 && (
           <li className="qp-muted">Tidak ada klub yang cocok.</li>
         )}
       </ul>
+      {pageCount > 1 && (
+        <div className="qp-pager">
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            disabled={safePage === 0}
+            className="qp-btn-small"
+          >
+            ← Sebelumnya
+          </button>
+          <span className="qp-muted">
+            Halaman {safePage + 1} dari {pageCount}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+            disabled={safePage >= pageCount - 1}
+            className="qp-btn-small"
+          >
+            Berikutnya →
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -13,6 +13,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createLiveMatch, getState, liveStep } from "@/lib/engine/live";
 import type { LiveMatch, MatchConfig, MatchState } from "@/lib/engine/live";
+import { formatPossession } from "@/lib/game/format";
+import { PitchLines } from "@/components/game/ui-kit/PitchLines";
 
 function formatClock(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
@@ -152,9 +154,8 @@ export default function ClassicMatchArena({
         aria-label="Lapangan pertandingan Classic Match"
         data-testid="arena-pitch"
       >
-        {/* Garis tengah + lingkaran tengah */}
-        <div className="absolute left-1/2 top-0 h-full w-px bg-white/40" />
-        <div className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/40" />
+        {/* Garis lapangan lengkap */}
+        <PitchLines orientation="horizontal" />
         {state?.players.map((p) => (
           <div
             key={p.id}
@@ -181,14 +182,14 @@ export default function ClassicMatchArena({
         <div className="rounded-xl bg-night-900 p-4">
           <h3 className="text-sm font-bold text-white">Statistik</h3>
           <dl className="mt-2 space-y-1 text-sm text-zinc-300">
-            <div className="flex justify-between"><dt>Penguasaan bola</dt><dd className="font-bold text-white">{state?.stats.possession[0] ?? 50}% – {state?.stats.possession[1] ?? 50}%</dd></div>
+            <div className="flex justify-between"><dt>Penguasaan bola</dt><dd className="font-bold text-white">{formatPossession(state?.stats.possession, { clockSeconds: state?.clockSeconds ?? 0 })}</dd></div>
             <div className="flex justify-between"><dt>Tembakan</dt><dd className="font-bold text-white">{state?.stats.shots[0] ?? 0} – {state?.stats.shots[1] ?? 0}</dd></div>
             <div className="flex justify-between"><dt>Tembakan tepat sasaran</dt><dd className="font-bold text-white">{state?.stats.shotsOnTarget[0] ?? 0} – {state?.stats.shotsOnTarget[1] ?? 0}</dd></div>
             <div className="flex justify-between"><dt>xG</dt><dd className="font-bold text-white">{(state?.stats.xG[0] ?? 0).toFixed(2)} – {(state?.stats.xG[1] ?? 0).toFixed(2)}</dd></div>
             <div className="flex justify-between"><dt>Stadion</dt><dd className="font-bold text-white">{config.stadium}</dd></div>
           </dl>
           <p className="mt-3 text-xs text-zinc-500">
-            Engine live deterministik COACHLINE (seed {config.seed}). Rating pemain adalah estimasi game.
+            Laga klasik dimainkan dengan engine live COACHLINE. Rating pemain adalah estimasi game.
           </p>
         </div>
         <div className="rounded-xl bg-night-900 p-4">

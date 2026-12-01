@@ -2,7 +2,7 @@
 // Langkah: 1 Identitas → 2 Posisi & Akademi → 3 Penampilan 3D →
 // 4 Klub & Kontrak → 5 Ringkasan & Mulai. Klub dari data nyata
 // (250 klub / 13 liga). Avatar 3D memakai ulang CoachAvatar
-// (prosedural realistis, bukan foto asli, bukan kartun).
+// (prosedural, bukan foto asli, bukan kartun).
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -115,9 +115,6 @@ export default function PlayerCreator({
   return (
     <div className="cl-pc-shell">
       <div className="cl-pc-topbar">
-        <a className="cl-pc-back" href="/">
-          ← Menu Utama
-        </a>
         <div>
           <h1 className="cl-pc-title">Player Career — Buat Pemain</h1>
           <p className="cl-pc-sub">
@@ -149,6 +146,16 @@ export default function PlayerCreator({
           </div>
         </section>
       )}
+
+      {/* Breadcrumb ala FM26 (V10): Appearance > Biography > … */}
+      <nav className="cl-pc-breadcrumb" aria-label="Langkah creator">
+        {["Biografi", "Posisi", "Penampilan", "Klub", "Ringkasan"].map((label, i) => (
+          <span key={label} data-active={i === step}>
+            {label}
+            {i < STEPS.length - 1 ? <span aria-hidden> &gt; </span> : null}
+          </span>
+        ))}
+      </nav>
 
       <div className="cl-pc-steps" role="tablist" aria-label="Langkah creator">
         {STEPS.map((label, i) => (
@@ -330,10 +337,11 @@ export default function PlayerCreator({
         <section className="cl-pc-card">
           <h2>Penampilan 3D</h2>
           <p className="cl-pc-muted">
-            Karakter realistis prosedural (bukan foto asli, bukan kartun).
+            Karakter 3D prosedural (bukan foto asli, bukan kartun).
             Seret avatar untuk memutar.
           </p>
-          <div style={{ maxWidth: 420, margin: "12px auto 0" }}>
+          <div className="cl-pc-creator-split">
+          <div className="cl-pc-avatar-col">
             <CoachAvatar
               key={`${draft.skinTone}-${draft.hairStyle}-${draft.hairColor}-${draft.heightCm}-${draft.build}`}
               manager={{
@@ -416,6 +424,7 @@ export default function PlayerCreator({
               </div>
             </div>
           </div>
+          </div>
         </section>
       )}
 
@@ -427,6 +436,7 @@ export default function PlayerCreator({
             13 liga). Gaji awal dihitung dari overall + reputasi klub
             (estimasi game).
           </p>
+          <div className="cl-pc-club-split">
           <div className="cl-pc-field" style={{ marginTop: 12 }}>
             <label>Liga</label>
             <div className="cl-pc-choices">
@@ -470,6 +480,7 @@ export default function PlayerCreator({
               </div>
             </div>
           )}
+          </div>
           <div className="cl-pc-grid" style={{ marginTop: 14 }}>
             <div className="cl-pc-field">
               <label htmlFor="pc-agent">Agen (boleh dikosongkan)</label>
@@ -537,9 +548,8 @@ export default function PlayerCreator({
           <p className="cl-pc-small" style={{ marginTop: 10 }}>
             Atribut awal dihitung saat karier dibuat (profil posisi + umur +
             akademi, deterministik dari nama + posisi) dan ditampilkan sebagai
-            estimasi game di hub. Slot save memakai key baru{" "}
-            <code>coachline:game:player-career:*</code> — save lama tidak
-            tersentuh.
+            estimasi game di hub. Save tersimpan di perangkat ini — save lama
+            tidak tersentuh.
           </p>
           <div className="cl-pc-field" style={{ marginTop: 12 }}>
             <label>Slot save</label>

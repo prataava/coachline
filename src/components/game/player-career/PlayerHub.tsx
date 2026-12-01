@@ -17,6 +17,7 @@ import {
   type ClubOption,
   type PlayerCareer,
 } from "@/lib/game/player-career-store";
+import { GameTabs, StatBar } from "@/components/game/ui-kit";
 import TrainingPanel from "./TrainingPanel";
 import TransferPanel from "./TransferPanel";
 
@@ -47,15 +48,14 @@ function Bar({
   tone?: "warn" | "bad";
 }) {
   return (
-    <div className="cl-pc-bar-row">
-      <header>
-        <span>{label}</span>
-        <b data-testid={testId}>{Math.round(value)}/100</b>
-      </header>
-      <div className="cl-pc-bar" data-tone={tone}>
-        <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
-      </div>
-    </div>
+    <StatBar
+      label={label}
+      value={Math.max(0, Math.min(100, value))}
+      max={100}
+      display={`${Math.round(value)}/100`}
+      tone={tone === "warn" ? "warn" : tone === "bad" ? "bad" : "auto"}
+      testId={testId}
+    />
   );
 }
 
@@ -87,9 +87,6 @@ export default function PlayerHub({
   return (
     <div className="cl-pc-shell" data-testid="pc-hub">
       <div className="cl-pc-topbar">
-        <a className="cl-pc-back" href="/">
-          ← Menu Utama
-        </a>
         <div>
           <h1 className="cl-pc-title">Player Career</h1>
           <p className="cl-pc-sub">
@@ -112,28 +109,17 @@ export default function PlayerHub({
         </div>
       )}
 
-      <div className="cl-pc-tabs" role="tablist" aria-label="Menu Player Career">
-        {(
-          [
-            ["hub", "Profil"],
-            ["training", "Latihan"],
-            ["transfer", "Transfer & Kontrak"],
-            ["history", "Riwayat & Penghargaan"],
-          ] as [Tab, string][]
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            className="cl-pc-tab"
-            data-active={tab === id}
-            data-testid={`pc-tab-${id}`}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <GameTabs
+        tabs={[
+          { id: "hub", label: "Profil" },
+          { id: "training", label: "Latihan" },
+          { id: "transfer", label: "Transfer & Kontrak" },
+          { id: "history", label: "Riwayat & Penghargaan" },
+        ]}
+        active={tab}
+        onChange={(id) => setTab(id as Tab)}
+        testId="pc-tab"
+      />
 
       {tab === "hub" && (
         <div>
@@ -219,7 +205,7 @@ export default function PlayerHub({
             )}
           </section>
 
-          <div className="cl-pc-two">
+          <div className="cl-pc-hub-cols">
             <section className="cl-pc-card">
               <h2>Atribut (estimasi game)</h2>
               <div className="cl-pc-bars">
@@ -272,9 +258,6 @@ export default function PlayerHub({
                 {opponentStrength}/100.
               </p>
             </section>
-          </div>
-
-          <div className="cl-pc-two">
             <section className="cl-pc-card">
               <h2>Persaingan Posisi — {career.detail} di {career.clubName ?? "klub"}</h2>
               <p className="cl-pc-muted">
@@ -383,6 +366,7 @@ export default function PlayerHub({
       )}
 
       {tab === "training" && (
+        <div className="cl-pc-panels-landscape">
         <TrainingPanel
           career={career}
           opponentName={opponentName}
@@ -392,10 +376,13 @@ export default function PlayerHub({
           awaySquad={awaySquad}
           onUpdate={onUpdate}
         />
+        </div>
       )}
 
       {tab === "transfer" && (
+        <div className="cl-pc-panels-landscape">
         <TransferPanel career={career} clubs={clubs} onUpdate={onUpdate} />
+        </div>
       )}
 
       {tab === "history" && (

@@ -7,7 +7,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import MyClubWizard from "@/components/game/myclub/MyClubWizard";
 import { loadActiveMyClub, type MyClub } from "@/lib/game/myclub-store";
+import { ClubCrest } from "@/components/game/identity";
 import "@/components/game/myclub/myclub.css";
+
+function hashString(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
 
 /** Komponen rute yang sama, dipakai juga dari dalam shell game
  *  (GameScreen "myclub", INTEGRATE-A F3) — bukan hanya lewat URL. */
@@ -31,17 +38,29 @@ export function GameMyClubRoute() {
   }
 
   if (active) {
+    const hue = hashString(active.name) % 360;
     return (
       <main className="cl-myclub">
         <div className="cl-myclub-shell">
           <p className="cl-eyebrow">My Club · Game</p>
           <h1 className="cl-display mt-2 text-4xl">Klub Aktif</h1>
           <div className="cl-myclub-panel mt-6">
-            <p className="text-xl font-black">{active.name}</p>
-            <p className="mt-1 text-sm text-[var(--cl-text-2)]">
-              {active.leagueName} · {active.stadiumName} · Musim {active.season} ·{" "}
-              {active.points} poin ({active.matchesPlayed} laga)
-            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <ClubCrest
+                name={active.name}
+                primary={`hsl(${hue} 55% 42%)`}
+                secondary="#ffffff"
+                size={72}
+                testId="active-myclub-crest"
+              />
+              <div>
+                <p className="text-xl font-black">{active.name}</p>
+                <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+                  {active.leagueName} · {active.stadiumName} · Musim {active.season} ·{" "}
+                  {active.points} poin ({active.matchesPlayed} laga)
+                </p>
+              </div>
+            </div>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link href="/game/myclub/hub" className="cl-btn-primary" data-testid="continue-active-myclub">
                 Lanjutkan Klub

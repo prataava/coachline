@@ -1,4 +1,8 @@
-// COACHLINE Phase 3 — Inbox karier (game hub).
+// COACHLINE Phase 3 — Inbox karier (Wave B2-B, bentuk FM).
+// FM27 Portal/Mobile: daftar pesan kiri (avatar + pengirim + subjek +
+// waktu, filter pil All/New/Tasks/Unread dengan badge), panel baca kanan,
+// Previous/Next, tombol Respond, pesan yang butuh respons mengubah Continue
+// jadi "Response Needed" (ditandai di sini + di CareerHub).
 // Berita interaktif: pilihan respons memanggil applyInboxChoice dan
 // BENAR-BENAR mengubah state career (moral/board/suporter/keuangan).
 // Label jelas: DATA NYATA vs SIMULASI.
@@ -7,6 +11,8 @@
 import { useMemo, useState } from "react";
 import type { CareerGame, InboxCategory, InboxMessage } from "@/lib/game/career-store";
 import { formatGameDate } from "@/lib/game/career-store";
+import { GameTabs } from "@/components/game/ui-kit";
+import { INBOX_SENDERS, TOPIC_COLORS } from "@/components/game/career/club-visual";
 
 const CATEGORIES: ("Semua" | InboxCategory)[] = [
   "Semua",
@@ -21,6 +27,12 @@ const CATEGORIES: ("Semua" | InboxCategory)[] = [
   "Pekerjaan",
 ];
 
+type ViewFilter = "all" | "new" | "tasks" | "unread";
+
+export function needsResponse(m: InboxMessage): boolean {
+  return Boolean(m.choices && m.choices.length > 0 && !m.resolvedChoiceId);
+}
+
 export default function InboxPanel({
   game,
   onChoose,
@@ -30,25 +42,39 @@ export default function InboxPanel({
   onChoose: (messageId: string, choiceId: string) => void;
   onOpen: (messageId: string) => void;
 }) {
+  const [view, setView] = useState<ViewFilter>("all");
   const [filter, setFilter] = useState<(typeof CATEGORIES)[number]>("Semua");
-  const [unreadOnly, setUnreadOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const unreadCount = game.inbox.filter((m) => !m.read).length;
+  const tasksCount = game.inbox.filter(needsResponse).length;
+  const newCount = unreadCount;
 
   const filtered = useMemo(() => {
     return game.inbox.filter((m) => {
+      if (view === "new" && m.read) return false;
+      if (view === "unread" && m.read) return false;
+      if (view === "tasks" && !needsResponse(m)) return false;
       if (filter !== "Semua" && m.category !== filter) return false;
-      if (unreadOnly && m.read) return false;
       return true;
     });
-  }, [game.inbox, filter, unreadOnly]);
+  }, [game.inbox, view, filter]);
 
-  const unreadCount = game.inbox.filter((m) => !m.read).length;
   const selected: InboxMessage | null =
     game.inbox.find((m) => m.id === selectedId) ?? null;
+  const selectedIndex = selected
+    ? filtered.findIndex((m) => m.id === selected.id)
+    : -1;
 
   function openMessage(m: InboxMessage) {
     setSelectedId(m.id);
     if (!m.read) onOpen(m.id);
+  }
+
+  function stepMessage(delta: number) {
+    if (filtered.length === 0) return;
+    const next = selectedIndex < 0 ? 0 : (selectedIndex + delta + filtered.length) % filtered.length;
+    openMessage(filtered[next]);
   }
 
   return (
@@ -61,14 +87,29 @@ export default function InboxPanel({
             {unreadCount} belum dibaca
           </span>
         )}
-        <label className="ml-auto flex items-center gap-2 text-sm text-[var(--cl-text-2)]">
-          <input
-            type="checkbox"
-            checked={unreadOnly}
-            onChange={(e) => setUnreadOnly(e.target.checked)}
-          />
-          Belum dibaca saja
-        </label>
+        {tasksCount > 0 && (
+          <span
+            className="cl-career-tag"
+            style={{ background: "rgba(231,84,158,0.2)", color: "#f472b6" }}
+            data-testid="inbox-response-needed-count"
+          >
+            {tasksCount} Response Needed
+          </span>
+        )}
+      </div>
+
+      <div className="mt-3">
+        <GameTabs
+          tabs={[
+            { id: "all", label: "Semua", badge: game.inbox.length },
+            { id: "new", label: "Baru", badge: newCount },
+            { id: "tasks", label: "Tugas", badge: tasksCount },
+            { id: "unread", label: "Belum dibaca", badge: unreadCount },
+          ]}
+          active={view}
+          onChange={(id) => setView(id as ViewFilter)}
+          testId="inbox-view"
+        />
       </div>
 
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter kategori inbox">
@@ -87,49 +128,62 @@ export default function InboxPanel({
         ))}
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-        <ul className="grid gap-2" aria-label="Daftar berita inbox">
+      <div className="cl-inbox-layout mt-4">
+        <ul className="cl-inbox-list" aria-label="Daftar berita inbox">
           {filtered.length === 0 && (
             <li className="cl-career-panel text-sm text-[var(--cl-text-2)]">
               Tidak ada berita untuk filter ini.
             </li>
           )}
-          {filtered.map((m) => (
-            <li key={m.id}>
-              <button
-                type="button"
-                className="cl-career-inbox-item"
-                data-unread={!m.read}
-                data-selected={selectedId === m.id}
-                onClick={() => openMessage(m)}
-                data-testid={`inbox-item-${m.id}`}
-              >
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="cl-career-tag cat">{m.category}</span>
-                  <span
-                    className={`cl-career-tag ${m.source === "simulated" ? "sim" : "real"}`}
-                    title={
-                      m.source === "simulated"
-                        ? "Dihasilkan mesin game (simulasi), bukan kabar resmi"
-                        : "Memakai data nyata kariermu"
-                    }
-                  >
-                    {m.source === "simulated" ? "SIMULASI" : "DATA NYATA"}
+          {filtered.map((m) => {
+            const sender = INBOX_SENDERS[m.category];
+            const color = TOPIC_COLORS[m.category];
+            return (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  className="cl-career-inbox-item"
+                  data-unread={!m.read}
+                  data-selected={selectedId === m.id}
+                  onClick={() => openMessage(m)}
+                  data-testid={`inbox-item-${m.id}`}
+                >
+                  <span className="flex items-start gap-3">
+                    <span
+                      className="cl-inbox-avatar"
+                      style={{ background: color, color: "#101613" }}
+                      aria-hidden="true"
+                    >
+                      {sender.initials}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold">{sender.name}</span>
+                        <span className="cl-career-tag cat">{m.category}</span>
+                        {needsResponse(m) && (
+                          <span className="cl-career-tag" style={{ background: "rgba(231,84,158,0.2)", color: "#f472b6" }}>
+                            Response Needed
+                          </span>
+                        )}
+                        {!m.read && <span aria-label="Belum dibaca">●</span>}
+                        {m.resolvedChoiceId && <span aria-label="Sudah dijawab">✓ dijawab</span>}
+                      </span>
+                      <span className="mt-1 block truncate font-bold">{m.title}</span>
+                      <span className="mt-0.5 block text-xs text-[var(--cl-text-2)]">
+                        {formatGameDate(m.date)}
+                        {" · "}
+                        {m.source === "simulated" ? "SIMULASI" : "DATA NYATA"}
+                      </span>
+                    </span>
                   </span>
-                  {!m.read && <span aria-label="Belum dibaca">●</span>}
-                  {m.resolvedChoiceId && <span aria-label="Sudah dijawab">✓ dijawab</span>}
-                </span>
-                <span className="mt-1 block font-bold">{m.title}</span>
-                <span className="mt-0.5 block text-xs text-[var(--cl-text-2)]">
-                  {formatGameDate(m.date)}
-                </span>
-              </button>
-            </li>
-          ))}
+                </button>
+              </li>
+            );
+          })}
         </ul>
 
         <section
-          className="cl-career-panel lg:sticky lg:top-24 lg:self-start"
+          className="cl-career-panel cl-inbox-detail"
           aria-live="polite"
           data-testid="inbox-detail"
         >
@@ -143,17 +197,32 @@ export default function InboxPanel({
           {selected && (
             <div>
               <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="cl-inbox-avatar"
+                  style={{ background: TOPIC_COLORS[selected.category], color: "#101613" }}
+                  aria-hidden="true"
+                >
+                  {INBOX_SENDERS[selected.category].initials}
+                </span>
+                <span>
+                  <span className="block text-sm font-black">{INBOX_SENDERS[selected.category].name}</span>
+                  <span className="block text-xs text-[var(--cl-text-2)]">
+                    {formatGameDate(selected.date)}
+                  </span>
+                </span>
                 <span className="cl-career-tag cat">{selected.category}</span>
                 <span
                   className={`cl-career-tag ${selected.source === "simulated" ? "sim" : "real"}`}
                 >
                   {selected.source === "simulated" ? "SIMULASI" : "DATA NYATA"}
                 </span>
-                <span className="text-xs text-[var(--cl-text-2)]">
-                  {formatGameDate(selected.date)}
-                </span>
+                {needsResponse(selected) && (
+                  <span className="cl-career-tag" style={{ background: "rgba(231,84,158,0.2)", color: "#f472b6" }}>
+                    Response Needed
+                  </span>
+                )}
               </div>
-              <h4 className="mt-2 text-lg font-black">{selected.title}</h4>
+              <h4 className="mt-3 text-lg font-black">{selected.title}</h4>
               <p className="mt-2 text-sm leading-relaxed text-[var(--cl-text-2)]">
                 {selected.body}
               </p>
@@ -191,6 +260,26 @@ export default function InboxPanel({
                   <p className="mt-1 text-sm font-semibold">{selected.resolvedText}</p>
                 </div>
               )}
+              <div className="mt-5 flex justify-between gap-2 border-t border-[var(--cl-line)] pt-3">
+                <button
+                  type="button"
+                  className="cl-btn-ghost"
+                  onClick={() => stepMessage(-1)}
+                  disabled={filtered.length <= 1}
+                  data-testid="inbox-prev"
+                >
+                  ← Sebelumnya
+                </button>
+                <button
+                  type="button"
+                  className="cl-btn-ghost"
+                  onClick={() => stepMessage(1)}
+                  disabled={filtered.length <= 1}
+                  data-testid="inbox-next"
+                >
+                  Berikutnya →
+                </button>
+              </div>
             </div>
           )}
         </section>

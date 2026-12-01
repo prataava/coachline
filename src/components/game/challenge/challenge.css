@@ -21,6 +21,99 @@ body:has(.cl-challenge-root) > header {
   margin: 0 auto;
 }
 
+.cl-challenge-inner-wide {
+  max-width: 1280px;
+}
+
+/* Daftar + detail berdampingan (landscape) saat skenario dipilih. */
+.cl-challenge-split {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .cl-challenge-split {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+  .cl-challenge-detail {
+    position: sticky;
+    top: 16px;
+  }
+}
+.cl-challenge-detail {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 16px;
+  padding: 18px;
+}
+.cl-challenge-grid-1col {
+  grid-template-columns: 1fr;
+}
+.cl-challenge-card.is-selected {
+  border-color: #22c55e;
+  background: rgba(22, 163, 74, 0.12);
+}
+
+/* Ilustrasi kartu skenario. */
+.cl-challenge-art {
+  position: relative;
+  display: block;
+  height: 56px;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+.cl-challenge-art-svg {
+  position: absolute;
+  right: 8px;
+  top: 4px;
+  width: 120px;
+  height: 48px;
+}
+.cl-challenge-art-tag {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.is-soon-art {
+  background: linear-gradient(135deg, #27272a, #52525b);
+}
+.cl-challenge-target {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #e4e4e7;
+}
+.cl-challenge-target strong {
+  color: #4ade80;
+}
+.cl-challenge-progress {
+  font-size: 13px;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+/* Hub: tiga panel bawah berdampingan di landscape. */
+.cl-challenge-hub-grid {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+@media (min-width: 1024px) {
+  .cl-challenge-hub-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cl-challenge-hub-grid > section:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
 .cl-challenge-eyebrow {
   font-size: 11px;
   font-weight: 800;

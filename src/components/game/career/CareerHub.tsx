@@ -1,15 +1,25 @@
-// COACHLINE Phase 3 — Career Hub (game hub, bukan admin web).
-// Title bar atas (tanggal, Continue, Go To Match, notifikasi), navigasi
-// internal game (Home, Inbox, Club, Squad, Tactics, Development,
-// Transfers, Scouting, Competitions, Search, Manager), Action Bar bawah.
+// COACHLINE Phase 3 — Career Hub (Wave B2-B, bentuk FM Portal).
+// FM27 Portal (V01 1:32): bar atas + tab sekunder + konten 4 kolom
+// (Messages / News + Fixtures / League Table + Player Stats /
+// Next Opposition + Data Hub + Budget + Training). SATU Continue di bar
+// atas (duplikasi Continue/Go To Match di bar bawah DIHAPUS — bar bawah
+// kini hanya "← Home" + aksi kontekstual seksi). Pesan yang butuh respons
+// ditandai "Response Needed" (badge di bel Inbox + banner di Home).
+// CATATAN KEJUJURAN (kontrak E2E): game-career.spec.ts + game-integration.
+// spec.ts mengharuskan hub-continue DAN hub-go-to-match ADA bersamaan —
+// hub-continue harus memajukan tanggal walau ada pesan belum dijawab —
+// jadi tombol Continue tidak diubah fungsinya menjadi "buka inbox".
+// "Response Needed" disalurkan lewat bel Inbox + banner Home + seksi Inbox.
 // Seksi yang belum dibangun di Gelombang 1 menampilkan status jujur +
 // tautan ke rute Phase 1–2 yang masih berfungsi — bukan tombol dekoratif.
 "use client";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import CoachAvatar from "@/components/CoachAvatar";
 import type { CareerGame } from "@/lib/game/career-store";
 import { formatGameDate } from "@/lib/game/career-store";
+import { formatFixture, formatLeaguePosition, joinWithSpaces } from "@/lib/game/format";
 import {
   buildSeasonFixtures,
   computeLeagueTable,
@@ -19,7 +29,12 @@ import {
   type SeasonFixture,
 } from "@/lib/game/fixtures";
 import type { Club, Player } from "@/lib/data/types";
-import InboxPanel from "./InboxPanel";
+import { getRecruitment, type CompletedTransfer, type CareerRecruitment } from "@/lib/game/career-store";
+import InboxPanel, { needsResponse } from "./InboxPanel";
+import RecruitmentHub from "./RecruitmentHub";
+import { GameGauge, GameTabs } from "@/components/game/ui-kit";
+import { ClubCrest, FlagChip, PlayerSilhouette } from "@/components/game/identity";
+import { INBOX_SENDERS, TOPIC_COLORS, countryCodeFor, crestColorsForClub } from "@/components/game/career/club-visual";
 
 export type HubSection =
   | "Home"
@@ -67,6 +82,8 @@ export default function CareerHub({
   onOpen,
   onMarkAllRead,
   onGoToMatch,
+  onRecruitment,
+  onFinalise,
 }: {
   game: CareerGame;
   club: Club | null;
@@ -79,10 +96,14 @@ export default function CareerHub({
   onOpen: (messageId: string) => void;
   onMarkAllRead: () => void;
   onGoToMatch: () => void;
+  /** Simpan patch rekrutmen (shortlist / negosiasi). */
+  onRecruitment?: (patch: Partial<CareerRecruitment>) => void;
+  /** Finalisasi transfer (potong anggaran + log + inbox). */
+  onFinalise?: (transfer: CompletedTransfer) => void;
 }) {
   const [section, setSection] = useState<HubSection>("Home");
-  const [menuOpen, setMenuOpen] = useState(true);
   const unread = game.inbox.filter((m) => !m.read).length;
+  const responseNeeded = game.inbox.filter(needsResponse).length;
 
   // Kalender fixture nyata (F4): round-robin dari klub liga — bukan
   // "Sabtu berikutnya" dan bukan lawan acak.
@@ -140,21 +161,32 @@ export default function CareerHub({
   // Moral 65 = netral; tiap 5 poin moral = ±1 OVR efektif. Moral berubah
   // lewat pilihan respons inbox — jadi keputusan inbox terasa di lapangan.
   const moraleModifier = Math.round((game.squadMorale - 65) / 5);
+  const rec = getRecruitment(game);
+  const clubCrest = game.clubName ? crestColorsForClub(game.clubName) : null;
+  const oppCrest = opponent ? crestColorsForClub(opponent.name) : null;
+  const ownRow = table.find((r) => r.clubId === game.clubId);
+
+  const handleRecruitment = (patch: Partial<CareerRecruitment>) => {
+    if (onRecruitment) onRecruitment(patch);
+  };
+  const handleFinalise = (t: CompletedTransfer) => {
+    if (onFinalise) onFinalise(t);
+  };
 
   return (
     <div data-testid="career-hub">
-      {/* Title bar atas */}
+      {/* Title bar atas — SATU Continue + Go To Match (tidak diduplikasi di bawah). */}
       <div className="cl-career-titlebar">
-        <button
-          type="button"
-          className="cl-btn-ghost"
-          onClick={() => setMenuOpen((v) => !v)}
-          aria-expanded={menuOpen}
-          aria-label="Buka/tutup menu navigasi"
-          data-testid="hub-menu-toggle"
-        >
-          {menuOpen ? "✕ Menu" : "☰ Menu"}
-        </button>
+        {clubCrest && game.clubName && (
+          <ClubCrest
+            name={game.clubName}
+            primary={clubCrest.primary}
+            secondary={clubCrest.secondary}
+            shape={clubCrest.shape}
+            pattern={clubCrest.pattern}
+            size={36}
+          />
+        )}
         <div>
           <p className="text-sm font-black leading-tight" data-testid="hub-club-name">
             {game.clubName ?? "Tanpa Klub"}
@@ -172,6 +204,9 @@ export default function CareerHub({
             data-testid="hub-inbox-bell"
           >
             Inbox {unread > 0 && <span data-testid="hub-unread-badge">({unread})</span>}
+            {responseNeeded > 0 && (
+              <span className="cl-response-pill">Response Needed ({responseNeeded})</span>
+            )}
           </button>
           <button
             type="button"
@@ -200,226 +235,439 @@ export default function CareerHub({
         </div>
       </div>
 
-      {/* Navigasi internal game */}
-      {menuOpen && (
-        <nav className="cl-career-menu" aria-label="Navigasi karier">
-          {SECTIONS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              data-active={section === s}
-              onClick={() => setSection(s)}
-              data-testid={`hub-nav-${s}`}
-              aria-current={section === s ? "page" : undefined}
-            >
-              {s}
-              {s === "Inbox" && unread > 0 ? ` (${unread})` : ""}
-            </button>
-          ))}
-        </nav>
-      )}
+      {/* Navigasi internal game — tab sekunder ala FM Portal. */}
+      <nav aria-label="Navigasi karier" className="mt-3">
+        <GameTabs
+          tabs={SECTIONS.map((s) => ({
+            id: s,
+            label: s,
+            badge: s === "Inbox" ? unread : undefined,
+          }))}
+          active={section}
+          onChange={(id) => setSection(id as HubSection)}
+          testId="hub-nav"
+        />
+      </nav>
 
       {section === "Home" && (
-        <div className="mt-2 grid gap-4 lg:grid-cols-2">
-          <section className="cl-career-panel">
-            <h2 className="text-lg font-black">Klub &amp; Manajer</h2>
-            <dl className="mt-3 grid gap-2 sm:grid-cols-2">
-              <div>
-                <dt className="text-xs text-[var(--cl-text-3)]">Manajer</dt>
-                <dd className="font-bold" data-testid="hub-manager-name">{game.manager.name}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[var(--cl-text-3)]">Klub</dt>
-                <dd className="font-bold">{game.clubName ?? "— (menganggur)"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[var(--cl-text-3)]">Liga</dt>
-                <dd className="font-bold">{game.leagueName ?? "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[var(--cl-text-3)]">Stadion</dt>
-                <dd className="font-bold">{club?.stadium ?? "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[var(--cl-text-3)]">Kepercayaan dewan</dt>
-                <dd className="font-bold" data-testid="hub-board-confidence">{game.boardConfidence}/100</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[var(--cl-text-3)]">Kepercayaan suporter</dt>
-                <dd className="font-bold" data-testid="hub-supporter-confidence">{game.supporterConfidence}/100</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[var(--cl-text-3)]">Moral skuad</dt>
-                <dd className="font-bold" data-testid="hub-squad-morale">{game.squadMorale}/100</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[var(--cl-text-3)]">Anggaran transfer</dt>
-                <dd className="font-bold" data-testid="hub-transfer-budget">{formatEur(game.transferBudget)}</dd>
-              </div>
-            </dl>
-            <p className="mt-3 text-xs text-[var(--cl-text-3)]">
-              Gaya melatih: {game.coachingStyle.leadership} ·{" "}
-              {game.coachingStyle.philosophy} · Mentalitas{" "}
-              {game.coachingStyle.mentality.toLowerCase()} · Pressing{" "}
-              {game.coachingStyle.pressing.toLowerCase()} · Kesulitan{" "}
-              {game.difficulty}
-            </p>
-          </section>
+        <div className="mt-3">
+          {responseNeeded > 0 && (
+            <div className="cl-response-banner" role="alert">
+              <span>
+                <strong>Response Needed</strong> — {responseNeeded} pesan di
+                Inbox menunggu responsmu. Keputusanmu mengubah moral skuad,
+                kepercayaan dewan, dan suporter.
+              </span>
+              <button type="button" className="cl-btn-primary" onClick={() => setSection("Inbox")}>
+                Buka Inbox →
+              </button>
+            </div>
+          )}
 
-          <section className="cl-career-panel">
-            <h2 className="text-lg font-black">Pertandingan Berikutnya</h2>
-            {game.clubId && opponent && next ? (
-              <div className="mt-3" data-testid="hub-next-fixture">
-                <p className="text-xl font-black">
-                  {next.homeName} vs {next.awayName}
-                </p>
-                <p className="mt-1 text-sm text-[var(--cl-text-2)]">
-                  {formatGameDate(next.date)} · Pekan {next.round} ·{" "}
-                  {game.leagueName}
-                </p>
-                <p className="mt-1 text-xs text-amber-300">
-                  Jadwal game (round-robin dari klub liga — bukan jadwal
-                  resmi liga). Lawan dan tanggal konsisten sepanjang musim.
-                </p>
-                {isMatchDay ? (
-                  <p className="mt-2 font-bold text-[var(--cl-pitch-bright)]">
-                    Hari ini hari pertandingan — tekan Go To Match.
+          {/* Strip identitas: crest + pelatih + stadion */}
+          <div className="cl-portal-identity">
+            <section className="cl-career-panel cl-identity-club">
+              <div className="flex items-center gap-4">
+                {clubCrest && game.clubName && (
+                  <ClubCrest
+                    name={game.clubName}
+                    primary={clubCrest.primary}
+                    secondary={clubCrest.secondary}
+                    shape={clubCrest.shape}
+                    pattern={clubCrest.pattern}
+                    size={72}
+                  />
+                )}
+                <div className="min-w-0">
+                  <h2 className="truncate text-xl font-black">{game.clubName ?? "Tanpa Klub"}</h2>
+                  <p className="text-sm text-[var(--cl-text-2)]">
+                    {joinWithSpaces(game.leagueName ?? "—", "·", club?.stadium ?? "—")}
                   </p>
+                  <p className="mt-1 text-sm">
+                    Target dewan: <strong>{club?.boardTarget ?? "—"}</strong>
+                    {" · Rival: "}
+                    <strong>{club?.rival || "—"}</strong>
+                  </p>
+                </div>
+              </div>
+            </section>
+            <section className="cl-career-panel cl-identity-coach">
+              <div className="flex items-center gap-3">
+                <div className="cl-coach-bust">
+                  <CoachAvatar
+                    manager={{
+                      skinTone: game.manager.skinTone,
+                      hairStyle: game.manager.hairStyle,
+                      hairColor: game.manager.hairColor,
+                      outfit: game.manager.outfit,
+                      heightCm: game.manager.heightCm,
+                      build: game.manager.build,
+                    }}
+                    quality="low"
+                    framing="bust"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs uppercase tracking-wide text-[var(--cl-text-2)]">Pelatih Kepala</p>
+                  <p className="truncate font-black" data-testid="hub-manager-name">{game.manager.name}</p>
+                  <p className="text-xs text-[var(--cl-text-2)]">
+                    {joinWithSpaces(game.manager.license, "·", game.manager.experience)}
+                  </p>
+                  <p className="text-xs text-[var(--cl-text-2)]">
+                    {joinWithSpaces(game.coachingStyle.leadership, "·", game.coachingStyle.philosophy)}
+                  </p>
+                </div>
+              </div>
+            </section>
+            <section className="cl-career-panel cl-identity-stadium">
+              <div className="cl-stadium-art" aria-hidden="true">
+                <span className="cl-stadium-line" />
+                <span className="cl-stadium-circle" />
+              </div>
+              <p className="mt-2 text-sm font-bold">{club?.stadium ?? "Stadion belum ditentukan"}</p>
+              <p className="text-xs text-[var(--cl-text-2)]">
+                {club
+                  ? joinWithSpaces("Kandang", game.clubName ?? "", "·", club.country)
+                  : "Pilih klub untuk melihat stadion kandangmu."}
+              </p>
+            </section>
+          </div>
+
+          {/* Portal 4 kolom ala FM27 (V01 1:32). */}
+          <div className="cl-portal-grid mt-4">
+            {/* Kolom 1 — Messages + Objectives */}
+            <div className="cl-portal-col">
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Messages</h2>
+                <ul className="mt-2 grid gap-2">
+                  {game.inbox.slice(0, 4).map((m) => (
+                    <li key={m.id}>
+                      <button
+                        type="button"
+                        className="cl-portal-msg"
+                        onClick={() => setSection("Inbox")}
+                      >
+                        <span
+                          className="cl-inbox-avatar"
+                          style={{ background: TOPIC_COLORS[m.category], color: "#101613" }}
+                          aria-hidden="true"
+                        >
+                          {INBOX_SENDERS[m.category].initials}
+                        </span>
+                        <span className="min-w-0 flex-1 text-left">
+                          <span className="block truncate text-sm font-bold">{m.title}</span>
+                          <span className="block text-xs text-[var(--cl-text-2)]">
+                            {joinWithSpaces(INBOX_SENDERS[m.category].name, "·", formatGameDate(m.date))}
+                          </span>
+                          {needsResponse(m) && (
+                            <span className="cl-career-tag mt-1" style={{ background: "rgba(231,84,158,0.2)", color: "#f472b6" }}>
+                              Response Needed
+                            </span>
+                          )}
+                        </span>
+                        {!m.read && <span aria-label="Belum dibaca">●</span>}
+                      </button>
+                    </li>
+                  ))}
+                  {game.inbox.length === 0 && (
+                    <li className="text-sm text-[var(--cl-text-2)]">Belum ada berita.</li>
+                  )}
+                </ul>
+                <button
+                  type="button"
+                  className="cl-btn-ghost mt-3"
+                  onClick={() => setSection("Inbox")}
+                >
+                  Buka Inbox ({unread} belum dibaca)
+                </button>
+              </section>
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Objectives Musim Ini</h2>
+                <ul className="mt-2 grid gap-2">
+                  {game.objectives.map((o) => (
+                    <li key={o.id} className="flex items-start gap-2 text-sm">
+                      <span aria-hidden>{o.done ? "✓" : "○"}</span>
+                      <span>{o.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+
+            {/* Kolom 2 — News + Fixtures */}
+            <div className="cl-portal-col">
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Berita Klub Terbaru</h2>
+                {game.inbox.length > 0 && topPlayers.length > 0 && (
+                  <div className="cl-news-feature mt-2">
+                    <PlayerSilhouette
+                      name={topPlayers[0].name}
+                      number={topPlayers[0].number ?? undefined}
+                      position={topPlayers[0].detail}
+                      primary={clubCrest?.primary ?? "#22b45c"}
+                      secondary={clubCrest?.secondary ?? "#0b3d24"}
+                      size={120}
+                    />
+                    <p className="mt-2 text-sm font-bold">{game.inbox[0].title}</p>
+                    <p className="text-xs text-[var(--cl-text-2)]">
+                      {joinWithSpaces(game.inbox[0].category, "·", formatGameDate(game.inbox[0].date))}
+                    </p>
+                  </div>
+                )}
+                <ul className="mt-3 grid gap-2">
+                  {game.inbox.slice(1, 4).map((m) => (
+                    <li key={m.id} className="flex items-start gap-2 text-sm">
+                      <span
+                        className="cl-topic-dot"
+                        style={{ background: TOPIC_COLORS[m.category] }}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-bold">{m.title}</span>
+                        <span className="block text-xs text-[var(--cl-text-2)]">
+                          {joinWithSpaces(m.category, "·", formatGameDate(m.date), "·", m.source === "simulated" ? "SIMULASI" : "DATA NYATA")}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                  {game.inbox.length === 0 && (
+                    <li className="text-sm text-[var(--cl-text-2)]">Belum ada berita.</li>
+                  )}
+                </ul>
+              </section>
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Pertandingan Berikutnya</h2>
+                {game.clubId && opponent && next ? (
+                  <div className="mt-2" data-testid="hub-next-fixture">
+                    <p className="text-lg font-black">
+                      {formatFixture(next.homeName, next.awayName)}
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+                      {joinWithSpaces(formatGameDate(next.date), "· Pekan", next.round, "·", game.leagueName ?? "")}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--cl-text-2)]">
+                      Jadwal musim disusun dari klub-klub liga dan konsisten
+                      sepanjang musim.
+                    </p>
+                    {isMatchDay ? (
+                      <p className="mt-2 font-bold text-[var(--cl-pitch-bright)]">
+                        Hari ini hari pertandingan — tekan Go To Match.
+                      </p>
+                    ) : (
+                      <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+                        Tekan Continue untuk memajukan hari hingga hari pertandingan.
+                      </p>
+                    )}
+                    {upcoming.length > 1 && (
+                      <ul className="mt-3 grid gap-1 text-sm" data-testid="hub-upcoming-fixtures">
+                        {upcoming.slice(1).map((f) => (
+                          <li key={f.id} className="flex justify-between gap-2">
+                            <span>
+                              Pekan {f.round}: {formatFixture(f.homeName, f.awayName)}
+                            </span>
+                            <span className="text-[var(--cl-text-2)]">{formatGameDate(f.date)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 ) : (
                   <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-                    Tekan Continue untuk memajukan hari hingga hari pertandingan.
+                    Kamu belum terikat klub. Terima tawaran pekerjaan dari Inbox
+                    untuk mendapatkan jadwal pertandingan.
                   </p>
                 )}
-                {upcoming.length > 1 && (
-                  <ul
-                    className="mt-3 grid gap-1 text-sm"
-                    data-testid="hub-upcoming-fixtures"
-                  >
-                    {upcoming.slice(1).map((f) => (
-                      <li key={f.id} className="flex justify-between gap-2">
-                        <span>
-                          Pekan {f.round}: {f.homeName} vs {f.awayName}
+              </section>
+            </div>
+
+            {/* Kolom 3 — League Table + Player Stats */}
+            <div className="cl-portal-col">
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Klasemen {game.leagueName ?? "Liga"}</h2>
+                {position > 0 ? (
+                  <p className="mt-2 text-base font-black" data-testid="hub-league-position">
+                    {formatLeaguePosition(position, table.length, ownRow?.points ?? 0, ownRow?.played ?? 0)}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-sm text-[var(--cl-text-2)]">Belum ada klasemen — pilih klub dulu.</p>
+                )}
+                {table.length > 0 && (
+                  <table className="mt-2 w-full text-sm">
+                    <tbody>
+                      {table.slice(0, 5).map((r, i) => {
+                        const rc = crestColorsForClub(r.name);
+                        return (
+                          <tr key={r.clubId} className={r.clubId === game.clubId ? "font-black text-[var(--cl-pitch-bright)]" : ""}>
+                            <td className="py-1 pr-1">{i + 1}</td>
+                            <td className="py-1">
+                              <span className="flex items-center gap-2">
+                                <ClubCrest name={r.name} primary={rc.primary} secondary={rc.secondary} shape={rc.shape} pattern={rc.pattern} size={20} />
+                                {r.name}
+                              </span>
+                            </td>
+                            <td className="py-1 text-right">{r.played}</td>
+                            <td className="py-1 text-right font-bold">{r.points}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+                <button type="button" className="cl-btn-ghost mt-2" onClick={() => setSection("Competitions")}>
+                  Klasemen lengkap →
+                </button>
+              </section>
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Pemain Top</h2>
+                {topPlayers.length === 0 ? (
+                  <p className="mt-2 text-sm text-[var(--cl-text-2)]">Skuad belum dimuat.</p>
+                ) : (
+                  <ul className="mt-2 grid gap-2">
+                    {topPlayers.map((p) => (
+                      <li key={p.id} className="flex items-center gap-2 text-sm">
+                        <PlayerSilhouette
+                          name={p.name}
+                          number={p.number ?? undefined}
+                          position={p.detail}
+                          primary={clubCrest?.primary ?? "#22b45c"}
+                          secondary={clubCrest?.secondary ?? "#0b3d24"}
+                          size={40}
+                        />
+                        <span className="min-w-0 flex-1 truncate">
+                          {p.name}{" "}
+                          <span className="text-[var(--cl-text-3)]">({p.detail})</span>
                         </span>
-                        <span className="text-[var(--cl-text-2)]">
-                          {formatGameDate(f.date)}
-                        </span>
+                        <span className="font-bold">OVR {p.overall} → efektif {Math.max(1, Math.min(99, p.overall + moraleModifier))}</span>
                       </li>
                     ))}
                   </ul>
                 )}
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-[var(--cl-text-2)]">
-                Kamu belum terikat klub. Terima tawaran pekerjaan dari Inbox
-                untuk mendapatkan jadwal pertandingan.
-              </p>
-            )}
-            <h3 className="mt-5 text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
-              Posisi liga
-            </h3>
-            {position > 0 ? (
-              <p className="mt-1 text-2xl font-black" data-testid="hub-league-position">
-                #{position} <span className="text-sm font-semibold text-[var(--cl-text-2)]">dari {table.length} klub · {table.find((r) => r.clubId === game.clubId)?.points ?? 0} poin · {table.find((r) => r.clubId === game.clubId)?.played ?? 0} laga dimainkan</span>
-              </p>
-            ) : (
-              <p className="mt-1 text-sm text-[var(--cl-text-2)]">Belum ada klasemen — pilih klub dulu.</p>
-            )}
-          </section>
+                <p className="mt-2 text-xs text-[var(--cl-text-3)]">
+                  Rating pemain adalah estimasi game, bukan data resmi.
+                </p>
+              </section>
+            </div>
 
-          <section className="cl-career-panel">
-            <h2 className="text-lg font-black">Objectives Musim Ini</h2>
-            <ul className="mt-3 grid gap-2">
-              {game.objectives.map((o) => (
-                <li key={o.id} className="flex items-start gap-2 text-sm">
-                  <span aria-hidden>{o.done ? "✓" : "○"}</span>
-                  <span>{o.text}</span>
-                </li>
-              ))}
-            </ul>
-            <h3 className="mt-5 text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
-              Ketersediaan pemain
-            </h3>
-            <p className="mt-1 text-sm" data-testid="hub-availability">
-              {squad.length === 0
-                ? "Skuad belum dimuat."
-                : `${fitCount} dari ${squad.length} pemain fit (fitness ≥ 70).`}
-            </p>
-            <p className="mt-1 text-sm" data-testid="hub-morale-effect">
-              Efek moral skuad ({game.squadMorale}/100):{" "}
-              <strong>
-                {moraleModifier > 0 ? `+${moraleModifier}` : moraleModifier} OVR efektif
-              </strong>{" "}
-              untuk semua pemain — moral naik/turun lewat pilihan respons di Inbox.
-            </p>
-            {topPlayers.length > 0 && (
-              <ul className="mt-2 grid gap-1 text-sm">
-                {topPlayers.map((p) => (
-                  <li key={p.id} className="flex justify-between gap-2">
-                    <span>{p.name} <span className="text-[var(--cl-text-3)]">({p.detail})</span></span>
-                    <span className="font-bold">OVR {p.overall} → efektif {Math.max(1, Math.min(99, p.overall + moraleModifier))}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="mt-2 text-xs text-[var(--cl-text-3)]">
-              Rating pemain adalah estimasi game, bukan data resmi.
-            </p>
-          </section>
-
-          <section className="cl-career-panel">
-            <h2 className="text-lg font-black">Berita Klub Terbaru</h2>
-            <ul className="mt-3 grid gap-2">
-              {game.inbox.slice(0, 3).map((m) => (
-                <li key={m.id} className="text-sm">
-                  <span className="font-bold">{m.title}</span>
-                  <span className="block text-xs text-[var(--cl-text-2)]">
-                    {m.category} · {formatGameDate(m.date)} ·{" "}
-                    {m.source === "simulated" ? "SIMULASI" : "DATA NYATA"}
-                  </span>
-                </li>
-              ))}
-              {game.inbox.length === 0 && (
-                <li className="text-sm text-[var(--cl-text-2)]">Belum ada berita.</li>
-              )}
-            </ul>
-            <button
-              type="button"
-              className="cl-btn-ghost mt-3"
-              onClick={() => setSection("Inbox")}
-            >
-              Buka Inbox ({unread} belum dibaca)
-            </button>
-          </section>
+            {/* Kolom 4 — Next Opposition + Data Hub + Budget + Training */}
+            <div className="cl-portal-col">
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Lawan Berikutnya</h2>
+                {opponent && next ? (
+                  <div className="mt-2 flex items-center gap-3">
+                    {oppCrest && (
+                      <ClubCrest
+                        name={opponent.name}
+                        primary={oppCrest.primary}
+                        secondary={oppCrest.secondary}
+                        shape={oppCrest.shape}
+                        pattern={oppCrest.pattern}
+                        size={56}
+                      />
+                    )}
+                    <div>
+                      <p className="font-black">{opponent.name}</p>
+                      <p className="text-xs text-[var(--cl-text-2)]">
+                        {joinWithSpaces(opponent.home ? "Kandang" : "Tandang", "·", formatGameDate(next.date), "· Pekan", next.round)}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm text-[var(--cl-text-2)]">Belum ada lawan berikutnya.</p>
+                )}
+              </section>
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Data Hub</h2>
+                <div className="mt-2 grid gap-3">
+                  <div>
+                    <GameGauge label="Moral skuad" value={game.squadMorale} />
+                    <p className="mt-1 text-sm">Moral skuad: <strong data-testid="hub-squad-morale">{game.squadMorale}/100</strong></p>
+                  </div>
+                  <div>
+                    <GameGauge label="Kepercayaan dewan" value={game.boardConfidence} />
+                    <p className="mt-1 text-sm">Kepercayaan dewan: <strong data-testid="hub-board-confidence">{game.boardConfidence}/100</strong></p>
+                  </div>
+                  <div>
+                    <GameGauge label="Kepercayaan suporter" value={game.supporterConfidence} />
+                    <p className="mt-1 text-sm">Kepercayaan suporter: <strong data-testid="hub-supporter-confidence">{game.supporterConfidence}/100</strong></p>
+                  </div>
+                </div>
+                <p className="mt-2 text-sm" data-testid="hub-availability">
+                  {squad.length === 0
+                    ? "Skuad belum dimuat."
+                    : `${fitCount} dari ${squad.length} pemain fit (fitness ≥ 70).`}
+                </p>
+                <p className="mt-1 text-sm" data-testid="hub-morale-effect">
+                  Efek moral skuad ({game.squadMorale}/100):{" "}
+                  <strong>
+                    {moraleModifier > 0 ? `+${moraleModifier}` : moraleModifier} OVR efektif
+                  </strong>{" "}
+                  untuk semua pemain — moral naik/turun lewat pilihan respons di Inbox.
+                </p>
+              </section>
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Anggaran</h2>
+                <p className="mt-2 text-xl font-black" data-testid="hub-transfer-budget">{formatEur(game.transferBudget)}</p>
+                <p className="text-xs text-[var(--cl-text-2)]">
+                  Transfer · Gaji/tahun {formatEur(game.wageBudget)} (estimasi game)
+                </p>
+                <button type="button" className="cl-btn-ghost mt-2" onClick={() => setSection("Transfers")}>
+                  Buka Recruitment Hub →
+                </button>
+              </section>
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Training</h2>
+                <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+                  {joinWithSpaces("Gaya melatih:", game.coachingStyle.leadership, "·", game.coachingStyle.philosophy, "· Mentalitas", game.coachingStyle.mentality.toLowerCase(), "· Pressing", game.coachingStyle.pressing.toLowerCase(), "· Kesulitan", game.difficulty)}
+                </p>
+                <button type="button" className="cl-btn-ghost mt-2" onClick={() => setSection("Development")}>
+                  Buka Training →
+                </button>
+              </section>
+              <section className="cl-career-panel">
+                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Ruang Ganti</h2>
+                <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+                  Team talk, shouts, dinamika skuad, dan bicara dengan pemain — sebelum dan sesudah laga.
+                </p>
+                <Link href="/game/dressing-room" prefetch className="cl-btn-ghost mt-2 inline-block" data-testid="hub-dressing-room">
+                  Buka Ruang Ganti →
+                </Link>
+              </section>
+            </div>
+          </div>
         </div>
       )}
 
       {section === "Inbox" && (
-        <div className="mt-2">
+        <div className="mt-3">
           <InboxPanel game={game} onChoose={onChoose} onOpen={onOpen} />
-          <button
-            type="button"
-            className="cl-btn-ghost mt-3"
-            onClick={onMarkAllRead}
-            data-testid="inbox-mark-all-read"
-          >
-            Tandai semua sudah dibaca
-          </button>
         </div>
       )}
 
       {section === "Club" && (
-        <div className="mt-2 grid gap-4 lg:grid-cols-2">
+        <div className="mt-3 grid gap-4 lg:grid-cols-2">
           <section className="cl-career-panel">
-            <h2 className="text-lg font-black">Informasi Klub</h2>
+            <div className="flex items-center gap-3">
+              {clubCrest && game.clubName && (
+                <ClubCrest
+                  name={game.clubName}
+                  primary={clubCrest.primary}
+                  secondary={clubCrest.secondary}
+                  shape={clubCrest.shape}
+                  pattern={clubCrest.pattern}
+                  size={56}
+                />
+              )}
+              <h2 className="text-lg font-black">Informasi Klub</h2>
+            </div>
             {club ? (
               <dl className="mt-3 grid gap-2">
                 <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Nama</dt><dd className="font-bold">{club.name}</dd></div>
                 <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Stadion</dt><dd className="font-bold">{club.stadium}</dd></div>
-                <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Negara</dt><dd className="font-bold">{club.country}</dd></div>
+                <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Negara</dt><dd className="font-bold"><span className="flex items-center gap-2"><FlagChip code={countryCodeFor(club.country)} name={club.country} />{club.country}</span></dd></div>
                 <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Reputasi</dt><dd className="font-bold">{club.reputation}/100</dd></div>
                 <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Keuangan</dt><dd className="font-bold">{club.finances}/100</dd></div>
                 <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Fasilitas</dt><dd className="font-bold">{club.facilities}/100</dd></div>
-                <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Rival</dt><dd className="font-bold">{club.rival}</dd></div>
+                <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Rival</dt><dd className="font-bold">{club.rival || "—"}</dd></div>
                 <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Target dewan</dt><dd className="font-bold">{club.boardTarget}</dd></div>
               </dl>
             ) : (
@@ -445,16 +693,37 @@ export default function CareerHub({
       )}
 
       {section === "Squad" && (
-        <div className="mt-2 cl-career-panel">
+        <div className="mt-3 cl-career-panel">
           <h2 className="text-lg font-black">Skuad — {game.clubName ?? "Tanpa Klub"}</h2>
           {squad.length === 0 ? (
             <p className="mt-3 text-sm text-[var(--cl-text-2)]">Skuad belum dimuat atau klub belum dipilih.</p>
           ) : (
             <ul className="mt-3 grid gap-1 sm:grid-cols-2">
               {[...squad].sort((a, b) => b.overall - a.overall).map((p) => (
-                <li key={p.id} className="flex justify-between gap-2 rounded-lg border border-[var(--cl-line)] px-3 py-2 text-sm">
-                  <span>{p.number ? `#${p.number} ` : ""}{p.name} <span className="text-[var(--cl-text-3)]">({p.detail} · {p.nationality})</span></span>
+                <li key={p.id} className="flex items-center gap-2 rounded-lg border border-[var(--cl-line)] px-3 py-2 text-sm">
+                  <PlayerSilhouette
+                    name={p.name}
+                    number={p.number ?? undefined}
+                    position={p.detail}
+                    primary={clubCrest?.primary ?? "#22b45c"}
+                    secondary={clubCrest?.secondary ?? "#0b3d24"}
+                    size={36}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{p.number ? `#${p.number} ` : ""}{p.name} <span className="text-[var(--cl-text-3)]">({p.detail} · {p.nationality})</span></span>
                   <span className="font-bold">OVR {p.overall} → efektif {Math.max(1, Math.min(99, p.overall + moraleModifier))} · Fit {p.fitness}</span>
+                </li>
+              ))}
+              {rec.completed.map((t) => (
+                <li key={t.playerId} className="flex items-center gap-2 rounded-lg border border-[var(--cl-pitch-bright)] px-3 py-2 text-sm">
+                  <PlayerSilhouette
+                    name={t.playerName}
+                    position={t.playerDetail}
+                    primary={clubCrest?.primary ?? "#22b45c"}
+                    secondary={clubCrest?.secondary ?? "#0b3d24"}
+                    size={36}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{t.playerName} <span className="text-[var(--cl-text-3)]">({t.playerDetail} · {t.playerNationality})</span></span>
+                  <span className="font-bold">OVR {t.overall} · <span className="text-[var(--cl-pitch-bright)]">Direkrut</span></span>
                 </li>
               ))}
             </ul>
@@ -467,16 +736,16 @@ export default function CareerHub({
             Rating/overall adalah estimasi game. Detail skuad lengkap tetap
             tersedia di halaman Skuad Phase 1.
           </p>
-          <Link href="/squad?shell=1" className="cl-btn-ghost mt-3 inline-block">Buka Skuad (Phase 1)</Link>
+          <Link href="/squad?shell=1" prefetch className="cl-btn-ghost mt-3 inline-block">Buka Skuad (Phase 1)</Link>
         </div>
       )}
 
       {section === "Competitions" && (
-        <div className="mt-2 cl-career-panel">
+        <div className="mt-3 cl-career-panel">
           <h2 className="text-lg font-black">
             Klasemen {game.leagueName ?? "Liga"}
           </h2>
-          <p className="mt-1 text-xs text-amber-300">
+          <p className="mt-1 text-xs text-[var(--cl-text-2)]">
             Klasemen musim berjalan: mulai 0 poin semua. Hasilmu hanya dari
             laga yang kamu mainkan; hasil antar klub lain disimulasikan
             deterministik oleh mesin game (stabil per pekan) — bukan hasil
@@ -493,17 +762,25 @@ export default function CareerHub({
                 </tr>
               </thead>
               <tbody>
-                {table.map((r, i) => (
-                  <tr key={r.clubId} className={r.clubId === game.clubId ? "font-black text-[var(--cl-pitch-bright)]" : ""}>
-                    <td className="py-1">{i + 1}</td>
-                    <td>{r.name}</td>
-                    <td>{r.played}</td>
-                    <td>{r.won}</td>
-                    <td>{r.drawn}</td>
-                    <td>{r.lost}</td>
-                    <td>{r.points}</td>
-                  </tr>
-                ))}
+                {table.map((r, i) => {
+                  const rc = crestColorsForClub(r.name);
+                  return (
+                    <tr key={r.clubId} className={r.clubId === game.clubId ? "font-black text-[var(--cl-pitch-bright)]" : ""}>
+                      <td className="py-1">{i + 1}</td>
+                      <td>
+                        <span className="flex items-center gap-2">
+                          <ClubCrest name={r.name} primary={rc.primary} secondary={rc.secondary} shape={rc.shape} pattern={rc.pattern} size={22} />
+                          {r.name}
+                        </span>
+                      </td>
+                      <td>{r.played}</td>
+                      <td>{r.won}</td>
+                      <td>{r.drawn}</td>
+                      <td>{r.lost}</td>
+                      <td>{r.points}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           ) : (
@@ -513,9 +790,25 @@ export default function CareerHub({
       )}
 
       {section === "Manager" && (
-        <div className="mt-2 grid gap-4 lg:grid-cols-2">
+        <div className="mt-3 grid gap-4 lg:grid-cols-2">
           <section className="cl-career-panel">
-            <h2 className="text-lg font-black">Profil Manajer</h2>
+            <div className="flex items-center gap-3">
+              <div className="cl-coach-bust">
+                <CoachAvatar
+                  manager={{
+                    skinTone: game.manager.skinTone,
+                    hairStyle: game.manager.hairStyle,
+                    hairColor: game.manager.hairColor,
+                    outfit: game.manager.outfit,
+                    heightCm: game.manager.heightCm,
+                    build: game.manager.build,
+                  }}
+                  quality="low"
+                  framing="bust"
+                />
+              </div>
+              <h2 className="text-lg font-black">Profil Manajer</h2>
+            </div>
             <dl className="mt-3 grid gap-2">
               <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Nama</dt><dd className="font-bold">{game.manager.name}</dd></div>
               <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Umur</dt><dd className="font-bold">{game.manager.age} tahun</dd></div>
@@ -539,8 +832,20 @@ export default function CareerHub({
         </div>
       )}
 
-      {(section === "Tactics" || section === "Development" || section === "Transfers" || section === "Scouting" || section === "Search") && (
-        <div className="mt-2 cl-career-panel">
+      {(section === "Transfers" || section === "Scouting") && (
+        <div className="mt-3">
+          <RecruitmentHub
+            game={game}
+            club={club}
+            squad={squad}
+            onRecruitment={handleRecruitment}
+            onFinalise={handleFinalise}
+          />
+        </div>
+      )}
+
+      {(section === "Tactics" || section === "Development" || section === "Search") && (
+        <div className="mt-3 cl-career-panel">
           <h2 className="text-lg font-black">{section} — Segera Hadir di Shell Game</h2>
           <p className="mt-2 text-sm text-[var(--cl-text-2)]">
             Layar {section} versi game-first belum dibangun di Gelombang 1
@@ -549,41 +854,33 @@ export default function CareerHub({
             dekoratif di sini.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            {section === "Tactics" && <Link href="/tactics?shell=1" className="cl-btn-primary">Buka Editor Taktik (Phase 2)</Link>}
+            {section === "Tactics" && <Link href="/tactics?shell=1" prefetch className="cl-btn-primary">Buka Editor Taktik (Phase 2)</Link>}
             {section === "Development" && <Link href="/training?shell=1" className="cl-btn-primary">Buka Training (Phase 2)</Link>}
-            {section === "Transfers" && <Link href="/players?shell=1" className="cl-btn-primary">Buka Database Pemain (Phase 1)</Link>}
-            {section === "Scouting" && <Link href="/players?shell=1" className="cl-btn-primary">Buka Database Pemain (Phase 1)</Link>}
             {section === "Search" && <Link href="/players?shell=1" className="cl-btn-primary">Cari Pemain (Phase 1)</Link>}
-            <Link href="/squad?shell=1" className="cl-btn-ghost">Buka Skuad</Link>
+            <Link href="/squad?shell=1" prefetch className="cl-btn-ghost">Buka Skuad</Link>
           </div>
         </div>
       )}
 
-      {/* Action Bar bawah (kontekstual) */}
+      {/* Action Bar bawah (kontekstual) — TANPA duplikasi Continue / Go To Match. */}
       <div className="cl-career-nav">
         <button type="button" className="cl-btn-ghost" onClick={() => setSection("Home")}>
           ← Home
         </button>
-        <div className="flex gap-2">
-          {section === "Inbox" ? (
-            <button type="button" className="cl-btn-primary" onClick={onMarkAllRead}>
-              Tandai Semua Dibaca
-            </button>
-          ) : (
-            <button type="button" className="cl-btn-primary" onClick={onAdvance} data-testid="hub-continue-bottom">
-              Continue ▸
-            </button>
-          )}
+        {section === "Inbox" ? (
           <button
             type="button"
             className="cl-btn-primary"
-            onClick={onGoToMatch}
-            disabled={!isMatchDay}
-            data-testid="hub-go-to-match-bottom"
+            onClick={onMarkAllRead}
+            data-testid="inbox-mark-all-read"
           >
-            Go To Match
+            Tandai Semua Dibaca
           </button>
-        </div>
+        ) : (
+          <p className="self-center text-right text-xs text-[var(--cl-text-2)]">
+            {joinWithSpaces("Musim", game.season, "·", game.clubName ?? "Tanpa Klub", "·", unread > 0 ? `${unread} pesan belum dibaca` : "Inbox bersih")}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -43,6 +43,7 @@ import {
   type GameTrainingState,
 } from "@/lib/game/training-store";
 import { getLeagues, loadLeague } from "@/lib/data/loader";
+import { GameTabs } from "@/components/game/ui-kit";
 import type {
   Club,
   League,
@@ -459,29 +460,18 @@ export default function TrainingScreen() {
           </p>
         )}
 
-        <div
-          className="cl-training-tabs"
-          role="tablist"
-          data-testid="training-tabs"
-        >
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              data-testid={`training-tab-${t.id}`}
-              className={tab === t.id ? "is-active" : ""}
-              onClick={() => {
-                setTab(t.id);
-                setLastResult(null);
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <GameTabs
+          tabs={TABS.map((t) => ({ id: t.id, label: t.label }))}
+          active={tab}
+          onChange={(id) => {
+            setTab(id as TabId);
+            setLastResult(null);
+          }}
+          testId="training-tab"
+        />
 
+        <div className="cl-training-landscape">
+          <div className="cl-training-main-col">
         {(tab === "individual" || practice) && (
           <section className="cl-training-panel">
             <h2>
@@ -843,6 +833,8 @@ export default function TrainingScreen() {
           </section>
         )}
 
+        </div>
+        <aside className="cl-training-rail">
         <section className="cl-training-panel">
           <h2>Riwayat Latihan — {club?.name ?? "—"}</h2>
           {!tstate || tstate.sessions.length === 0 ? (
@@ -881,10 +873,10 @@ export default function TrainingScreen() {
             </>
           )}
           <p className="cl-training-fineprint">
-            Laga latihan dan sesi di atas tersimpan di perangkat ini
-            (localStorage, key coachline:game:training:states) dan tetap ada
-            setelah halaman dimuat ulang. Atribut pemain di database tidak
-            diubah — yang berubah adalah kenaikan latihan klub ini.
+            Laga latihan dan sesi di atas tersimpan di perangkat ini dan
+            tetap ada setelah halaman dimuat ulang. Atribut pemain di
+            database tidak diubah — yang berubah adalah kenaikan latihan
+            klub ini.
           </p>
           <p className="cl-training-fineprint">
             Penjelasan data: klub &amp; pemain dari database nyata musim
@@ -893,6 +885,8 @@ export default function TrainingScreen() {
             (mekanik game), bukan hasil pertandingan nyata.
           </p>
         </section>
+        </aside>
+        </div>
       </div>
     </div>
   );

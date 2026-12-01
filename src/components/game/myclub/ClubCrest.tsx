@@ -4,6 +4,7 @@
 // eksternal, tidak ada gambar klub nyata.
 "use client";
 
+import { useId } from "react";
 import type { ClubCrest, CrestShape, KitColors } from "@/lib/game/myclub-store";
 
 const SHAPE_PATHS: Record<CrestShape, { outline: string; inner: string }> = {
@@ -25,8 +26,10 @@ const SHAPE_PATHS: Record<CrestShape, { outline: string; inner: string }> = {
   },
 };
 
-function patternId(shape: string, pattern: string): string {
-  return `crest-${shape}-${pattern}`;
+function patternId(shape: string, pattern: string, uid: string): string {
+  // ID unik per instance (useId) — dulu `crest-<shape>-<pattern>` bertabrakan
+  // bila dua crest sama bentuk/pola tampil di satu halaman (B1-B).
+  return `crest-${uid}-${shape}-${pattern}`;
 }
 
 /** SVG logo klub original dari bentuk/pola/warna/inisial. */
@@ -40,7 +43,8 @@ export function ClubCrestSvg({
   testId?: string;
 }) {
   const shape = SHAPE_PATHS[crest.shape];
-  const pid = patternId(crest.shape, crest.pattern);
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const pid = patternId(crest.shape, crest.pattern, uid);
   return (
     <svg
       width={size}

@@ -194,6 +194,8 @@ export default function ClubHub({
               </div>
             </section>
 
+            <div className="cl-mc-home-cols">
+              <div className="cl-mc-home-main">
             <section className="grid gap-4 sm:grid-cols-3">
               <div className="cl-myclub-panel">
                 <p className="text-xs uppercase tracking-wide text-[var(--cl-text-2)]">Kas Klub</p>
@@ -232,6 +234,55 @@ export default function ClubHub({
                 ))}
               </ul>
             </section>
+              </div>
+              <aside className="cl-mc-home-side">
+                <section className="cl-myclub-panel">
+                  <p className="mb-1 font-bold">Laga Berikutnya (SIMULASI)</p>
+                  <p className="text-sm">
+                    {nextOpponent
+                      ? `${club.name} vs ${nextOpponent.name} — ${formatGameDate(club.currentDate)}`
+                      : "Jadwal belum tersedia."}
+                  </p>
+                  <button
+                    type="button"
+                    className="cl-btn-primary mt-3"
+                    onClick={simulateMatch}
+                    data-testid="hub-simulate-match-side"
+                  >
+                    Simulasikan Laga Berikutnya
+                  </button>
+                </section>
+                <section className="cl-myclub-panel">
+                  <p className="mb-1 font-bold">Transfer Pemain</p>
+                  <p className="text-sm text-[var(--cl-text-2)]">
+                    Transfer pemain My Club belum tersedia — skuad hanya bisa
+                    diubah saat membuat klub (impor / generated). Bursa
+                    transfer My Club menyusul.
+                  </p>
+                </section>
+                <section className="cl-myclub-panel">
+                  <p className="mb-2 font-bold">Klasemen Mini — 5 Besar (SIMULASI)</p>
+                  {table.length === 0 ? (
+                    <p className="text-sm text-[var(--cl-text-2)]">Klasemen belum tersedia.</p>
+                  ) : (
+                    <ol className="grid gap-1">
+                      {table.slice(0, 5).map((row, i) => (
+                        <li
+                          key={row.clubId}
+                          className="flex justify-between gap-2 rounded-lg bg-[var(--cl-surface-2)] px-3 py-1.5 text-sm"
+                        >
+                          <span>
+                            {i + 1}. {row.name}
+                            {row.name === club.name ? " (klubmu)" : ""}
+                          </span>
+                          <span>{row.points} poin</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              </aside>
+            </div>
           </div>
         )}
 

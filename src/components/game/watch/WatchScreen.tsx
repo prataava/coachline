@@ -43,6 +43,9 @@ import {
   withRealPlayers,
 } from "@/lib/analysis/replay";
 import type { ReplayProgress } from "@/lib/analysis/replay";
+import { ClubCrest } from "@/components/game/identity";
+import { clubColours, clubCrestStyle } from "@/lib/game/club-colours";
+import { PitchLines } from "@/components/game/ui-kit/PitchLines";
 import "./watch.css";
 
 type TabId = "replay" | "highlights" | "tactical" | "stats" | "players";
@@ -276,9 +279,6 @@ export default function WatchScreen() {
           deterministik, highlights, taktik, statistik, dan rating pemain.
           Semua dari data laga yang tersimpan.
         </p>
-        <Link href="/" className="wt-back">
-          ← Main Menu
-        </Link>
       </header>
 
       <div className="wt-layout">
@@ -287,6 +287,10 @@ export default function WatchScreen() {
           <h2>Pertandingan Tersimpan ({results.length})</h2>
           {results.length === 0 ? (
             <div data-testid="watch-empty">
+              <div className="wt-empty-art" aria-hidden="true">
+                <PitchLines orientation="horizontal" />
+                <span className="wt-empty-ball" />
+              </div>
               <p>
                 Belum ada pertandingan tersimpan. Mainkan dulu satu laga di
                 Quick Play — hasilnya akan muncul di sini dan bisa ditonton
@@ -362,10 +366,14 @@ export default function WatchScreen() {
             </div>
           ) : state && result ? (
             <div data-testid="watch-detail">
-              <h2 data-testid="watch-title">
-                {result.homeName} {result.score[0]}–{result.score[1]}{" "}
-                {result.awayName}
-              </h2>
+              <div className="wt-scoreboard">
+                <TeamCrest name={result.homeName} />
+                <h2 data-testid="watch-title">
+                  {result.homeName} {result.score[0]}–{result.score[1]}{" "}
+                  {result.awayName}
+                </h2>
+                <TeamCrest name={result.awayName} />
+              </div>
               <p className="wt-source" data-testid="watch-source">
                 Sumber data:{" "}
                 {detail?.source === "stored"
@@ -393,94 +401,101 @@ export default function WatchScreen() {
               </div>
 
               {tab === "replay" && (
-                <div data-testid="watch-replay">
-                  <div className="wt-scrub">
-                    <label htmlFor="wt-minute" data-testid="watch-minute-label">
-                      Menit {minute} — skor {scoreAtMinute[0]}–
-                      {scoreAtMinute[1]}
-                    </label>
-                    <input
-                      id="wt-minute"
-                      type="range"
-                      min={0}
-                      max={maxMinute}
-                      value={minute}
-                      onChange={(e) => setMinute(Number(e.target.value))}
-                      data-testid="watch-minute"
-                      aria-label="Menit replay"
-                    />
-                    <div className="wt-scrub-btns">
-                      <button
-                        type="button"
-                        onClick={() => setMinute(0)}
-                        className="wt-btn-small"
-                      >
-                        ⏮ Awal
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMinute(maxMinute)}
-                        className="wt-btn-small"
-                      >
-                        Full-time ⏭
-                      </button>
+                <div data-testid="watch-replay" className="wt-replay-grid">
+                  <div className="wt-replay-left">
+                    <div className="wt-scrub">
+                      <label htmlFor="wt-minute" data-testid="watch-minute-label">
+                        Menit {minute} — skor {scoreAtMinute[0]}–
+                        {scoreAtMinute[1]}
+                      </label>
+                      <input
+                        id="wt-minute"
+                        type="range"
+                        min={0}
+                        max={maxMinute}
+                        value={minute}
+                        onChange={(e) => setMinute(Number(e.target.value))}
+                        data-testid="watch-minute"
+                        aria-label="Menit replay"
+                      />
+                      <div className="wt-scrub-btns">
+                        <button
+                          type="button"
+                          onClick={() => setMinute(0)}
+                          className="wt-btn-small"
+                        >
+                          ⏮ Awal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMinute(maxMinute)}
+                          className="wt-btn-small"
+                        >
+                          Full-time ⏭
+                        </button>
+                      </div>
                     </div>
+                    <div className="wt-pitch" aria-label="Posisi akhir pemain">
+                      <PitchLines orientation="horizontal" />
+                      {state.players
+                        .filter((p) => p.team === 0)
+                        .map((p) => (
+                          <span
+                            key={p.id}
+                            className="wt-dot wt-dot-home"
+                            style={{
+                              left: `${(p.x / 105) * 100}%`,
+                              top: `${(p.y / 68) * 100}%`,
+                            }}
+                            title={`${p.name} (${p.position})`}
+                          >
+                            {p.position}
+                          </span>
+                        ))}
+                      {state.players
+                        .filter((p) => p.team === 1)
+                        .map((p) => (
+                          <span
+                            key={p.id}
+                            className="wt-dot wt-dot-away"
+                            style={{
+                              left: `${(p.x / 105) * 100}%`,
+                              top: `${(p.y / 68) * 100}%`,
+                            }}
+                            title={`${p.name} (${p.position})`}
+                          >
+                            {p.position}
+                          </span>
+                        ))}
+                    </div>
+                    <p className="wt-muted">
+                      Timeline event sampai menit {minute} (
+                      {eventsUpToMinute.length} event). Posisi pemain di
+                      lapangan adalah posisi akhir laga — engine tidak
+                      menyimpan posisi per menit.
+                    </p>
                   </div>
-                  <p className="wt-muted">
-                    Timeline event sampai menit {minute} ({eventsUpToMinute.length}{" "}
-                    event). Posisi pemain di lapangan adalah posisi akhir
-                    laga — engine tidak menyimpan posisi per menit.
-                  </p>
-                  <div className="wt-pitch" aria-label="Posisi akhir pemain">
-                    {state.players
-                      .filter((p) => p.team === 0)
-                      .map((p) => (
-                        <span
-                          key={p.id}
-                          className="wt-dot wt-dot-home"
-                          style={{
-                            left: `${(p.x / 105) * 100}%`,
-                            top: `${(p.y / 68) * 100}%`,
-                          }}
-                          title={`${p.name} (${p.position})`}
-                        >
-                          {p.position}
-                        </span>
+                  <div className="wt-replay-right">
+                    <h3 className="wt-h3 wt-h3-first">Timeline Event</h3>
+                    <ol className="wt-events">
+                      {eventsUpToMinute.map((e) => (
+                        <li key={e.id} className="wt-event">
+                          <span className="wt-event-min">
+                            {e.minute}&apos;
+                          </span>
+                          <span className="wt-event-type">
+                            {EVENT_LABELS[e.type] ?? e.type}
+                          </span>
+                          <span>{e.description}</span>
+                        </li>
                       ))}
-                    {state.players
-                      .filter((p) => p.team === 1)
-                      .map((p) => (
-                        <span
-                          key={p.id}
-                          className="wt-dot wt-dot-away"
-                          style={{
-                            left: `${(p.x / 105) * 100}%`,
-                            top: `${(p.y / 68) * 100}%`,
-                          }}
-                          title={`${p.name} (${p.position})`}
-                        >
-                          {p.position}
-                        </span>
-                      ))}
+                      {eventsUpToMinute.length === 0 && (
+                        <li className="wt-muted">
+                          Belum ada event sampai menit ini.
+                        </li>
+                      )}
+                    </ol>
                   </div>
-                  <ol className="wt-events">
-                    {eventsUpToMinute.map((e) => (
-                      <li key={e.id} className="wt-event">
-                        <span className="wt-event-min">
-                          {e.minute}&apos;
-                        </span>
-                        <span className="wt-event-type">
-                          {EVENT_LABELS[e.type] ?? e.type}
-                        </span>
-                        <span>{e.description}</span>
-                      </li>
-                    ))}
-                    {eventsUpToMinute.length === 0 && (
-                      <li className="wt-muted">
-                        Belum ada event sampai menit ini.
-                      </li>
-                    )}
-                  </ol>
                 </div>
               )}
 
@@ -616,6 +631,35 @@ export default function WatchScreen() {
 
               {tab === "stats" && (
                 <div data-testid="watch-stats">
+                  <div className="wt-vs">
+                    <VsBar
+                      label="Penguasaan bola"
+                      home={state.stats.possession[0]}
+                      away={state.stats.possession[1]}
+                      max={100}
+                      format={(v) => `${v.toFixed(1)}%`}
+                    />
+                    <VsBar
+                      label="Tembakan"
+                      home={state.stats.shots[0]}
+                      away={state.stats.shots[1]}
+                      max={Math.max(state.stats.shots[0], state.stats.shots[1], 1)}
+                    />
+                    <VsBar
+                      label="xG"
+                      home={state.stats.xG[0]}
+                      away={state.stats.xG[1]}
+                      max={Math.max(state.stats.xG[0], state.stats.xG[1], 0.5)}
+                      format={(v) => v.toFixed(2)}
+                    />
+                    <VsBar
+                      label="Akurasi operan"
+                      home={state.stats.passAccuracy[0]}
+                      away={state.stats.passAccuracy[1]}
+                      max={100}
+                      format={(v) => `${v.toFixed(1)}%`}
+                    />
+                  </div>
                   <table className="wt-table">
                     <thead>
                       <tr>
@@ -722,6 +766,54 @@ export default function WatchScreen() {
           ) : null}
         </section>
       </div>
+    </div>
+  );
+}
+
+function TeamCrest({ name }: { name: string }) {
+  const colours = clubColours(name);
+  const style = clubCrestStyle(name);
+  return (
+    <ClubCrest
+      name={name}
+      primary={colours.primary}
+      secondary={colours.secondary}
+      shape={style.shape}
+      pattern={style.pattern}
+      size={44}
+    />
+  );
+}
+
+/** Bar perbandingan dua tim (kandang kiri hijau, tandang kanan merah). */
+function VsBar({
+  label,
+  home,
+  away,
+  max,
+  format = (v: number) => String(v),
+}: {
+  label: string;
+  home: number;
+  away: number;
+  max: number;
+  format?: (v: number) => string;
+}) {
+  const hp = max > 0 ? Math.min(100, (home / max) * 100) : 0;
+  const ap = max > 0 ? Math.min(100, (away / max) * 100) : 0;
+  return (
+    <div className="wt-vs-row">
+      <span className="wt-vs-val">{format(home)}</span>
+      <div className="wt-vs-mid">
+        <div className="wt-vs-bar wt-vs-bar-home">
+          <div style={{ width: `${hp}%` }} />
+        </div>
+        <span className="wt-vs-label">{label}</span>
+        <div className="wt-vs-bar wt-vs-bar-away">
+          <div style={{ width: `${ap}%` }} />
+        </div>
+      </div>
+      <span className="wt-vs-val">{format(away)}</span>
     </div>
   );
 }

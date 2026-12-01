@@ -14,11 +14,15 @@ import {
   advanceDate,
   applyInboxChoice,
   daysUntil,
+  finaliseTransfer,
   loadActiveGameCareer,
   markAllInboxRead,
   markInboxRead,
   saveGameCareer,
+  updateRecruitment,
   type CareerGame,
+  type CareerRecruitment,
+  type CompletedTransfer,
 } from "@/lib/game/career-store";
 import {
   buildSeasonFixtures,
@@ -138,15 +142,35 @@ export function GameCareerHubRoute() {
             <>
               <p className="cl-eyebrow">Manager Career · Game</p>
               <h1 className="cl-display mt-2 text-4xl">Belum Ada Karier</h1>
-              <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-                Belum ada karier game yang tersimpan di perangkat ini (key{" "}
-                <code>coachline:game:career:*</code>) dan tidak ada karier
-                lama yang bisa dimigrasikan. Mulai wizard 13 langkah untuk
-                membuat karier manajer baru.
-              </p>
-              <Link href="/game/career" className="cl-btn-primary mt-5 inline-block">
-                Mulai Wizard Karier
-              </Link>
+              <div className="cl-wizard-step mt-6">
+                <div className="cl-career-panel">
+                  <p className="text-sm text-[var(--cl-text-2)]">
+                    Belum ada karier game yang tersimpan di perangkat ini dan
+                    tidak ada karier lama yang bisa dimigrasikan. Mulai wizard
+                    13 langkah untuk membuat karier manajer baru.
+                  </p>
+                  <ul className="mt-4 grid gap-2 text-sm">
+                    <li className="flex gap-2"><span aria-hidden>✓</span><span>Pilih tipe karier, negara, liga, dan klub dari database 2026/27 (250 klub).</span></li>
+                    <li className="flex gap-2"><span aria-hidden>✓</span><span>Buat profil manajer + avatar, atur gaya melatih dan kesulitan.</span></li>
+                    <li className="flex gap-2"><span aria-hidden>✓</span><span>Mainkan musim lewat Career Hub: inbox, klasemen, jadwal, dan bursa transfer.</span></li>
+                  </ul>
+                  <Link href="/game/career" className="cl-btn-primary mt-5 inline-block">
+                    Mulai Wizard Karier
+                  </Link>
+                </div>
+                <aside className="cl-wizard-side" aria-label="Yang menantimu">
+                  <h3 className="cl-wizard-side-title">Yang Menantimu</h3>
+                  <div className="cl-wizard-side-body">
+                    <p className="cl-wizard-side-row"><span>Career Hub</span><strong>Portal 4 kolom</strong></p>
+                    <p className="cl-wizard-side-row"><span>Inbox</span><strong>Respons mengubah karier</strong></p>
+                    <p className="cl-wizard-side-row"><span>Transfers</span><strong>Recruitment Hub + negosiasi SMS</strong></p>
+                    <p className="mt-3 text-sm text-[var(--cl-text-2)]">
+                      Karier tersimpan di perangkat ini (5 slot). Tidak ada
+                      karier yang hilang bila kamu menutup game.
+                    </p>
+                  </div>
+                </aside>
+              </div>
             </>
           )}
         </div>
@@ -156,7 +180,7 @@ export function GameCareerHubRoute() {
 
   return (
     <main className="cl-career">
-      <div className="cl-career-shell">
+      <div className="cl-career-shell cl-career-shell--wide">
         <CareerHub
           game={game}
           club={club}
@@ -170,6 +194,12 @@ export function GameCareerHubRoute() {
           onOpen={(messageId) => persist(markInboxRead(game, messageId))}
           onMarkAllRead={() => persist(markAllInboxRead(game))}
           onGoToMatch={() => router.push("/play?shell=1")}
+          onRecruitment={(patch: Partial<CareerRecruitment>) =>
+            persist(updateRecruitment(game, patch))
+          }
+          onFinalise={(transfer: CompletedTransfer) =>
+            persist(finaliseTransfer(game, transfer))
+          }
         />
       </div>
     </main>

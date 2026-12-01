@@ -17,8 +17,60 @@ body:has(.cl-training-root) > header {
 }
 
 .cl-training-inner {
-  max-width: 1080px;
+  max-width: 1280px;
   margin: 0 auto;
+}
+
+/* Wave B2-E — landscape-first: panel latihan kiri + rel riwayat kanan.
+   Di layar sempit (potret) kembali satu kolom. */
+.cl-training-landscape {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  margin-top: 4px;
+}
+.cl-training-main-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cl-training-main-col > .cl-training-panel:first-child {
+  margin-top: 14px;
+}
+.cl-training-rail {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cl-training-rail > .cl-training-panel {
+  margin-top: 14px;
+}
+@media (min-width: 1024px) {
+  .cl-training-landscape {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
+/* Kontrol pilih bergaya game — TETAP <select> asli (bukan div) karena
+   suite E2E menggerakkannya lewat selectOption; tampilannya disamakan
+   dengan GameSelect (tanpa panah bawaan browser). */
+.cl-training-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: #0e1512;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23a7b8ad' stroke-width='2' stroke-linecap='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 34px;
+  cursor: pointer;
+}
+.cl-training-field select:focus-visible {
+  outline: 2px solid #e7549e;
+  outline-offset: 1px;
+}
+.cl-training-field select option {
+  background: #101a15;
+  color: #f4f4f5;
 }
 
 .cl-training-eyebrow {

@@ -1,13 +1,99 @@
-// COACHLINE Phase 3 — Main menu fullscreen (INTRO-MENU).
-// Background stadion HD (CSS/SVG cinematic, bukan foto berlisensi),
-// logo COACHLINE di atas, tombol PLAY paling menonjol di tengah.
+// COACHLINE — Main menu fullscreen (Wave B2-A, FM VIDEO REBUILD).
+// Gaya FM27: judul besar + background stadion penuh, PLAY paling
+// menonjol, menu sebagai tile berikon berlabel kata penuh (tanpa
+// singkatan), tombol kecil di bawah, banner event selebar layar.
+// Landscape-first: kolom brand kiri (logo + PLAY + Continue) dan
+// grid tile kanan memakai lebar layar — bukan tumpukan pill vertikal
+// di tengah ruang hitam. Background = StadiumBackdrop (SVG original).
 // CONTINUE GAME jujur disabled bila tidak ada save — dengan alasan
 // yang ditampilkan, bukan tombol mati tanpa penjelasan. EXIT di web
 // tampil sebagai "Back to Title" (tidak pura-pura menutup aplikasi).
+// Tidak ada layar Achievements / Support & Legal di game ini, jadi
+// tombol kecil di bawah hanya memakai layar yang BENAR-BENAR ADA:
+// Tonton Pertandingan (Watch) + Mode Klasik (Legacy).
 "use client";
 
 import type { GameScreen } from "@/lib/game/screens";
 import { gameSound } from "./sound-shim";
+import StadiumBackdrop from "./StadiumBackdrop";
+
+function MenuIcon({ kind }: { kind: string }) {
+  const common = {
+    width: 26,
+    height: 26,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  switch (kind) {
+    case "new":
+      // Bola + tanda tambah: karier baru.
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 3.5 L13.8 8.2 L18.5 9 L14.8 12 L16 16.8 L12 14.2 L8 16.8 L9.2 12 L5.5 9 L10.2 8.2 Z" fill="currentColor" stroke="none" opacity="0.9" />
+        </svg>
+      );
+    case "load":
+      return (
+        <svg {...common}>
+          <path d="M3 7 a2 2 0 0 1 2-2 h4 l2 2 h8 a2 2 0 0 1 2 2 v8 a2 2 0 0 1-2 2 H5 a2 2 0 0 1-2-2 Z" />
+          <path d="M3 9 h18" />
+        </svg>
+      );
+    case "quick":
+      return (
+        <svg {...common}>
+          <path d="M13 2 L4.5 13.5 H11 L9.5 22 L19 10 H12.5 Z" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "online":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12 h18 M12 3 c-5 5.5-5 12.5 0 18 M12 3 c5 5.5 5 12.5 0 18" />
+        </svg>
+      );
+    case "settings":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="3.2" />
+          <path d="M12 2.5 v3 M12 18.5 v3 M2.5 12 h3 M18.5 12 h3 M5 5 l2.1 2.1 M16.9 16.9 L19 19 M19 5 l-2.1 2.1 M7.1 16.9 L5 19" />
+        </svg>
+      );
+    case "profile":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4.5 20 C 4.5 15.5 8 13.5 12 13.5 C 16 13.5 19.5 15.5 19.5 20" />
+        </svg>
+      );
+    case "watch":
+      return (
+        <svg {...common}>
+          <rect x="2.5" y="5" width="19" height="14" rx="2" />
+          <path d="M10 9.5 L15 12 L10 14.5 Z" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "legacy":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7 v5 l3.5 2" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+        </svg>
+      );
+  }
+}
 
 export default function MainMenu({
   onNavigate,
@@ -25,6 +111,23 @@ export default function MainMenu({
     onNavigate(screen);
   };
 
+  const tiles: {
+    id: string;
+    testId: string;
+    label: string;
+    sub: string;
+    icon: string;
+    screen: GameScreen;
+    badge?: string;
+  }[] = [
+    { id: "new", testId: "menu-new-game", label: "New Game", sub: "Mulai karier pelatih baru", icon: "new", screen: "career-wizard" },
+    { id: "load", testId: "menu-load", label: "Load Game", sub: "Buka save yang tersimpan", icon: "load", screen: "load" },
+    { id: "quick", testId: "menu-quickplay", label: "Quick Play", sub: "Langsung main lawan AI", icon: "quick", screen: "quickplay" },
+    { id: "online", testId: "menu-online", label: "Online", sub: "Draft Arena & Private Room", icon: "online", screen: "online", badge: "Segera Hadir" },
+    { id: "settings", testId: "menu-settings", label: "Settings", sub: "Grafis, suara & bahasa", icon: "settings", screen: "settings" },
+    { id: "profile", testId: "menu-profile", label: "Profile", sub: "Profil & statistik pelatih", icon: "profile", screen: "profile" },
+  ];
+
   return (
     <div
       className="cl-menu"
@@ -32,48 +135,39 @@ export default function MainMenu({
       aria-label="Main menu COACHLINE"
       data-testid="main-menu"
     >
-      {/* Background stadion cinematic (CSS murni) */}
+      {/* Background stadion penuh (SVG original) + scrim agar teks terbaca */}
       <div aria-hidden className="cl-menu-bg">
-        <div className="cl-menu-sky" />
-        <div className="cl-menu-flare cl-menu-flare-left" />
-        <div className="cl-menu-flare cl-menu-flare-right" />
-        <div className="cl-menu-floodlight cl-menu-floodlight-left" />
-        <div className="cl-menu-floodlight cl-menu-floodlight-right" />
-        <div className="cl-menu-stands" />
-        <div className="cl-menu-crowd" />
-        <div className="cl-menu-crowd-b" />
-        <div className="cl-menu-hoardings" />
-        <div className="cl-menu-pitch" />
+        <StadiumBackdrop variant="night" className="cl-menu-backdrop" />
+        <div className="cl-menu-scrim" />
       </div>
       <div aria-hidden className="cl-grain" />
       <div aria-hidden className="cl-vignette" />
 
       <div className="cl-menu-inner">
-        <header className="cl-menu-header">
-          <p className="cl-menu-eyebrow">Real Football Manager</p>
-          <h1 className="cl-menu-logo">
-            Coach<span>line</span>
-          </h1>
-          <p className="cl-menu-season">Musim 2026/27 · 7.977 pemain · 250 klub</p>
-        </header>
+        <div className="cl-menu-main">
+          {/* Kolom kiri: brand + PLAY + Continue */}
+          <div className="cl-menu-brand">
+            <p className="cl-menu-eyebrow">Real Football Manager</p>
+            <h1 className="cl-menu-logo">
+              Coach<span>line</span>
+            </h1>
+            <p className="cl-menu-season">Musim 2026/27 · 7.977 pemain · 250 klub · 13 liga</p>
 
-        <nav aria-label="Menu utama" className="cl-menu-actions">
-          <button
-            type="button"
-            className="cl-menu-play"
-            data-testid="menu-play"
-            onClick={go("modes")}
-          >
-            <span className="cl-menu-play-icon" aria-hidden>
-              ▶
-            </span>
-            PLAY
-          </button>
-
-          <div className="cl-menu-grid">
             <button
               type="button"
-              className="cl-menu-btn"
+              className="cl-menu-play"
+              data-testid="menu-play"
+              onClick={go("modes")}
+            >
+              <span className="cl-menu-play-icon" aria-hidden>
+                ▶
+              </span>
+              PLAY
+            </button>
+
+            <button
+              type="button"
+              className="cl-menu-continue"
               data-testid="menu-continue"
               disabled={!hasSave}
               aria-disabled={!hasSave}
@@ -84,7 +178,7 @@ export default function MainMenu({
               }
               onClick={go("career-hub")}
             >
-              Continue Game
+              <span className="cl-menu-continue-label">Continue Game</span>
               {hasSave && saveSummary ? (
                 <span className="cl-menu-btn-sub">{saveSummary}</span>
               ) : null}
@@ -94,74 +188,88 @@ export default function MainMenu({
                 Belum ada save — mulai New Game dulu untuk melanjutkan karier.
               </p>
             ) : null}
-
-            <button
-              type="button"
-              className="cl-menu-btn"
-              data-testid="menu-new-game"
-              onClick={go("career-wizard")}
-            >
-              New Game
-            </button>
-            <button
-              type="button"
-              className="cl-menu-btn"
-              data-testid="menu-load"
-              onClick={go("load")}
-            >
-              Load Game
-            </button>
-            <button
-              type="button"
-              className="cl-menu-btn"
-              data-testid="menu-quickplay"
-              onClick={go("quickplay")}
-            >
-              Quick Play
-            </button>
-            <button
-              type="button"
-              className="cl-menu-btn"
-              data-testid="menu-online"
-              onClick={go("online")}
-            >
-              Online
-              <span className="cl-menu-btn-badge">Segera Hadir</span>
-            </button>
-            <button
-              type="button"
-              className="cl-menu-btn"
-              data-testid="menu-settings"
-              onClick={go("settings")}
-            >
-              Settings
-            </button>
-            <button
-              type="button"
-              className="cl-menu-btn"
-              data-testid="menu-profile"
-              onClick={go("profile")}
-            >
-              Profile
-            </button>
-            <button
-              type="button"
-              className="cl-menu-btn cl-menu-btn-quiet"
-              data-testid="menu-exit"
-              onClick={() => {
-                gameSound.playBack();
-                onNavigate("title");
-              }}
-            >
-              Back to Title
-            </button>
           </div>
-        </nav>
 
-        <p className="cl-menu-foot">
-          Bukan tiruan Football Manager · Data pemain hasil riset manual
-          2026/27
-        </p>
+          {/* Kolom kanan: tile menu berikon, label kata penuh */}
+          <nav aria-label="Menu utama" className="cl-menu-tiles">
+            {tiles.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className="cl-menu-tile"
+                data-testid={t.testId}
+                onClick={go(t.screen)}
+              >
+                <span className="cl-menu-tile-icon" aria-hidden>
+                  <MenuIcon kind={t.icon} />
+                </span>
+                <span className="cl-menu-tile-text">
+                  <span className="cl-menu-tile-label">
+                    {t.label}
+                    {t.badge ? (
+                      <span className="cl-menu-btn-badge">{t.badge}</span>
+                    ) : null}
+                  </span>
+                  <span className="cl-menu-tile-sub">{t.sub}</span>
+                </span>
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        {/* Banner event selebar layar */}
+        <div className="cl-menu-banner" role="region" aria-label="Musim baru">
+          <div className="cl-menu-banner-text">
+            <p className="cl-menu-banner-title">Musim 2026/27 telah dimulai</p>
+            <p className="cl-menu-banner-sub">
+              13 liga · 250 klub · 7.977 pemain — pilih klubmu dan bangun dinasti.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="cl-menu-banner-cta"
+            data-testid="menu-banner-new-game"
+            onClick={go("career-wizard")}
+          >
+            Mulai Karier Baru →
+          </button>
+        </div>
+
+        {/* Tombol kecil di bawah (hanya layar yang benar-benar ada) */}
+        <div className="cl-menu-util">
+          <button
+            type="button"
+            className="cl-menu-util-btn"
+            data-testid="menu-watch"
+            onClick={go("watch")}
+          >
+            <MenuIcon kind="watch" />
+            Tonton Pertandingan
+          </button>
+          <button
+            type="button"
+            className="cl-menu-util-btn"
+            data-testid="menu-legacy"
+            onClick={go("legacy")}
+          >
+            <MenuIcon kind="legacy" />
+            Mode Klasik
+          </button>
+          <button
+            type="button"
+            className="cl-menu-util-btn cl-menu-btn-quiet"
+            data-testid="menu-exit"
+            onClick={() => {
+              gameSound.playBack();
+              onNavigate("title");
+            }}
+          >
+            Back to Title
+          </button>
+          <p className="cl-menu-foot">
+            Data pemain hasil riset manual 2026/27
+          </p>
+        </div>
       </div>
     </div>
   );

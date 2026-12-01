@@ -25,10 +25,24 @@ import {
   tablePosition,
   type ChallengeGame,
   type ChallengeScenarioId,
+  type ChallengeScenarioMeta,
   type ChallengeSlotSummary,
 } from "@/lib/game/challenge-store";
 import { getLeagues, loadLeague } from "@/lib/data/loader";
 import type { Club, League, Player } from "@/lib/data/types";
+import { GameSelect } from "@/components/game/ui-kit";
+
+/** Gradien ilustrasi per skenario (original, bukan aset game lain). */
+const SCENARIO_ART: Record<string, string> = {
+  "avoid-relegation": "linear-gradient(135deg, #7f1d1d, #dc2626 55%, #fca5a5)",
+  "injury-crisis": "linear-gradient(135deg, #78350f, #d97706 55%, #fcd34d)",
+  "win-league": "linear-gradient(135deg, #14532d, #16a34a 55%, #86efac)",
+  "underdog-champion": "linear-gradient(135deg, #4c1d95, #8b5cf6 55%, #c4b5fd)",
+  "financial-crisis": "linear-gradient(135deg, #1f2937, #6b7280 55%, #d1d5db)",
+  "clean-sheet-streak": "linear-gradient(135deg, #134e4a, #0d9488 55%, #5eead4)",
+  "top-scorer-race": "linear-gradient(135deg, #7c2d12, #ea580c 55%, #fdba74)",
+  comeback: "linear-gradient(135deg, #1e3a8a, #2563eb 55%, #93c5fd)",
+};
 
 interface LeagueData {
   league: League;
@@ -165,7 +179,7 @@ export default function ChallengeScreen() {
     );
     return (
       <div className="cl-challenge-root" data-testid="challenge-screen">
-        <div className="cl-challenge-inner" data-testid="challenge-hub">
+        <div className="cl-challenge-inner cl-challenge-inner-wide" data-testid="challenge-hub">
           <p className="cl-challenge-eyebrow">Challenge · {active.leagueName}</p>
           <h1 className="cl-challenge-title">
             {getScenarioMeta(active.scenarioId).title}
@@ -281,6 +295,7 @@ export default function ChallengeScreen() {
             GAME.
           </p>
 
+          <div className="cl-challenge-hub-grid">
           <section className="cl-challenge-panel">
             <h2>Hasil Lagamu</h2>
             {userResults.length === 0 ? (
@@ -343,16 +358,17 @@ export default function ChallengeScreen() {
               ))}
             </ul>
           </section>
+          </div>
         </div>
       </div>
     );
   }
 
   /* ----------------------------- DETAIL ----------------------------- */
-  if (meta) {
-    return (
-      <div className="cl-challenge-root" data-testid="challenge-screen">
-        <div className="cl-challenge-inner" data-testid="challenge-detail">
+  // Panel detail ditampilkan DI SAMPING daftar (landscape), bukan menggantikannya.
+  const detailPanel = meta ? (
+    <div className="cl-challenge-detail" data-testid="challenge-detail">
+      <div className="cl-challenge-detail-inner">
           <p className="cl-challenge-eyebrow">Challenge · Skenario</p>
           <h1 className="cl-challenge-title">{meta.title}</h1>
           <p className="cl-challenge-subtitle">{meta.tagline}</p>
@@ -362,20 +378,18 @@ export default function ChallengeScreen() {
             {meta.rounds} pekan tersisa · Aturan klub: {meta.clubRule}
           </p>
 
-          <label className="cl-challenge-field">
-            <span>Liga</span>
-            <select
-              data-testid="challenge-league-select"
+          <div className="cl-challenge-field">
+            <GameSelect
+              label="Liga"
+              options={leagues.map((l) => ({
+                value: l.id,
+                label: `${l.name} (${l.country})`,
+              }))}
               value={leagueId}
-              onChange={(e) => setLeagueId(e.target.value)}
-            >
-              {leagues.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name} ({l.country})
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={setLeagueId}
+              testId="challenge-league-select"
+            />
+          </div>
 
           <section className="cl-challenge-panel">
             <h2>Klubmu (dipilih otomatis dari data nyata)</h2>
@@ -431,13 +445,81 @@ export default function ChallengeScreen() {
           </p>
         </div>
       </div>
+  ) : null;
+
+  /** Kartu skenario berilustrasi: target jelas + progres tersimpan. */
+  const scenarioCard = (s: ChallengeScenarioMeta) => {
+    const slot = slots.find((x) => x.scenarioId === s.id);
+    const target = s.objectives[0]?.text ?? "";
+    return (
+      <article
+        key={s.id}
+        className={`cl-challenge-card ${meta?.id === s.id ? "is-selected" : ""}`}
+        data-testid={`challenge-scenario-${s.id}`}
+      >
+        <span
+          className="cl-challenge-art"
+          style={{
+            background:
+              SCENARIO_ART[s.id] ??
+              "linear-gradient(135deg, #14532d, #16a34a 55%, #86efac)",
+          }}
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 120 48" className="cl-challenge-art-svg">
+            <circle cx="96" cy="24" r="16" fill="#ffffff" opacity="0.92" />
+            <polygon points="96,17 102,21 100,28 92,28 90,21" fill="#111827" />
+            <line x1="8" y1="40" x2="60" y2="40" stroke="#ffffff" strokeWidth="2" opacity="0.7" />
+            <line x1="8" y1="33" x2="44" y2="33" stroke="#ffffff" strokeWidth="2" opacity="0.45" />
+          </svg>
+          <span className="cl-challenge-art-tag">
+            {DIFFICULTY_LABEL[s.difficulty]}
+          </span>
+        </span>
+        <p className="cl-challenge-card-eyebrow">
+          {DIFFICULTY_LABEL[s.difficulty]} · {s.rounds} pekan
+        </p>
+        <h2>{s.title}</h2>
+        <p>{s.tagline}</p>
+        <p className="cl-challenge-card-desc">{s.desc}</p>
+        <p className="cl-challenge-target">
+          <strong>Target:</strong> {target}
+        </p>
+        <p className="cl-challenge-progress">
+          {slot
+            ? `Tersimpan · Pekan ${slot.roundPlayed}/${slot.roundsTotal} · ${
+                slot.status === "active"
+                  ? "Berjalan"
+                  : slot.status === "won"
+                    ? "MENANG"
+                    : "GAGAL"
+              }`
+            : "Belum dimulai"}
+        </p>
+        <ul className="cl-challenge-obj-list">
+          {s.objectives.map((o) => (
+            <li key={o.id}>
+              <span className="cl-challenge-obj-check">○</span>
+              <span>{o.text}</span>
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          className="cl-btn-primary"
+          data-testid={`challenge-open-${s.id}`}
+          onClick={() => setScenarioId(s.id)}
+        >
+          Pilih Skenario
+        </button>
+      </article>
     );
-  }
+  };
 
   /* ------------------------------ LIST ------------------------------ */
   return (
     <div className="cl-challenge-root" data-testid="challenge-screen">
-      <div className="cl-challenge-inner" data-testid="challenge-list">
+      <div className="cl-challenge-inner cl-challenge-inner-wide" data-testid="challenge-list">
         <p className="cl-challenge-eyebrow">COACHLINE · Challenge Mode</p>
         <h1 className="cl-challenge-title">Challenge</h1>
         <p className="cl-challenge-subtitle">
@@ -477,58 +559,48 @@ export default function ChallengeScreen() {
           </section>
         )}
 
-        <div className="cl-challenge-grid">
-          {CHALLENGE_SCENARIOS.map((s) => (
-            <article
-              key={s.id}
-              className="cl-challenge-card"
-              data-testid={`challenge-scenario-${s.id}`}
-            >
-              <p className="cl-challenge-card-eyebrow">
-                {DIFFICULTY_LABEL[s.difficulty]} · {s.rounds} pekan
-              </p>
-              <h2>{s.title}</h2>
-              <p>{s.tagline}</p>
-              <p className="cl-challenge-card-desc">{s.desc}</p>
-              <ul className="cl-challenge-obj-list">
-                {s.objectives.map((o) => (
-                  <li key={o.id}>
-                    <span className="cl-challenge-obj-check">○</span>
-                    <span>{o.text}</span>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                className="cl-btn-primary"
-                data-testid={`challenge-open-${s.id}`}
-                onClick={() => setScenarioId(s.id)}
-              >
-                Pilih Skenario
-              </button>
-            </article>
-          ))}
-        </div>
+        {meta ? (
+          <div className="cl-challenge-split">
+            <div className="cl-challenge-split-list">
+              <div className="cl-challenge-grid cl-challenge-grid-1col">
+                {CHALLENGE_SCENARIOS.map((s) => scenarioCard(s))}
+              </div>
+            </div>
+            {detailPanel}
+          </div>
+        ) : (
+          <>
+            <div className="cl-challenge-grid">
+              {CHALLENGE_SCENARIOS.map((s) => scenarioCard(s))}
+            </div>
 
-        <h2 className="cl-challenge-section-title">Segera Hadir</h2>
-        <p className="cl-challenge-subtitle">
-          Skenario di bawah ini belum bisa dimainkan — alasannya jujur, bukan
-          tombol palsu.
-        </p>
-        <div className="cl-challenge-grid">
-          {COMING_SOON_SCENARIOS.map((s) => (
-            <article
-              key={s.id}
-              className="cl-challenge-card is-soon"
-              data-testid={`challenge-comingsoon-${s.id}`}
-            >
-              <p className="cl-challenge-card-eyebrow">Segera Hadir</p>
-              <h2>{s.title}</h2>
-              <p>{s.tagline}</p>
-              <p className="cl-challenge-card-desc">{s.reason}</p>
-            </article>
-          ))}
-        </div>
+            <h2 className="cl-challenge-section-title">Segera Hadir</h2>
+            <p className="cl-challenge-subtitle">
+              Skenario di bawah ini belum bisa dimainkan — alasannya jujur, bukan
+              tombol palsu.
+            </p>
+            <div className="cl-challenge-grid">
+              {COMING_SOON_SCENARIOS.map((s) => (
+                <article
+                  key={s.id}
+                  className="cl-challenge-card is-soon"
+                  data-testid={`challenge-comingsoon-${s.id}`}
+                >
+                  <span
+                    className="cl-challenge-art is-soon-art"
+                    aria-hidden="true"
+                  >
+                    <span className="cl-challenge-art-tag">Segera Hadir</span>
+                  </span>
+                  <p className="cl-challenge-card-eyebrow">Segera Hadir</p>
+                  <h2>{s.title}</h2>
+                  <p>{s.tagline}</p>
+                  <p className="cl-challenge-card-desc">{s.reason}</p>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

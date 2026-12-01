@@ -40,6 +40,7 @@ import {
   type MyClubDraft,
   type MyClubSquadPlayer,
 } from "@/lib/game/myclub-store";
+import { GameSelect, GameStepper } from "@/components/game/ui-kit";
 import { ClubCrestSvg, KitPreview } from "./ClubCrest";
 import "./myclub.css";
 
@@ -261,27 +262,19 @@ export default function MyClubWizard() {
           Langkah {step + 1} dari {MYCLUB_STEPS.length}: {MYCLUB_STEPS[step]}
         </p>
 
-        <div className="cl-myclub-stepper mt-5" role="tablist" aria-label="Langkah wizard">
-          {MYCLUB_STEPS.map((label, i) => (
-            <button
-              key={label}
-              type="button"
-              role="tab"
-              aria-selected={step === i}
-              className="cl-myclub-step"
-              data-active={step === i}
-              data-done={visited.includes(i) && i < step}
-              onClick={() => goTo(i)}
-            >
-              <span className="num">{i + 1}</span>
-              {label}
-            </button>
-          ))}
+        <div className="mt-5">
+          <GameStepper
+            steps={MYCLUB_STEPS}
+            current={step}
+            visited={visited}
+            onJump={goTo}
+            testId="myclub-stepper"
+          />
         </div>
 
         {loadError && (
           <div className="cl-myclub-notice mt-4" role="alert">
-            Data liga gagal dimuat: {loadError} Jalankan &quot;npm run data:split&quot; lalu muat ulang.
+            Data liga gagal dimuat: {loadError} Coba muat ulang halaman.
           </div>
         )}
         {stepError && (
@@ -781,30 +774,24 @@ export default function MyClubWizard() {
                 />
               </div>
               <div>
-                <label className={labelCls} htmlFor="manager-nation">Kewarganegaraan</label>
-                <select
-                  id="manager-nation"
-                  className="cl-input w-full"
+                <GameSelect
+                  label="Kewarganegaraan"
                   value={draft.manager?.nationality ?? "Indonesia"}
-                  onChange={(e) => patchManager({ nationality: e.target.value })}
-                >
-                  {COUNTRIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                  testId="manager-nation"
+                  options={COUNTRIES.map((c) => ({ value: c, label: c }))}
+                  onChange={(v) => patchManager({ nationality: v })}
+                />
               </div>
               <div>
-                <label className={labelCls} htmlFor="manager-license">Lisensi kepelatihan</label>
-                <select
-                  id="manager-license"
-                  className="cl-input w-full"
+                <GameSelect
+                  label="Lisensi kepelatihan"
                   value={draft.manager?.license ?? "Tanpa Lisensi"}
-                  onChange={(e) => patchManager({ license: e.target.value as NonNullable<MyClubDraft["manager"]>["license"] })}
-                >
-                  {LICENSES.map((l) => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
-                </select>
+                  testId="manager-license"
+                  options={LICENSES.map((l) => ({ value: l, label: l }))}
+                  onChange={(v) =>
+                    patchManager({ license: v as NonNullable<MyClubDraft["manager"]>["license"] })
+                  }
+                />
               </div>
             </div>
           )}
@@ -865,9 +852,8 @@ export default function MyClubWizard() {
                 ))}
               </dl>
               <p className="mt-4 text-sm text-[var(--cl-text-2)]">
-                Pilih slot penyimpanan (5 slot). Klub tersimpan di perangkat ini
-                dengan key baru <code>coachline:game:myclub:*</code> — save lama
-                tidak terganggu.
+                Pilih slot penyimpanan (5 slot). Klub tersimpan di perangkat
+                ini — save lama tidak terganggu.
               </p>
               <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Slot penyimpanan">
                 {[1, 2, 3, 4, 5].map((n) => (

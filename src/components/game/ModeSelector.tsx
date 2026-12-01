@@ -1,19 +1,23 @@
-// COACHLINE Phase 3 — Mode selector horizontal (INTRO-MENU + INTEGRATE-A).
-// Panels/carousel: bisa digeser (scroll/drag), tombol panah, keyboard
-// (←/→/Enter). 9 mode, tiap mode artwork CSS/SVG original + judul +
-// deskripsi + info singkat. Semua 9 mode kini membuka layar NYATA di
-// dalam shell (INTEGRATE-A F3): Manager Career, Player Career, My Club,
-// Quick Play, Online (Draft Arena lokal + Private Room; vs pemain nyata
-// tetap jujur "Segera Hadir — Butuh Server" DI DALAM layar online),
-// Challenge, Training, Watch, Legends. Mode yang belum dibangun di
-// gelombang ini tampil JUJUR "Segera Hadir" dan TIDAK bisa diklik masuk
-// — saat ini tidak ada mode seperti itu lagi; cabang itu dipertahankan
-// sebagai pengaman bila satu mode dimatikan lagi.
+// COACHLINE — Mode selector (Wave B2-A, FM VIDEO REBUILD).
+// SEMUA 9 mode tampil sekaligus dalam grid landscape (5 + 4) —
+// BUKAN carousel yang terpotong di kanan (cacat audit: "Training"
+// hanya sebagian, scrollbar abu-abu, ruang hitam besar). Semua kartu
+// terlihat sekaligus, jadi tidak ada paginasi yang menyembunyikan
+// mode dan tidak ada scroll horizontal. Tiap kartu berilustrasi
+// (ModeArt SVG original) + label kata penuh — TANPA warna flat,
+// TANPA singkatan 2 huruf "MC/PC/MY/QP/ON/CH", TANPA pola titik.
+// Teks kartu membungkus penuh (tidak terpotong "Skuad Historis ·").
+// Petunjuk abu-abu lama diganti chip tombol keyboard bergaya game.
+// Navigasi: klik pilih, klik ganda / Enter masuk, panah ← → ±1,
+// ↑ ↓ lompat satu baris (5 kolom).
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { GameScreen } from "@/lib/game/screens";
+import { joinWithSpaces } from "@/lib/game/format";
+import { GameButton } from "@/components/game/ui-kit";
 import { gameSound } from "./sound-shim";
+import ModeArt from "./ModeArt";
 
 export type GameModeId =
   | "manager-career"
@@ -34,12 +38,8 @@ export interface GameMode {
   info: string;
   /** Screen tujuan bila mode sudah tersedia. */
   target: GameScreen;
-  /** true = bisa dimainkan sekarang; false = "Segera Hadir — Gelombang 2". */
+  /** true = bisa dimainkan sekarang; false = "Segera Hadir". */
   available: boolean;
-  /** Gradient artwork (CSS murni, identitas Touchline). */
-  art: string;
-  /** Monogram lencana (bukan emoji — standar fotorealistik: tanpa ikon kartun). */
-  monogram: string;
 }
 
 export const GAME_MODES: readonly GameMode[] = [
@@ -52,8 +52,6 @@ export const GAME_MODES: readonly GameMode[] = [
     info: "Wizard 13 langkah · 250 klub · 13 liga",
     target: "career-wizard",
     available: true,
-    art: "linear-gradient(150deg,#0c612c,#22b45c 55%,#0a2e1a)",
-    monogram: "MC",
   },
   {
     id: "player-career",
@@ -64,8 +62,6 @@ export const GAME_MODES: readonly GameMode[] = [
     info: "Creator 3D · Latihan · Transfer · Timnas",
     target: "player-career",
     available: true,
-    art: "linear-gradient(150deg,#123a5c,#2f7fc4 55%,#0a1a2e)",
-    monogram: "PC",
   },
   {
     id: "myclub",
@@ -76,8 +72,6 @@ export const GAME_MODES: readonly GameMode[] = [
     info: "Wizard 10 langkah · Logo original · Stadion sendiri · Club Hub",
     target: "myclub",
     available: true,
-    art: "linear-gradient(150deg,#4a2c12,#c47f2f 55%,#241203)",
-    monogram: "MY",
   },
   {
     id: "quickplay",
@@ -88,8 +82,6 @@ export const GAME_MODES: readonly GameMode[] = [
     info: "Engine live · AI lawan · 4x speed",
     target: "quickplay",
     available: true,
-    art: "linear-gradient(150deg,#0c5c46,#1fb98a 55%,#062b21)",
-    monogram: "QP",
   },
   {
     id: "online",
@@ -100,8 +92,6 @@ export const GAME_MODES: readonly GameMode[] = [
     info: "Draft Arena lokal bisa dimainkan · Vs pemain nyata: Segera Hadir (butuh server)",
     target: "online",
     available: true,
-    art: "linear-gradient(150deg,#3a2c5c,#7c5cc4 55%,#170f2e)",
-    monogram: "ON",
   },
   {
     id: "challenge",
@@ -109,11 +99,9 @@ export const GAME_MODES: readonly GameMode[] = [
     tagline: "Avoid Relegation · Underdog · World Cup",
     description:
       "Skenario menantang: selamat dari degradasi, krisis cedera, menangkan liga sebagai underdog, atau bawa timnas juara dunia.",
-    info: "Gelombang 2 · 5 skenario bisa dimainkan",
+    info: "5 skenario bisa dimainkan",
     target: "challenge",
     available: true,
-    art: "linear-gradient(150deg,#5c1212,#c42f2f 55%,#2e0505)",
-    monogram: "CH",
   },
   {
     id: "training",
@@ -121,11 +109,9 @@ export const GAME_MODES: readonly GameMode[] = [
     tagline: "Shooting · Free Kick · Penalty",
     description:
       "Asah kemampuan: latihan individu/tim/taktik, tembakan, tendangan bebas, penalti, dan latihan kiper.",
-    info: "Gelombang 2 · Latihan mengubah atribut",
+    info: "Latihan mengubah atribut",
     target: "training",
     available: true,
-    art: "linear-gradient(150deg,#5c4a12,#c4a72f 55%,#2e2505)",
-    monogram: "TR",
   },
   {
     id: "watch",
@@ -136,8 +122,6 @@ export const GAME_MODES: readonly GameMode[] = [
     info: "Replay + highlights + statistik dari laga tersimpan",
     target: "watch",
     available: true,
-    art: "linear-gradient(150deg,#12283a,#3a6f8f 55%,#071420)",
-    monogram: "WM",
   },
   {
     id: "legends",
@@ -148,10 +132,11 @@ export const GAME_MODES: readonly GameMode[] = [
     info: "63 legenda · 10 skuad historis · Classic Match playable",
     target: "legends",
     available: true,
-    art: "linear-gradient(150deg,#5c4a12,#d4af37 55%,#2e2505)",
-    monogram: "LG",
   },
 ] as const;
+
+/** Kolom grid — dipakai keyboard ↑/↓ untuk lompat satu baris. */
+const MODE_COLUMNS = 5;
 
 export default function ModeSelector({
   onNavigate,
@@ -159,24 +144,11 @@ export default function ModeSelector({
   onNavigate: (screen: GameScreen) => void;
 }) {
   const [selected, setSelected] = useState(0);
-  const trackRef = useRef<HTMLDivElement>(null);
   const mode = GAME_MODES[selected];
 
-  const scrollTo = useCallback((index: number) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const card = track.children[index] as HTMLElement | undefined;
-    card?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  const select = useCallback((index: number) => {
+    setSelected(Math.max(0, Math.min(GAME_MODES.length - 1, index)));
   }, []);
-
-  const select = useCallback(
-    (index: number) => {
-      const clamped = Math.max(0, Math.min(GAME_MODES.length - 1, index));
-      setSelected(clamped);
-      scrollTo(clamped);
-    },
-    [scrollTo],
-  );
 
   const activate = useCallback(
     (m: GameMode) => {
@@ -200,6 +172,12 @@ export default function ModeSelector({
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
         select(selected - 1);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        select(selected + MODE_COLUMNS);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        select(selected - MODE_COLUMNS);
       } else if (e.key === "Enter") {
         e.preventDefault();
         activate(GAME_MODES[selected]);
@@ -217,101 +195,108 @@ export default function ModeSelector({
       data-testid="mode-selector"
     >
       <header className="cl-modes-header">
-        <p className="cl-modes-eyebrow">Pilih Mode</p>
-        <h2 className="cl-modes-title">Mau main apa hari ini?</h2>
-        <p className="cl-modes-hint">
-          Geser, pakai panah ← →, atau tombol di bawah.
-        </p>
+        <div className="cl-modes-heading">
+          <p className="cl-modes-eyebrow">Pilih Mode</p>
+          <h2 className="cl-modes-title">Mau main apa hari ini?</h2>
+        </div>
+        <div className="cl-modes-steppers">
+          <button
+            type="button"
+            className="cl-modes-step"
+            data-testid="modes-prev"
+            aria-label="Mode sebelumnya"
+            disabled={selected === 0}
+            onClick={() => {
+              gameSound.playClick();
+              select(selected - 1);
+            }}
+          >
+            ‹ Sebelumnya
+          </button>
+          <p className="cl-modes-hints" aria-label="Cara memilih mode">
+            <span className="cl-modes-kbd">←</span>
+            <span className="cl-modes-kbd">→</span>
+            <span className="cl-modes-hint-text">Pilih</span>
+            <span className="cl-modes-kbd">Enter</span>
+            <span className="cl-modes-hint-text">Masuk</span>
+          </p>
+          <button
+            type="button"
+            className="cl-modes-step"
+            data-testid="modes-next"
+            aria-label="Mode berikutnya"
+            disabled={selected === GAME_MODES.length - 1}
+            onClick={() => {
+              gameSound.playClick();
+              select(selected + 1);
+            }}
+          >
+            Berikutnya ›
+          </button>
+        </div>
       </header>
 
-      <div className="cl-modes-carousel">
-        <button
-          type="button"
-          className="cl-modes-arrow"
-          data-testid="modes-prev"
-          aria-label="Mode sebelumnya"
-          disabled={selected === 0}
-          onClick={() => {
-            gameSound.playClick();
-            select(selected - 1);
-          }}
-        >
-          ‹
-        </button>
-
-        <div
-          ref={trackRef}
-          className="cl-modes-track"
-          role="listbox"
-          aria-label="Mode permainan"
-          aria-activedescendant={`mode-${mode.id}`}
-        >
-          {GAME_MODES.map((m, i) => (
-            <button
-              key={m.id}
-              type="button"
-              role="option"
-              id={`mode-${m.id}`}
-              aria-selected={i === selected}
-              data-testid={`mode-${m.id}`}
-              data-available={m.available}
-              className={`cl-mode-card ${i === selected ? "cl-mode-card-active" : ""}`}
-              style={{ background: m.art }}
-              onClick={() => {
-                setSelected(i);
-                gameSound.playClick();
-              }}
-              onDoubleClick={() => activate(m)}
-            >
-              <span className="cl-mode-card-icon" aria-hidden>
-                {m.monogram}
-              </span>
+      {/* Grid semua mode — 9 kartu sekaligus, tanpa carousel terpotong */}
+      <div
+        className="cl-modes-grid"
+        role="listbox"
+        aria-label="Mode permainan"
+        aria-activedescendant={`mode-${mode.id}`}
+      >
+        {GAME_MODES.map((m, i) => (
+          <button
+            key={m.id}
+            type="button"
+            role="option"
+            id={`mode-${m.id}`}
+            aria-selected={i === selected}
+            data-testid={`mode-${m.id}`}
+            data-available={m.available}
+            className={`cl-mode-card ${i === selected ? "cl-mode-card-active" : ""}`}
+            onClick={() => {
+              setSelected(i);
+              gameSound.playClick();
+            }}
+            onDoubleClick={() => activate(m)}
+          >
+            <span className="cl-mode-card-art" aria-hidden>
+              <ModeArt id={m.id} />
+            </span>
+            <span className="cl-mode-card-body">
               <span className="cl-mode-card-title">{m.title}</span>
               <span className="cl-mode-card-tagline">{m.tagline}</span>
               {!m.available ? (
-                <span className="cl-mode-card-badge">Segera Hadir · Gel. 2</span>
+                <span className="cl-mode-card-badge">Segera Hadir</span>
               ) : (
                 <span className="cl-mode-card-badge cl-mode-card-badge-live">
                   Main Sekarang
                 </span>
               )}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          className="cl-modes-arrow"
-          data-testid="modes-next"
-          aria-label="Mode berikutnya"
-          disabled={selected === GAME_MODES.length - 1}
-          onClick={() => {
-            gameSound.playClick();
-            select(selected + 1);
-          }}
-        >
-          ›
-        </button>
+            </span>
+          </button>
+        ))}
       </div>
 
-      {/* Panel detail mode terpilih */}
+      {/* Action Bar bawah (gaya FM): detail mode terpilih + tombol masuk */}
       <section
         className="cl-modes-detail"
         aria-live="polite"
         data-testid="mode-detail"
       >
-        <h3>{mode.title}</h3>
-        <p className="cl-modes-detail-desc">{mode.description}</p>
-        <p className="cl-modes-detail-info">{mode.info}</p>
+        <div className="cl-modes-detail-text">
+          <h3>{mode.title}</h3>
+          <p className="cl-modes-detail-desc">{mode.description}</p>
+          <p className="cl-modes-detail-info">{mode.info}</p>
+        </div>
         {mode.available ? (
-          <button
-            type="button"
-            className="cl-modes-enter"
+          <GameButton
+            variant="primary"
+            size="lg"
             data-testid="mode-enter"
             onClick={() => activate(mode)}
           >
-            Masuk {mode.title} →
-          </button>
+            {joinWithSpaces("Masuk", mode.title, "→")}
+          </GameButton>
         ) : (
           <p className="cl-modes-coming" data-testid="mode-coming-soon">
             Segera Hadir — mode ini belum dibangun; tidak ada layar kosong
@@ -320,11 +305,14 @@ export default function ModeSelector({
         )}
       </section>
 
-      <div className="cl-modes-dots" aria-hidden>
+      <div className="cl-modes-dots" role="group" aria-label="Pilih mode">
         {GAME_MODES.map((m, i) => (
-          <span
+          <button
             key={m.id}
+            type="button"
             className={i === selected ? "cl-modes-dot-active" : ""}
+            aria-label={joinWithSpaces("Pilih", m.title)}
+            aria-pressed={i === selected}
             onClick={() => select(i)}
           />
         ))}
