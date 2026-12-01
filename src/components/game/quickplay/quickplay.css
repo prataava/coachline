@@ -48,13 +48,16 @@
 .qp-select, .qp-input { border: 1px solid #3f3f46; border-radius: 10px; background: #101312; color: #f4f4f5; padding: 10px 12px; font-size: 14px; }
 .qp-input { flex: 1; }
 .qp-picked { margin-top: 12px; border-radius: 10px; background: rgba(22, 163, 74, 0.2); padding: 10px 12px; font-size: 14px; font-weight: 700; }
-.qp-clubs { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-.qp-club { display: flex; align-items: center; gap: 10px; width: 100%; border: 1px solid #3f3f46; border-radius: 10px; background: #101312; padding: 10px 12px; text-align: left; font-size: 14px; color: #e4e4e7; cursor: pointer; position: relative; overflow: hidden; }
+.qp-clubs { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.qp-club { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; border: 1px solid #3f3f46; border-radius: 10px; background: #101312; padding: 10px 12px 10px 16px; text-align: left; font-size: 14px; color: #e4e4e7; cursor: pointer; position: relative; overflow: hidden; }
 .qp-club:hover { border-color: #52525b; }
 .qp-club-active { border-color: #22c55e; background: rgba(22, 163, 74, 0.18); font-weight: 800; color: #fff; }
 .qp-club-strip { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
-.qp-club-name { font-weight: 700; }
-.qp-club .qp-muted { display: block; }
+.qp-club-crest { flex: none; display: flex; align-items: center; }
+.qp-club-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.qp-club-name { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qp-club-meta { display: block; font-size: 12px; color: #a1a1aa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 700px) { .qp-clubs { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); } }
 .qp-pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; }
 .qp-muted { display: block; font-size: 12px; color: #a1a1aa; }
 .qp-xi { font-weight: 800; font-size: 14px; margin: 10px 0 0; }

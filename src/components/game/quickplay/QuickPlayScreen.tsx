@@ -984,17 +984,22 @@ function ClubPicker({
                   style={{ background: colours.primary }}
                   aria-hidden="true"
                 />
-                <ClubCrest
-                  name={c.name}
-                  primary={colours.primary}
-                  secondary={colours.secondary}
-                  shape={style.shape}
-                  pattern={style.pattern}
-                  size={40}
-                />
-                <span className="qp-club-name">{c.name}</span>
-                <span className="qp-muted">{c.stadium}</span>
-                <span className="qp-muted">{leagueName(c.leagueId)}</span>
+                <span className="qp-club-crest">
+                  <ClubCrest
+                    name={c.name}
+                    primary={colours.primary}
+                    secondary={colours.secondary}
+                    shape={style.shape}
+                    pattern={style.pattern}
+                    size={40}
+                  />
+                </span>
+                <span className="qp-club-text">
+                  <span className="qp-club-name">{c.name}</span>
+                  <span className="qp-club-meta">
+                    {joinWithSeparator(" · ", c.stadium, leagueName(c.leagueId))}
+                  </span>
+                </span>
               </button>
             </li>
           );
