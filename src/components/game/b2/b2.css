@@ -1,0 +1,423 @@
+/* COACHLINE — Wave B2-E (FM VIDEO REBUILD).
+   Gaya bersama layar Skuad / Profil / Latihan / Scouting: landscape-first,
+   tabel lebar ala FM, badge posisi, kalender latihan 7 kolom, tile sesi
+   berwarna (V01: Passing biru, Build Up hijau, Recovery merah, Free Kicks
+   ungu, Match kuning). Token --cl-* dari globals.css. */
+
+/* --- Kerangka landscape: konten lebar, panel kanan tetap --- */
+.b2-wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1440px;
+  padding: 16px 20px 32px;
+}
+.b2-landscape {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .b2-landscape {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  .b2-landscape-wide {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+.b2-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.b2-card {
+  border: 1px solid var(--cl-line, rgba(255, 255, 255, 0.12));
+  border-radius: 16px;
+  background: var(--cl-surface, rgba(255, 255, 255, 0.04));
+  padding: 16px;
+}
+.b2-card h2 {
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+}
+.b2-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cl-pitch-bright, #4ade80);
+}
+.b2-title {
+  font-size: clamp(26px, 3.4vw, 40px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: #fff;
+}
+.b2-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--cl-text-2, #a7b8ad);
+}
+
+/* --- Tabel lebar FM --- */
+.b2-table-scroll {
+  overflow-x: auto;
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+table.b2-table {
+  width: 100%;
+  min-width: 880px;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+.b2-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cl-text-2, #a7b8ad);
+  background: var(--cl-surface, #101a15);
+  border-bottom: 1px solid var(--cl-line-strong, rgba(255, 255, 255, 0.2));
+  white-space: nowrap;
+}
+.b2-table tbody td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+  vertical-align: middle;
+  white-space: nowrap;
+  color: var(--cl-text, #e8f0ea);
+}
+.b2-table tbody tr {
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.b2-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.b2-table tbody tr[data-selected="true"] {
+  background: rgba(139, 92, 246, 0.14);
+}
+.b2-table tbody tr[data-injured="true"] {
+  opacity: 0.75;
+}
+.b2-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.b2-ovr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: #16a34a;
+  color: #fff;
+  font-weight: 900;
+  font-size: 13px;
+}
+.b2-ovr[data-tier="mid"] { background: #15803d; }
+.b2-ovr[data-tier="low"] { background: #3f4a44; color: #d4d4d8; }
+
+/* Badge posisi berwarna (V01). */
+.b2-pos {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+/* Chip status 3 huruf ala FM. */
+.b2-status {
+  display: inline-flex;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.b2-status[data-tone="bad"] { background: rgba(248, 113, 113, 0.18); color: #fca5a5; }
+.b2-status[data-tone="warn"] { background: rgba(251, 191, 36, 0.16); color: #fcd34d; }
+
+/* Bar forma / kondisi mini. */
+.b2-minibar {
+  width: 64px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+}
+.b2-minibar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #4ade80;
+}
+.b2-minibar[data-tone="warn"] > span { background: #fbbf24; }
+.b2-minibar[data-tone="bad"] > span { background: #f87171; }
+
+/* --- Lapangan landscape --- */
+.b2-pitch {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 320px;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: repeating-linear-gradient(90deg, #15803d 0 12.5%, #16a34a 12.5% 25%);
+}
+.b2-pitch-slot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 84px;
+  max-width: 132px;
+  border-radius: 12px;
+  padding: 6px 8px;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  font: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(10, 18, 13, 0.88);
+  color: #fff;
+}
+.b2-pitch-slot[data-active="true"] {
+  background: #fbbf24;
+  color: #1c1917;
+  border-color: #fff;
+}
+.b2-pitch-slot[data-filled="false"] {
+  border-style: dashed;
+  background: rgba(10, 18, 13, 0.55);
+  color: #d4d4d8;
+}
+.b2-pitch-slot .b2-slot-detail {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.8;
+}
+.b2-pitch-slot .b2-slot-name {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b2-pitch-slot .b2-slot-meta {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+
+/* Mini lapangan profil (posisi pemain). */
+.b2-minipitch {
+  width: 100%;
+  aspect-ratio: 7 / 5;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background:
+    linear-gradient(rgba(255,255,255,0.10), rgba(255,255,255,0.10)),
+    repeating-linear-gradient(90deg, #15803d 0 12.5%, #16a34a 12.5% 25%);
+}
+
+/* --- Kalender latihan 7 kolom --- */
+.b2-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 760px;
+}
+.b2-cal-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.b2-cal-day {
+  min-width: 0;
+  border: 1px solid var(--cl-line, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.b2-cal-day[data-today="true"] {
+  border-color: #e7549e;
+}
+.b2-cal-day h3 {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b2-cal-day .b2-day-note {
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--cl-text-3, #8a9a90);
+  min-height: 26px;
+}
+.b2-session {
+  width: 100%;
+  text-align: left;
+  border-radius: 10px;
+  padding: 8px;
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.b2-session[data-selected="true"] {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+.b2-session .b2-sess-name {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.b2-session .b2-sess-meta {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.92;
+  line-height: 1.35;
+}
+.b2-session[data-kind="passing"] { background: #1d4ed8; }
+.b2-session[data-kind="buildup"] { background: #15803d; }
+.b2-session[data-kind="recovery"] { background: #b91c1c; }
+.b2-session[data-kind="freekick"] { background: #6d28d9; }
+.b2-session[data-kind="match"] { background: #a16207; color: #fffbeb; }
+.b2-session[data-kind="physical"] { background: #c2410c; }
+.b2-session[data-kind="tactical"] { background: #0f766e; }
+.b2-session[data-kind="technical"] { background: #1e40af; }
+.b2-session[data-kind="specialized"] { background: #6d28d9; }
+.b2-session[data-kind="rest"] {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cl-text-2, #a7b8ad);
+  cursor: default;
+  border-style: dashed;
+}
+
+/* Bilah beban mingguan. */
+.b2-loadbar {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.b2-loadbar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4ade80, #fbbf24 70%, #f87171);
+}
+
+/* Grid profil 3 kolom ala FM (kiri identitas / tengah atribut / kanan info). */
+.b2-profile {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .b2-profile {
+    grid-template-columns: 300px minmax(0, 1fr) 300px;
+  }
+}
+@media (min-width: 1440px) {
+  .b2-profile {
+    grid-template-columns: 320px minmax(0, 1fr) 320px;
+  }
+}
+
+/* Baris filter: GameSelect + pencarian berdampingan. */
+.b2-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.b2-filters .gk-select {
+  flex: 1 1 160px;
+}
+.b2-search {
+  flex: 2 1 220px;
+  min-width: 200px;
+}
+.b2-search input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--cl-line-strong, rgba(255, 255, 255, 0.2));
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+.b2-search input::placeholder { color: var(--cl-text-3, #8a9a90); }
+.b2-search input:focus-visible {
+  outline: 2px solid #e7549e;
+  outline-offset: 1px;
+}
+
+/* Atribut profil: angka hijau ala FM. */
+.b2-attr-num {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #4ade80;
+}
+.b2-attr-num[data-low="true"] { color: #fbbf24; }
+
+/* Kartu peran berbintang. */
+.b2-role {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+}
+.b2-role .b2-stars {
+  color: #fbbf24;
+  letter-spacing: 2px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Daftar kunci lawan / rekomendasi scout. */
+.b2-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+}
+.b2-kv:last-child { border-bottom: 0; }

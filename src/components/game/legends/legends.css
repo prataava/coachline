@@ -1,0 +1,108 @@
+/* COACHLINE — Wave B Fix-1 (LEGENDS): Kartu Legends premium (emas).
+ *
+ * Bentuk perisai (atas melengkung cembung, sisi lurus, bawah meruncing ke
+ * satu titik tengah) + gradasi emas + sunburst + OVR hitam tebal.
+ *
+ * ROOT CAUSE sunburst fullscreen (V2, dibuktikan probe Playwright 1 Des):
+ * aturan .lg-gold-card TIDAK PERNAH berlaku di browser — computed style
+ * kartu: position: static, clip-path: none, background-image: none —
+ * padahal aturan itu ada di file ini, dan tetap tidak berlaku sesudah
+ * akar kartu diganti <button> -> <div>. Penyebabnya: header file ini
+ * memakai komentar gaya `//` (bukan CSS). Parser CSS tidak mengenal
+ * `//`: baris-baris itu ditelan sebagai bagian dari selektor aturan
+ * PERTAMA di file (.lg-gold-card), sehingga aturan itu tidak pernah
+ * cocok dengan elemen apa pun — sementara semua aturan sesudahnya
+ * (hover, selected, ovr, pos, photo, name, band) lolos dan berlaku.
+ * Buktinya: hanya kartu terpilih yang sunburst-nya terkungkung, karena
+ * `filter` pada .lg-gold-card-selected (aturan kemudian) kebetulan
+ * membentuk containing block. Perbaikan di sumber:
+ *   1. Komentar header kini `/* ... *\/` (CSS yang sah) — aturan
+ *      .lg-gold-card berlaku lagi.
+ *   2. Akar kartu <div role="button"> (bukan <button>) — position /
+ *      clip-path pada <button> pun bermasalah di Chromium.
+ *   3. Sunburst BUKAN lagi elemen absolut: ia adalah lapisan pertama
+ *      `background-image` kartu sendiri, jadi mustahil keluar dari
+ *      kartu dan otomatis terpotong oleh clip-path perisai. Tidak ada
+ *      lagi elemen sunburst di DOM (probe V2: 0 cocok).
+ *   4. `overflow: hidden` sebagai pengaman tambahan.
+ * Potret: PlayerAvatar prosedural deterministik (wajah + rambut +
+ * kit + nomor dari hash nama) — bukan siluet tanpa wajah, bukan foto.
+ */
+.lg-gold-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 230px;
+  margin: 0 auto;
+  padding: 16px 12px 28px;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  color: #1a1205;
+  overflow: hidden;
+  background-image:
+    repeating-conic-gradient(from 0deg at 50% 30%, rgba(255, 255, 255, 0.16) 0deg 3deg, transparent 3deg 10deg),
+    linear-gradient(165deg, #f9e08a 0%, #eec44a 35%, #d4af37 60%, #b8860b 100%);
+  clip-path: polygon(0% 14%, 4% 6%, 16% 2%, 50% 0%, 84% 2%, 96% 6%, 100% 14%, 100% 88%, 50% 100%, 0% 88%);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.lg-gold-card:hover { filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55)) brightness(1.07); transform: translateY(-2px); }
+.lg-gold-card-selected { filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.95)) brightness(1.08); }
+.lg-gold-card:focus-visible { filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.9)) brightness(1.08); outline: none; }
+.lg-gold-ovr {
+  position: absolute;
+  left: 16px;
+  top: 22px;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1;
+  color: #1a1205;
+  z-index: 2;
+}
+.lg-gold-pos {
+  position: absolute;
+  left: 18px;
+  top: 58px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #1a1205;
+  z-index: 2;
+}
+.lg-gold-photo {
+  position: relative;
+  z-index: 1;
+  margin-top: 6px;
+  line-height: 0;
+}
+.lg-gold-name {
+  margin-top: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 248, 220, 0.72);
+  font-size: 16px;
+  font-weight: 900;
+  text-align: center;
+  line-height: 1.25;
+  color: #1a1205;
+  z-index: 1;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lg-gold-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 86%;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 248, 220, 0.65);
+  z-index: 1;
+}
+.lg-gold-era { font-size: 12px; font-weight: 800; color: #1a1205; }

@@ -1,0 +1,285 @@
+// COACHLINE — Wave B2-A (FM VIDEO REBUILD).
+// StadiumBackdrop: SATU adegan stadion ilustratif (SVG murni, original)
+// dipakai Intro + Main Menu. Mengganti cacat audit #3/#1:
+//   - penonton BUKAN lagi pola titik / kepala bulat identik — 4 baris
+//     tribun dengan figur bervariasi (ukuran menurut kedalaman,
+//     warna kulit + kaus bervariasi, sebagian mengangkat tangan,
+//     sebagian membawa bendera, kilat kamera sesekali).
+//   - lampu sorot BUKAN dua blob putih — 4 menara lampu lengkap
+//     (tiang + kepala fixture berisi grid sel lampu + sorot cahaya).
+//   - lapangan bertekstur: belang potong rumput perspektif + garis
+//     lapangan lengkap (garis tepi, garis tengah, lingkaran tengah,
+//     kotak penalti) + hoarding.
+// Semua deterministik (seeded RNG) — render sama di tiap load.
+// BUKAN foto stadion nyata dan tidak mengklaim sebagai foto.
+"use client";
+
+import { useId, useMemo } from "react";
+
+export type StadiumBackdropVariant = "night" | "dusk" | "rain";
+
+/** RNG deterministik (mulberry32) — tanpa Math.random di render. */
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const SKINS = ["#e8b98a", "#c98d5f", "#8a5a3b", "#f0c8a0", "#6e4426", "#d9a06b"];
+const SHIRTS = [
+  "#d8d8d8", "#c0392b", "#2471a3", "#f1c40f", "#27ae60", "#7d3c98",
+  "#e67e22", "#1c1c1c", "#16a085", "#b03a5b", "#2e86c1", "#e5e8e8",
+  "#922b21", "#1e8449", "#6c3483", "#a04000",
+];
+
+interface CrowdFigure {
+  x: number;
+  y: number;
+  s: number;
+  skin: string;
+  shirt: string;
+  arm: boolean;
+  flag: string | null;
+  flash: boolean;
+}
+
+/** 4 baris tribun; baris belakang lebih kecil + lebih gelap (kedalaman). */
+function buildCrowd(seed: number): CrowdFigure[] {
+  const rnd = mulberry32(seed);
+  const rows = [
+    { y: 178, s: 0.62, n: 40 },
+    { y: 214, s: 0.78, n: 38 },
+    { y: 252, s: 0.94, n: 36 },
+    { y: 292, s: 1.12, n: 34 },
+  ];
+  const out: CrowdFigure[] = [];
+  for (const row of rows) {
+    for (let i = 0; i < row.n; i++) {
+      const x = 14 + (i / (row.n - 1)) * 1172 + (rnd() - 0.5) * 14;
+      const roll = rnd();
+      out.push({
+        x,
+        y: row.y + (rnd() - 0.5) * 5,
+        s: row.s * (0.88 + rnd() * 0.24),
+        skin: SKINS[Math.floor(rnd() * SKINS.length)],
+        shirt: SHIRTS[Math.floor(rnd() * SHIRTS.length)],
+        arm: roll < 0.16,
+        flag: roll >= 0.16 && roll < 0.22 ? SHIRTS[Math.floor(rnd() * SHIRTS.length)] : null,
+        flash: rnd() < 0.02,
+      });
+    }
+  }
+  return out;
+}
+
+function FloodlightTower({
+  x,
+  headY,
+  scale,
+  dim,
+  uid,
+}: {
+  x: number;
+  headY: number;
+  scale: number;
+  dim?: boolean;
+  uid: string;
+}) {
+  const w = 92 * scale;
+  const h = 54 * scale;
+  const cells: { cx: number; cy: number }[] = [];
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 4; c++) {
+      cells.push({ cx: x - w / 2 + 8 * scale + c * (w / 4), cy: headY + 7 * scale + r * (h / 3.4) });
+    }
+  }
+  return (
+    <g opacity={dim ? 0.55 : 1}>
+      {/* Sorot cahaya dari kepala ke lapangan */}
+      <polygon
+        points={`${x - w * 0.28},${headY + h * 0.7} ${x + w * 0.28},${headY + h * 0.7} ${x + 260 * scale},676 ${x - 260 * scale},676`}
+        fill={`url(#beam-${uid})`}
+      />
+      {/* Halo di sekitar kepala lampu */}
+      <ellipse cx={x} cy={headY + h / 2} rx={w * 1.15} ry={h * 1.5} fill={`url(#glow-${uid})`} />
+      {/* Tiang menara */}
+      <rect x={x - 4 * scale} y={headY + h} width={8 * scale} height={150 - headY} fill="#0a0f0c" />
+      <rect x={x - 4 * scale} y={headY + h} width={3 * scale} height={150 - headY} fill="#232d27" />
+      {/* Kepala fixture */}
+      <rect x={x - w / 2} y={headY} width={w} height={h} rx={5 * scale} fill="#101613" stroke="#3a4640" strokeWidth={1.5} />
+      {cells.map((c, i) => (
+        <rect
+          key={i}
+          x={c.cx}
+          y={c.cy}
+          width={w / 4 - 9 * scale}
+          height={h / 3.4 - 7 * scale}
+          rx={2}
+          fill="#fffbe8"
+          opacity={0.75 + ((i * 37) % 25) / 100}
+        />
+      ))}
+    </g>
+  );
+}
+
+export default function StadiumBackdrop({
+  variant = "night",
+  className,
+}: {
+  variant?: StadiumBackdropVariant;
+  className?: string;
+}) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const crowd = useMemo(() => buildCrowd(variant === "dusk" ? 7 : variant === "rain" ? 21 : 3), [variant]);
+  const rain = useMemo(() => {
+    const rnd = mulberry32(99);
+    return Array.from({ length: 42 }, () => ({
+      x: rnd() * 1200,
+      y: rnd() * 675,
+      len: 26 + rnd() * 30,
+      o: 0.1 + rnd() * 0.16,
+    }));
+  }, []);
+
+  const skyTop = variant === "dusk" ? "#1c0f38" : variant === "rain" ? "#070d14" : "#01040a";
+  const skyMid = variant === "dusk" ? "#4a1a2e" : variant === "rain" ? "#16222e" : "#06121f";
+  const skyLow = variant === "dusk" ? "#7a3a18" : variant === "rain" ? "#1c2c3a" : "#0a2417";
+  const haze = variant === "dusk" ? "rgba(255,150,60,0.20)" : "rgba(140,210,160,0.16)";
+
+  return (
+    <svg
+      aria-hidden
+      className={className}
+      viewBox="0 0 1200 675"
+      preserveAspectRatio="xMidYMid slice"
+      focusable="false"
+    >
+      <defs>
+        <linearGradient id={`sky-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={skyTop} />
+          <stop offset="46%" stopColor={skyMid} />
+          <stop offset="68%" stopColor={skyLow} />
+          <stop offset="100%" stopColor="#050a07" />
+        </linearGradient>
+        <radialGradient id={`glow-${uid}`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fffbe8" stopOpacity="0.85" />
+          <stop offset="45%" stopColor="#fff6c8" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#fff6c8" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`beam-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fffbe8" stopOpacity="0.20" />
+          <stop offset="100%" stopColor="#fffbe8" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={`pitch-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#0d6330" />
+          <stop offset="100%" stopColor="#0a4d26" />
+        </linearGradient>
+      </defs>
+
+      {/* Langit + haze di horizon */}
+      <rect width="1200" height="675" fill={`url(#sky-${uid})`} />
+      <ellipse cx="600" cy="352" rx="560" ry="46" fill={haze} />
+      {variant === "night" &&
+        Array.from({ length: 26 }, (_, i) => {
+          const rnd = mulberry32(500 + i);
+          return (
+            <circle key={i} cx={rnd() * 1200} cy={rnd() * 120} r={0.7 + rnd() * 1.1} fill="#ffffff" opacity={0.25 + rnd() * 0.5} />
+          );
+        })}
+      {variant === "dusk" && (
+        <ellipse cx="880" cy="330" rx="180" ry="42" fill="rgba(255,120,60,0.28)" />
+      )}
+
+      {/* Menara lampu sorot (depan + latar, memberi kedalaman) */}
+      <FloodlightTower x={330} headY={26} scale={0.55} dim uid={uid} />
+      <FloodlightTower x={870} headY={26} scale={0.55} dim uid={uid} />
+      <FloodlightTower x={72} headY={14} scale={1} uid={uid} />
+      <FloodlightTower x={1128} headY={14} scale={1} uid={uid} />
+
+      {/* Tribun: atap + 4 tier bernuansa */}
+      <rect x="0" y="148" width="1200" height="214" fill="#0b1410" />
+      <rect x="0" y="148" width="1200" height="10" fill="#1a2620" />
+      {[0, 1, 2, 3].map((t) => (
+        <rect key={t} x="0" y={164 + t * 48} width="1200" height="48" fill={t % 2 === 0 ? "#101c15" : "#0d1712"} />
+      ))}
+      <rect x="0" y="164" width="1200" height="198" fill="#000000" opacity="0.18" />
+
+      {/* Kerumunan: figur bervariasi, bukan pola titik */}
+      {crowd.map((f, i) => (
+        <g key={i} transform={`translate(${f.x} ${f.y}) scale(${f.s})`} opacity={0.92}>
+          {/* bahu / badan */}
+          <path d="M-9 14 C -9 5 -5 1 0 1 C 5 1 9 5 9 14 Z" fill={f.shirt} />
+          {/* kepala */}
+          <circle cx="0" cy="-3" r="4.6" fill={f.skin} />
+          {/* rambut */}
+          <path d="M-4.6 -3 A 4.6 4.6 0 0 1 4.6 -3 L 4.6 -4.6 A 4.6 4.6 0 0 0 -4.6 -4.6 Z" fill="#14100c" opacity="0.85" />
+          {f.arm ? (
+            <path d="M7 8 L 13 -8" stroke={f.skin} strokeWidth="2.4" strokeLinecap="round" />
+          ) : null}
+          {f.flag ? (
+            <g>
+              <line x1="-8" y1="10" x2="-8" y2="-12" stroke="#c8c8c8" strokeWidth="1.2" />
+              <rect x="-8" y="-12" width="12" height="7" fill={f.flag} />
+            </g>
+          ) : null}
+          {f.flash ? (
+            <circle cx="0" cy="-3" r="7" fill="#ffffff" opacity="0.9" />
+          ) : null}
+        </g>
+      ))}
+
+      {/* Hoarding pinggir lapangan */}
+      <rect x="0" y="362" width="1200" height="16" fill="#0a0f0c" />
+      {Array.from({ length: 6 }, (_, i) => (
+        <rect key={i} x={i * 200} y="362" width="200" height="16" fill={i % 2 === 0 ? "rgba(255,255,255,0.10)" : "rgba(255,255,255,0.03)"} />
+      ))}
+      <text x="600" y="374" textAnchor="middle" fontSize="10" fontWeight="800" letterSpacing="6" fill="rgba(255,255,255,0.34)" fontFamily="system-ui, sans-serif">
+        COACHLINE · COACHLINE · COACHLINE
+      </text>
+
+      {/* Lapangan: belang potong perspektif + garis */}
+      <polygon points="0,378 1200,378 1300,675 -100,675" fill={`url(#pitch-${uid})`} />
+      {Array.from({ length: 12 }, (_, i) => {
+        const topX = (i / 12) * 1200;
+        const botX = -100 + (i / 12) * 1400;
+        const topX2 = ((i + 1) / 12) * 1200;
+        const botX2 = -100 + ((i + 1) / 12) * 1400;
+        return (
+          <polygon
+            key={i}
+            points={`${topX},378 ${topX2},378 ${botX2},675 ${botX},675`}
+            fill={i % 2 === 0 ? "#128a3f" : "#0d6e32"}
+            opacity="0.55"
+          />
+        );
+      })}
+      {/* Sheen lampu di rumput */}
+      <ellipse cx="600" cy="420" rx="420" ry="34" fill="#ffffff" opacity="0.07" />
+      {/* Garis lapangan */}
+      <g stroke="#ffffff" strokeOpacity="0.85" fill="none">
+        <line x1="0" y1="378" x2="1200" y2="378" strokeWidth="2.5" />
+        <line x1="600" y1="378" x2="600" y2="675" strokeWidth="2" />
+        <ellipse cx="600" cy="472" rx="72" ry="26" strokeWidth="2" />
+        {/* Kotak penalti kiri/kanan (perspektif) */}
+        <polygon points="30,378 250,378 285,486 0,486" strokeWidth="2" />
+        <polygon points="1170,378 950,378 915,486 1200,486" strokeWidth="2" />
+        <polygon points="110,378 190,378 200,420 100,420" strokeWidth="1.6" />
+        <polygon points="1090,378 1010,378 1000,420 1100,420" strokeWidth="1.6" />
+      </g>
+      {/* Bayangan tribun di tepi atas lapangan */}
+      <polygon points="0,378 1200,378 1200,398 0,398" fill="#000000" opacity="0.28" />
+
+      {/* Hujan (varian rain saja) */}
+      {variant === "rain" &&
+        rain.map((r, i) => (
+          <line key={i} x1={r.x} y1={r.y} x2={r.x - 8} y2={r.y + r.len} stroke="#c8dcff" strokeWidth="1" opacity={r.o} />
+        ))}
+    </svg>
+  );
+}
