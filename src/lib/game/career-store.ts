@@ -184,6 +184,62 @@ export interface CareerGame {
   >;
   /** matchId legacy yang sudah di-settlement (anti double-counting, F1). */
   legacySettledMatchIds?: string[];
+  /**
+   * Rekrutmen (Wave B2-B, Recruitment Hub). Opsional — karier lama tidak
+   * punya field ini dan tetap valid. Shortlist + negosiasi + transfer yang
+   * sudah difinalisasi tersimpan di sini (localStorage, ikut saveGameCareer).
+   * Nilai transfer memakai marketValue/salary database (ESTIMASI GAME).
+   */
+  recruitment?: CareerRecruitment;
+}
+
+/** Satu pesan chat negosiasi gaya SMS (FM26: negosiasi lewat chat agen). */
+export interface NegotiationChatMessage {
+  from: "kamu" | "agen";
+  text: string;
+  date: string;
+}
+
+export type NegotiationStage = "menawar" | "sepakat" | "kontrak" | "selesai" | "gagal";
+
+/** Satu negosiasi transfer yang sedang / pernah berjalan. */
+export interface CareerNegotiation {
+  playerId: string;
+  playerName: string;
+  playerDetail: string;
+  playerNationality: string;
+  overall: number;
+  /** Harga yang diminta agen saat ini (EUR, estimasi game dari marketValue). */
+  askingPrice: number;
+  /** Tawaran terakhir yang kamu ajukan (EUR). */
+  lastOffer: number | null;
+  /** Mood agen 0–100 — naik bila tawaranmu mendekati harga, turun bila lowball. */
+  mood: number;
+  stage: NegotiationStage;
+  chat: NegotiationChatMessage[];
+  /** Gaji yang disepakati (EUR/tahun, estimasi game) — diisi saat stage kontrak. */
+  agreedWage?: number;
+  /** Biaya final saat deal selesai (EUR). */
+  finalFee?: number;
+}
+
+/** Transfer yang sudah difinalisasi (tercatat di karier — anggaran terpotong). */
+export interface CompletedTransfer {
+  playerId: string;
+  playerName: string;
+  playerDetail: string;
+  playerNationality: string;
+  overall: number;
+  fee: number;
+  wage: number;
+  date: string;
+}
+
+/** State rekrutmen karier: shortlist + negosiasi + transfer selesai. */
+export interface CareerRecruitment {
+  shortlist: string[];
+  negotiations: CareerNegotiation[];
+  completed: CompletedTransfer[];
 }
 
 /** Draf wizard (langkah 1–13). Field opsional sampai diisi. */
@@ -1065,6 +1121,80 @@ export function markInboxRead(game: CareerGame, messageId: string): CareerGame {
 
 export function markAllInboxRead(game: CareerGame): CareerGame {
   return { ...game, inbox: game.inbox.map((m) => ({ ...m, read: true })) };
+}
+
+// ---------------------------------------------------------------------------
+// Rekrutmen (Wave B2-B — Recruitment Hub). Semua fungsi murni: mengembalikan
+// state baru; pemanggil yang menyimpan via saveGameCareer.
+// ---------------------------------------------------------------------------
+
+export function defaultRecruitment(): CareerRecruitment {
+  return { shortlist: [], negotiations: [], completed: [] };
+}
+
+export function getRecruitment(game: CareerGame): CareerRecruitment {
+  return game.recruitment ?? defaultRecruitment();
+}
+
+/** Perbarui state rekrutmen (shortlist / negosiasi) tanpa menyentuh field lain. */
+export function updateRecruitment(
+  game: CareerGame,
+  patch: Partial<CareerRecruitment>,
+): CareerGame {
+  return {
+    ...game,
+    recruitment: { ...getRecruitment(game), ...patch },
+  };
+}
+
+/**
+ * Finalisasi transfer yang sudah sepakat: potong anggaran transfer + gaji
+ * tahunan dari wageBudget, catat di log + inbox, simpan pemain ke daftar
+ * "Direkrut musim ini". JUJUR: skuad laga memakai database klub statis,
+ * jadi pemain rekrutan tampil di daftar rekrutan + Skuad (tag "Direkrut"),
+ * bukan di database klub — itu batasan yang ditampilkan di UI.
+ */
+export function finaliseTransfer(
+  game: CareerGame,
+  transfer: CompletedTransfer,
+): CareerGame {
+  const rec = getRecruitment(game);
+  if (rec.completed.some((t) => t.playerId === transfer.playerId)) return game;
+  if (transfer.fee > game.transferBudget) return game;
+  return {
+    ...game,
+    transferBudget: Math.max(0, game.transferBudget - transfer.fee),
+    wageBudget: Math.max(0, game.wageBudget - transfer.wage),
+    recruitment: {
+      ...rec,
+      completed: [...rec.completed, transfer],
+      shortlist: rec.shortlist.filter((id) => id !== transfer.playerId),
+      negotiations: rec.negotiations.map((n) =>
+        n.playerId === transfer.playerId
+          ? { ...n, stage: "selesai" as const, finalFee: transfer.fee }
+          : n,
+      ),
+    },
+    inbox: [
+      {
+        id: `inbox-transfer-${Date.now().toString(36)}`,
+        category: "Transfer",
+        title: `RESMI: ${transfer.playerName} bergabung dengan ${game.clubName ?? "klubmu"}`,
+        body: `Transfer ${transfer.playerName} (${transfer.playerDetail}) selesai dengan biaya ${transfer.fee.toLocaleString("id-ID")} EUR dan gaji ${transfer.wage.toLocaleString("id-ID")} EUR/tahun. Nilai transfer adalah estimasi game dari database 2026/27. Pemain tercatat di daftar rekrutan musim ini.`,
+        date: game.currentDate,
+        read: false,
+        source: "simulated",
+      },
+      ...game.inbox,
+    ],
+    log: [
+      ...game.log,
+      {
+        date: game.currentDate,
+        text: `Transfer masuk: ${transfer.playerName} (${transfer.playerDetail}) — ${transfer.fee.toLocaleString("id-ID")} EUR.`,
+      },
+    ],
+  };
 }
 
 /**

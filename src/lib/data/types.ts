@@ -204,7 +204,7 @@ export interface Manager {
   reputation: number;
   outfit: OutfitId;
   languages: string[];
-  /** Opsi avatar realistis: warna kulit, gaya rambut, warna rambut. */
+  /** Opsi avatar: warna kulit, gaya rambut, warna rambut. */
   skinTone: string;
   hairStyle: string;
   hairColor: string;

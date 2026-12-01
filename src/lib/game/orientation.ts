@@ -4,6 +4,15 @@
 // interaksi pengguna; di iOS Safari + desktop umumnya tidak ada.
 // Karena itu keputusan "tampilkan instruksi rotasi?" dipisah dari
 // pemanggilan API-nya agar bisa diuji.
+//
+// LANDSCAPE DIPAKSA (FM VIDEO REBUILD, Gelombang B1-A): portrait
+// SELALU menampilkan instruksi rotasi — TIDAK ADA lagi tombol
+// "Lanjutkan dalam Portrait" / dismiss per-sesi. Dismiss itu dulu
+// membiarkan pengguna bermain dalam portrait yang rusak (layout game
+// landscape-first terpotong). Satu-satunya jalan keluar dari gate
+// adalah memutar perangkat (atau, di desktop, melebarkan jendela
+// sampai landscape) — begitu viewport landscape, gate hilang sendiri
+// lewat listener resize/orientationchange.
 
 export type OrientationLockOutcome = "not-attempted" | "succeeded" | "failed";
 
@@ -14,8 +23,6 @@ export interface OrientationGateInput {
   lockSupported: boolean;
   /** Hasil percobaan lock terakhir (bila pernah dicoba). */
   lockOutcome: OrientationLockOutcome;
-  /** true bila pengguna memilih "Lanjutkan dalam Portrait" sesi ini. */
-  dismissed: boolean;
 }
 
 export type OrientationGateDecision =
@@ -25,13 +32,15 @@ export type OrientationGateDecision =
 
 /**
  * Keputusan gate:
- * - landscape / sudah di-dismiss → ok.
+ * - landscape → ok.
  * - portrait + lock tersedia + belum dicoba → coba lock dulu.
  * - portrait + lock berhasil → ok (layar akan berputar sendiri).
  * - portrait + lock gagal / tak didukung → tampilkan instruksi rotasi.
+ *   Instruksi ini TIDAK bisa di-dismiss: tidak ada jalan masuk ke
+ *   game dalam portrait.
  */
 export function decideOrientationGate(input: OrientationGateInput): OrientationGateDecision {
-  if (input.isLandscape || input.dismissed) return "ok";
+  if (input.isLandscape) return "ok";
   if (!input.lockSupported) return "show-rotate-prompt";
   if (input.lockOutcome === "not-attempted") return "try-lock";
   if (input.lockOutcome === "succeeded") return "ok";

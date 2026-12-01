@@ -10,7 +10,6 @@ function input(overrides: Partial<OrientationGateInput>): OrientationGateInput {
     isLandscape: false,
     lockSupported: true,
     lockOutcome: "not-attempted",
-    dismissed: false,
     ...overrides,
   };
 }
@@ -42,17 +41,19 @@ describe("decideOrientationGate", () => {
     ).toBe("show-rotate-prompt");
   });
 
-  it("pengguna pilih 'Lanjutkan dalam Portrait' → ok meski portrait", () => {
-    expect(
-      decideOrientationGate(
-        input({ lockSupported: false, dismissed: true }),
-      ),
-    ).toBe("ok");
-  });
-
-  it("dismiss menang atas lock yang gagal", () => {
-    expect(
-      decideOrientationGate(input({ lockOutcome: "failed", dismissed: true })),
-    ).toBe("ok");
+  it("portrait SELALU menampilkan instruksi rotasi — tidak ada dismiss (B1-A)", () => {
+    // Dulu ada field `dismissed` ("Lanjutkan dalam Portrait") yang
+    // membiarkan pengguna masuk ke game portrait yang rusak. Field itu
+    // dihapus: tidak ada lagi input apa pun yang mengubah portrait
+    // menjadi "ok" tanpa lock berhasil / viewport landscape.
+    const cases: OrientationGateInput[] = [
+      input({ lockOutcome: "failed" }),
+      input({ lockSupported: false }),
+      input({ lockSupported: false, lockOutcome: "failed" }),
+    ];
+    for (const c of cases) {
+      expect(decideOrientationGate(c)).toBe("show-rotate-prompt");
+    }
+    expect("dismissed" in input({})).toBe(false);
   });
 });

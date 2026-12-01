@@ -345,7 +345,7 @@ export interface PlayerCareer {
   position: PositionCode;
   detail: string;
   academy: AcademyId;
-  // Penampilan 3D (dipakai ulang CoachAvatar — prosedural realistis)
+  // Penampilan 3D (dipakai ulang CoachAvatar — prosedural)
   skinTone: string;
   hairStyle: string;
   hairColor: string;

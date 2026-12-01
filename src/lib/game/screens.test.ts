@@ -1,8 +1,10 @@
 // COACHLINE Phase 3 — unit test screen state machine (INTRO-MENU).
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import {
   canGoBack,
+  clearPersistedScreen,
   createInitialState,
+  getPageLoadKind,
   goBack,
   hasSeenIntro,
   INTRO_SEEN_KEY,
@@ -12,6 +14,7 @@ import {
   parentScreen,
   persistScreen,
   resolveInitialScreen,
+  resolveInitialState,
   SCREEN_STORAGE_KEY,
   shouldShowIntro,
 } from "./screens";
@@ -143,5 +146,144 @@ describe("persist + intro auto-skip", () => {
   it("markIntroSeen menulis key coachline:game:seen-intro", () => {
     markIntroSeen();
     expect(window.localStorage.getItem(INTRO_SEEN_KEY)).toBe("1");
+  });
+});
+
+describe("resolveInitialScreen: navigasi baru vs reload (B1-A)", () => {
+  // Stub Navigation Timing: jsdom mengembalikan [] (unknown) secara
+  // default — perilaku lama (pulihkan) dipertahankan di sana.
+  const originalGetEntriesByType = window.performance.getEntriesByType.bind(
+    window.performance,
+  );
+  let restore: (() => void) | null = null;
+
+  function stubNavigationType(type: string | null) {
+    Object.defineProperty(window.performance, "getEntriesByType", {
+      value: () => (type === null ? [] : [{ type }]),
+      configurable: true,
+    });
+    restore = () => {
+      Object.defineProperty(window.performance, "getEntriesByType", {
+        value: originalGetEntriesByType,
+        configurable: true,
+      });
+    };
+  }
+
+  afterEach(() => {
+    restore?.();
+    restore = null;
+  });
+
+  it("tanpa entri navigasi (jsdom) → unknown → pulihkan layar terakhir", () => {
+    markIntroSeen();
+    window.localStorage.setItem(SCREEN_STORAGE_KEY, "career-hub");
+    expect(getPageLoadKind()).toBe("unknown");
+    expect(resolveInitialScreen()).toBe("career-hub");
+  });
+
+  it("navigasi BARU ke / (klik 'Menu Utama') → menu + simpanan layar dihapus", () => {
+    markIntroSeen();
+    window.localStorage.setItem(SCREEN_STORAGE_KEY, "legends");
+    stubNavigationType("navigate");
+    expect(getPageLoadKind()).toBe("navigate");
+    expect(resolveInitialScreen()).toBe("menu");
+    // Simpanan dihapus: reload berikutnya tidak membangkitkan Legends lagi.
+    expect(window.localStorage.getItem(SCREEN_STORAGE_KEY)).toBe(null);
+  });
+
+  it("reload → pulihkan layar terakhir (hub tetap kembali ke hub)", () => {
+    markIntroSeen();
+    window.localStorage.setItem(SCREEN_STORAGE_KEY, "career-hub");
+    stubNavigationType("reload");
+    expect(resolveInitialScreen()).toBe("career-hub");
+  });
+
+  it("back/forward browser → pulihkan layar terakhir", () => {
+    markIntroSeen();
+    window.localStorage.setItem(SCREEN_STORAGE_KEY, "modes");
+    stubNavigationType("back_forward");
+    expect(resolveInitialScreen()).toBe("modes");
+  });
+});
+
+describe("resolveInitialState: remount lunak vs pemuatan segar (FIX-4)", () => {
+  // Remount lunak = GameScreen di-mount ulang setelah navigasi
+  // client-side (browser-back dari rute legacy / <Link href="/">) —
+  // dokumen TIDAK dimuat ulang, jadi Navigation Timing masih berisi
+  // jenis pemuatan dokumen ASLI. Tes-tes ini men-stub jenis itu ke
+  // "navigate": tanpa jejak state live, resolveInitialScreen akan
+  // mengembalikan menu (aturan B1-A); DENGAN jejak state live yang
+  // cocok, resolveInitialState harus memulihkan layar live.
+  const originalGetEntriesByType = window.performance.getEntriesByType.bind(
+    window.performance,
+  );
+  let restore: (() => void) | null = null;
+
+  function stubNavigationType(type: string | null) {
+    Object.defineProperty(window.performance, "getEntriesByType", {
+      value: () => (type === null ? [] : [{ type }]),
+      configurable: true,
+    });
+    restore = () => {
+      Object.defineProperty(window.performance, "getEntriesByType", {
+        value: originalGetEntriesByType,
+        configurable: true,
+      });
+    };
+  }
+
+  afterEach(() => {
+    restore?.();
+    restore = null;
+  });
+
+  it("remount lunak ke hub → pulihkan hub walau pemuatan dokumen 'navigate'", () => {
+    markIntroSeen();
+    // Shell mencapai hub di dokumen ini (jejak state live).
+    navigate(createInitialState("menu"), "career-hub");
+    expect(loadPersistedScreen()).toBe("career-hub");
+    stubNavigationType("navigate");
+    // Aturan B1-A saja (resolveInitialScreen) akan mengembalikan
+    // "menu" di sini — dibuktikan blok describe di atas. Remount
+    // lunak harus memulihkan hub.
+    expect(resolveInitialState().current).toBe("career-hub");
+  });
+
+  it("remount lunak mempertahankan history tombol back", () => {
+    markIntroSeen();
+    let s = navigate(createInitialState("menu"), "modes");
+    s = navigate(s, "career-hub");
+    expect(s.history).toEqual(["menu", "modes"]);
+    stubNavigationType("navigate");
+    const restored = resolveInitialState();
+    expect(restored.current).toBe("career-hub");
+    expect(restored.history).toEqual(["menu", "modes"]);
+    // goBack dari state pulihan kembali ke modes (bukan menu).
+    expect(goBack(restored).current).toBe("modes");
+  });
+
+  it("persist dihapus (Back to Title) → menu walau shell pernah boot", () => {
+    markIntroSeen();
+    navigate(createInitialState("menu"), "career-hub");
+    clearPersistedScreen();
+    stubNavigationType("navigate");
+    expect(resolveInitialState().current).toBe("menu");
+  });
+
+  it("layar live ≠ layar tersimpan → aturan B1-A berlaku (menu)", () => {
+    markIntroSeen();
+    // Jejak live: modes. Simpanan: career-hub (tidak cocok).
+    navigate(createInitialState("menu"), "modes");
+    window.localStorage.setItem(SCREEN_STORAGE_KEY, "career-hub");
+    stubNavigationType("navigate");
+    expect(resolveInitialState().current).toBe("menu");
+  });
+
+  it("layar daun (settings) tidak dipulihkan saat remount", () => {
+    markIntroSeen();
+    navigate(createInitialState("menu"), "settings");
+    stubNavigationType("navigate");
+    expect(resolveInitialState().current).toBe("menu");
   });
 });

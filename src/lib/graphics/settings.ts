@@ -134,11 +134,11 @@ export const QUALITY_LABELS: Record<GraphicsQuality, string> = {
 };
 
 export const QUALITY_DESCRIPTIONS: Record<GraphicsQuality, string> = {
-  low: "800 penonton, tanpa bayangan, pixel ratio 1 — untuk perangkat lemah.",
+  low: "Lancar di perangkat lama — penonton lebih sedikit, tanpa bayangan.",
   medium:
-    "2.500 penonton, bayangan 1024px, pixel ratio ≤1,25 — target 60 FPS.",
-  high: "6.000 penonton, bayangan 2048px, pixel ratio ≤1,5.",
-  ultra: "12.000 penonton, bayangan 2048px, pixel ratio ≤2, cuaca 4.000 partikel.",
+    "Seimbang — stadion ramai dengan bayangan, lancar di kebanyakan perangkat.",
+  high: "Detail tinggi — kerumunan besar dan bayangan tajam.",
+  ultra: "Maksimal — kerumunan penuh, efek cuaca, dan bayangan terbaik.",
 };
 
 export function isGraphicsQuality(v: unknown): v is GraphicsQuality {

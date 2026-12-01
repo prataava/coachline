@@ -14,6 +14,7 @@ export type GameScreen =
   | "modes"
   | "career-wizard"
   | "career-hub"
+  | "dressing-room"
   | "quickplay"
   | "player-career"
   | "myclub"
@@ -34,6 +35,7 @@ export const ALL_SCREENS: readonly GameScreen[] = [
   "modes",
   "career-wizard",
   "career-hub",
+  "dressing-room",
   "quickplay",
   "player-career",
   "myclub",
@@ -72,6 +74,7 @@ export const PARENT_SCREEN: Record<GameScreen, GameScreen | null> = {
   modes: "menu",
   "career-wizard": "modes",
   "career-hub": "menu",
+  "dressing-room": "career-hub",
   quickplay: "modes",
   "player-career": "modes",
   myclub: "modes",
@@ -170,6 +173,55 @@ export const NON_RESTORABLE_SCREENS: readonly GameScreen[] = [
 ];
 
 /**
+ * Jenis pemuatan halaman ini (Navigation Timing API) — dipakai untuk
+ * membedakan "pengguna mengklik tautan ke /" dari "pengguna me-reload".
+ *
+ * - "navigate": pemuatan baru lewat tautan/URL — mis. tombol
+ *   "← Menu Utama" di layar game (Legends, Online, Quick Play, ...)
+ *   yang berupa `<a href="/">` dan memuat ulang halaman penuh.
+ * - "reload" / "back_forward": F5 / tombol reload / back browser.
+ * - "unknown": API tak tersedia (jsdom, browser lama) — diperlakukan
+ *   seperti reload supaya perilaku lama (pulihkan layar terakhir)
+ *   tetap berlaku.
+ *
+ * BUG YANG DIPERBAIKI (B1-A, audit Legends): "Menu Utama" dulu
+ * memuat "/" lalu boot memulihkan layar Legends terakhir — pengguna
+ * sempat melihat intro sekilas lalu terlempar kembali ke Legends.
+ * Alternatif yang dipertimbangkan dan DITOLAK:
+ *  (a) mengubah tiap tautan "Menu Utama" agar menghapus layar
+ *      tersimpan dulu — tautan itu ada di file layar lain (bukan
+ *      screens.ts) dan polanya sudah dipakai GameLegacyWrapper;
+ *      perbaikan di sini memperbaiki SEMUA layar sekaligus.
+ *  (b) selalu boot ke menu — mematahkan reload-di-hub-kembali-ke-hub.
+ *  (c) membedakan lewat sessionStorage flag — flag harus ditulis
+ *      pengklik tautan, kembali ke masalah (a).
+ * Navigation Timing adalah satu-satunya sinyal yang bisa dibaca
+ * murni dari screens.ts.
+ */
+export type PageLoadKind = "navigate" | "reload" | "back_forward" | "unknown";
+
+export function getPageLoadKind(): PageLoadKind {
+  if (typeof window === "undefined" || typeof performance === "undefined") {
+    return "unknown";
+  }
+  try {
+    const getEntries = performance.getEntriesByType;
+    if (typeof getEntries !== "function") return "unknown";
+    const entries = getEntries.call(
+      performance,
+      "navigation",
+    ) as PerformanceNavigationTiming[];
+    const type = entries?.[0]?.type;
+    if (type === "navigate" || type === "reload" || type === "back_forward") {
+      return type;
+    }
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
  * Layar awal saat aplikasi dibuka: intro untuk pengguna baru,
  * layar terakhir yang dipersist untuk pengguna lama (kecuali layar
  * daun → menu).
@@ -179,16 +231,69 @@ export const NON_RESTORABLE_SCREENS: readonly GameScreen[] = [
  * lihat GameLegacyWrapper), sementara reload biasa di tengah karier
  * (mis. hub) kembali ke tempat pengguna berada. Boot yang selalu ke
  * menu akan mematahkan (e) — reload di hub harus kembali ke hub.
+ *
+ * Pengecualian B1-A (bug "Menu Utama" Legends): pemuatan BARU ke "/"
+ * (navigation type "navigate" — mis. klik tautan `<a href="/">`
+ * "← Menu Utama" di layar game) berarti pengguna MEMINTA main menu,
+ * jadi layar terakhir TIDAK dipulihkan dan simpanan layar dihapus —
+ * kalau tidak, reload berikutnya akan membangkitkan lagi layar lama
+ * itu. Resume hanya berlaku untuk reload / back-forward browser.
+ * Konsekuensi yang disadari: membuka situs segar (ketik URL /
+ * bookmark) setelah sesi sebelumnya juga mendarat di menu, bukan
+ * melanjutkan layar terakhir — itu perilaku "masuk dari pintu depan"
+ * yang konsisten dengan tombol "Menu Utama".
  */
 export function resolveInitialScreen(): GameScreen {
   if (shouldShowIntro()) return "intro";
   const saved = loadPersistedScreen();
-  if (saved && !NON_RESTORABLE_SCREENS.includes(saved)) return saved;
-  return "menu";
+  if (!saved || NON_RESTORABLE_SCREENS.includes(saved)) return "menu";
+  if (getPageLoadKind() === "navigate") {
+    clearPersistedScreen();
+    return "menu";
+  }
+  return saved;
 }
 
+/**
+ * State layar terakhir yang BENAR-BENAR dicapai shell di dokumen ini
+ * (diperbarui navigate()/goBack()). Modul ini hidup selama dokumen
+ * hidup: soft navigation (router.push / browser-back) TIDAK me-reset
+ * variabel ini, sedangkan full reload / buka tab baru me-resetnya —
+ * tepat pembeda yang TIDAK bisa dibaca dari Navigation Timing.
+ * Dipakai resolveInitialState() untuk membedakan "dokumen dimuat
+ * segar" dari "shell di-mount ulang setelah navigasi lunak".
+ */
+let lastLiveState: ScreenState | null = null;
+
 export function resolveInitialState(): ScreenState {
-  return createInitialState(resolveInitialScreen());
+  // REMOUNT LUNAK (FIX-4, V2 §5): kembalinya browser (back/forward)
+  // atau <Link href="/"> dari rute legacy ke "/" adalah navigasi
+  // client-side — dokumen TIDAK dimuat ulang. Akibatnya
+  // getPageLoadKind() masih mengembalikan jenis pemuatan dokumen ASLI
+  // (mis. "navigate" dari page.goto / ketik URL) dan aturan B1-A
+  // ("navigate" → menu) salah mengira pengguna meminta menu utama,
+  // padahal ia baru saja menekan back dari Ruang Ganti / rute legacy.
+  // Bila shell sudah boot di dokumen ini (lastLiveState terisi) DAN
+  // layar yang dipersist masih sama dengan layar live terakhir
+  // (tidak ada yang menghapusnya — "Back to Title" memanggil
+  // clearPersistedScreen sehingga saved === null), kembalikan state
+  // live itu apa adanya, termasuk history tombol back.
+  const saved = loadPersistedScreen();
+  if (
+    lastLiveState !== null &&
+    saved !== null &&
+    saved === lastLiveState.current &&
+    lastLiveState.current !== "intro" &&
+    !NON_RESTORABLE_SCREENS.includes(lastLiveState.current)
+  ) {
+    return {
+      current: lastLiveState.current,
+      history: [...lastLiveState.history],
+    };
+  }
+  const next = createInitialState(resolveInitialScreen());
+  lastLiveState = next;
+  return next;
 }
 
 /* ------------------------- transisi (pure) ------------------------- */
@@ -210,6 +315,9 @@ export function navigate(
       : [...state.history, state.current];
   const next: ScreenState = { current: to, history };
   persistScreen(to);
+  // FIX-4: jejak state live dokumen ini (dipakai resolveInitialState
+  // untuk membedakan remount lunak dari pemuatan segar).
+  lastLiveState = next;
   return next;
 }
 
@@ -229,11 +337,15 @@ export function goBack(state: ScreenState): ScreenState {
     const prev = history.pop() as GameScreen;
     const next: ScreenState = { current: prev, history };
     persistScreen(prev);
+    // FIX-4: jejak state live dokumen ini (lihat navigate()).
+    lastLiveState = next;
     return next;
   }
   const parent = parentScreen(state.current);
   if (parent === null) return state;
   const next: ScreenState = { current: parent, history: [] };
   persistScreen(parent);
+  // FIX-4: jejak state live dokumen ini (lihat navigate()).
+  lastLiveState = next;
   return next;
 }
