@@ -15,7 +15,8 @@ test.describe("Legends Collection", () => {
     await expect(page.getByTestId("legend-count")).toContainText("legenda ditemukan");
 
     // Filter Ballon d'Or, lalu buka detail Messi.
-    await page.getByTestId("legend-category-filter").selectOption("ballon-dor");
+    await page.getByTestId("legend-category-filter").click();
+    await page.getByRole("option", { name: "Ballon d'Or Winners" }).click();
     await expect(page.getByTestId("legend-card-messi")).toBeVisible();
     await page.getByTestId("legend-card-messi").click();
     const detail = page.getByTestId("legend-detail");
@@ -24,7 +25,8 @@ test.describe("Legends Collection", () => {
     await expect(detail).toContainText("estimasi game");
 
     // Cari "pele" (tanpa aksen) harus menemukan Pelé.
-    await page.getByTestId("legend-category-filter").selectOption("");
+    await page.getByTestId("legend-category-filter").click();
+    await page.getByRole("option", { name: "Semua kategori" }).click();
     await page.getByTestId("legend-search").fill("pele");
     await expect(page.getByTestId("legend-card-pele")).toBeVisible();
 

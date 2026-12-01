@@ -8,6 +8,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("wizard 13 langkah → hub → inbox interaktif mengubah state → reload tetap tersimpan", async ({ page }) => {
+  // Alur 13 langkah + hub + inbox + reload: 38,4 dtk di server hangat
+  // (V3) vs budget default 30 dtk — anggaran 300 dtk mengikuti preseden
+  // Draft Arena / game-online yang alurnya sama panjang.
+  test.setTimeout(300_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {

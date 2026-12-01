@@ -68,16 +68,62 @@ async function startQuickMatch(page: import("@playwright/test").Page) {
   });
 }
 
-/** Baca nilai statistik dari halaman match (dt → dd). */
+/**
+ * Baca statistik engine dari MatchdayStatsPanel di halaman match.
+ * Panel Wave B tidak lagi memakai <dt>/<dd>: statistik tampil sebagai
+ * PairBar di tile "Statistik Laga" (dropdown) — tiap baris memuat label
+ * + nilai kandang/tandang + baris display. Display dipakai bila berupa
+ * pasangan persis format laporan analisis ("0.57 – 0.16" untuk xG,
+ * "50% – 50%" untuk penguasaan); "Tepat sasaran" hanya ada di display
+ * baris Tembakan.
+ */
 async function readMatchPageStats(page: import("@playwright/test").Page) {
-  return page.evaluate(() => {
-    const out: Record<string, string> = {};
-    for (const dt of Array.from(document.querySelectorAll("dt"))) {
-      const dd = dt.nextElementSibling as HTMLElement | null;
-      if (dd) out[dt.textContent?.trim() ?? ""] = dd.textContent?.trim() ?? "";
-    }
-    return out;
-  });
+  // Pindah ke tile Statistik Laga (tile default = Ringkasan).
+  await page.getByTestId("matchday-stats-tile").click();
+  await page.getByRole("option", { name: "Statistik Laga" }).click();
+  const readPanel = () =>
+    page.evaluate(() => {
+      const panel = document.querySelector(
+        '[data-testid="matchday-stats-panel"]',
+      );
+      const out: Record<string, string> = {};
+      if (!panel) return out;
+      for (const header of Array.from(
+        panel.querySelectorAll(
+          ".flex.items-center.justify-between.text-sm",
+        ),
+      )) {
+        const spans = header.querySelectorAll(":scope > span");
+        if (spans.length !== 3) continue;
+        const label = spans[1].textContent?.trim() ?? "";
+        const home = spans[0].textContent?.trim() ?? "";
+        const away = spans[2].textContent?.trim() ?? "";
+        if (!label || home === "" || away === "") continue;
+        const display =
+          header.parentElement?.querySelector("p")?.textContent?.trim() ?? "";
+        // Pasangan "X – Y" (dengan % / desimal opsional) = format laporan.
+        out[label] = /^[\d.,]+%?\s*–\s*[\d.,]+%?$/.test(display)
+          ? display
+          : `${home} – ${away}`;
+        if (label === "Tembakan") {
+          const m = /Tepat sasaran\s+(\d+)\s*–\s*(\d+)/.exec(display);
+          if (m) out["Tepat sasaran"] = `${m[1]} – ${m[2]}`;
+        }
+      }
+      return out;
+    });
+  // Tile berganti lewat state React — tunggu baris Tembakan tampil.
+  let stats: Record<string, string> = {};
+  await expect
+    .poll(
+      async () => {
+        stats = await readPanel();
+        return stats["Tembakan"] ?? "";
+      },
+      { timeout: 30000 },
+    )
+    .not.toBe("");
+  return stats;
 }
 
 test("analysis: quick match full-time → laporan cocok dengan statistik engine", async ({
@@ -102,7 +148,13 @@ test("analysis: quick match full-time → laporan cocok dengan statistik engine"
   expect(engineStats["Penguasaan"]).toBeDefined();
 
   // Buka laporan analisis (replay deterministik berjalan di halaman).
+  // Halaman analisis Wave B bertab (Ringkasan / Analysis / Ratings /
+  // Stats / Team Meeting) — tiap seksi hanya dirender di tabnya.
   await page.goto(`/analysis/match/${matchId}`);
+  await expect(page.getByTestId("analysis-tabs")).toBeVisible({
+    timeout: 120000,
+  });
+  await page.getByTestId("analysis-tabs-stats").click();
   await expect(page.getByTestId("analysis-stats")).toBeVisible({
     timeout: 120000,
   });
@@ -142,7 +194,8 @@ test("analysis: quick match full-time → laporan cocok dengan statistik engine"
   await expect(page.getByTestId("analysis-source")).toContainText(
     "replay deterministik",
   );
-  // Rating pemain tampil dan dalam format 1 desimal.
+  // Rating pemain tampil dan dalam format 1 desimal (tab Ratings).
+  await page.getByTestId("analysis-tabs-ratings").click();
   await expect(page.getByTestId("analysis-ratings")).toBeVisible();
   const ratingTexts = await page
     .getByTestId("analysis-ratings")
@@ -154,12 +207,18 @@ test("analysis: quick match full-time → laporan cocok dengan statistik engine"
     expect(v).toBeGreaterThanOrEqual(4.0);
     expect(v).toBeLessThanOrEqual(10.0);
   }
-  // Heatmap + highlight + timeline tampil.
+  // Heatmap (tab Analysis) + highlight (tab Ringkasan) tampil.
+  await page.getByTestId("analysis-tabs-analysis").click();
   await expect(page.getByTestId("analysis-heatmap")).toBeVisible();
+  await page.getByTestId("analysis-tabs-ringkasan").click();
   await expect(page.getByTestId("analysis-highlights")).toBeVisible();
 
   // Kunjungan kedua: detail sudah ter-cache, tetap cocok.
   await page.goto(`/analysis/match/${matchId}`);
+  await expect(page.getByTestId("analysis-tabs")).toBeVisible({
+    timeout: 30000,
+  });
+  await page.getByTestId("analysis-tabs-stats").click();
   await expect(page.getByTestId("analysis-stats")).toBeVisible({
     timeout: 30000,
   });

@@ -72,7 +72,11 @@ test("alur kunci: creator → career → squad → tactics → training → save
   await expect(page.getByText("Farhan Verifikasi").first()).toBeVisible();
   await expect(page.getByText(/Reputasi awal/)).toBeVisible();
   await page.getByRole("button", { name: "Lanjut ke Pilih Klub" }).click();
-  await expect(page).toHaveURL(/\/career/);
+  // Navigasi client-side ke /career bisa >5 dtk di dev saat rute +
+  // indeks liga masih dimuat (terbukti flaky antar-run: lolos di run
+  // sebelumnya, gagal di 5 dtk di run berikut tanpa perubahan apa pun)
+  // — jendela 30 dtk, pola yang sama seperti :227 di tes ini.
+  await expect(page).toHaveURL(/\/career/, { timeout: 30000 });
   const draft = await page.evaluate(() => localStorage.getItem("coachline:manager"));
   expect(draft).toContain("Farhan Verifikasi");
 
@@ -89,7 +93,9 @@ test("alur kunci: creator → career → squad → tactics → training → save
   await expect(page.getByRole("heading", { name: "Arsenal", exact: true })).toBeVisible();
   await expect(page.getByText(/Gaji per tahun/)).toBeVisible();
   await page.getByRole("button", { name: "Tandatangani Kontrak" }).click();
-  await expect(page).toHaveURL(/\/squad/);
+  // Jendela 30 dtk — lihat komentar di :79: navigasi ke /squad memuat
+  // indeks pemain dan berulang kali melewati 5 dtk default di dev.
+  await expect(page).toHaveURL(/\/squad/, { timeout: 30000 });
   const careerAfterSign = await readCareer(page);
   expect(careerAfterSign.contract.clubId).toBe("premier-league:arsenal");
   expect(careerAfterSign.manager.name).toBe("Farhan Verifikasi");
@@ -111,27 +117,61 @@ test("alur kunci: creator → career → squad → tactics → training → save
   await expect(page.getByRole("heading", { name: "Taktik", exact: true })).toBeVisible();
   await expect(page.getByText(/Formasi valid/)).toBeVisible();
   // Roster slot: opsi pemain berasal dari loader (klub nyata), bukan manual SIMULASI.
-  const playerSelect = page.locator('label:has-text("Pemain") select').first();
-  await expect(playerSelect).toBeVisible();
-  const playerOptions = await playerSelect.locator("option").allTextContents();
+  // Wave B mengganti <select> native dengan GameSelect (dropdown custom:
+  // tombol .gk-select-btn + listbox [role="option"]) — tidak ada lagi
+  // <select> native di halaman ini, jadi locator lama tidak akan pernah
+  // cocok. Buka dropdown lalu baca opsi dari listbox (V3 probe: 44 opsi
+  // roster nyata, 0 SIMULASI).
+  const playerSelect = page
+    .locator(".gk-select", { has: page.locator('span:text-is("Pemain")') })
+    .first();
+  await expect(playerSelect.locator(".gk-select-btn")).toBeVisible();
+  await playerSelect.locator(".gk-select-btn").click();
+  const playerListbox = playerSelect.locator('[role="listbox"]');
+  await expect(playerListbox).toBeVisible();
+  const playerOptions = await playerListbox
+    .locator('[role="option"]')
+    .allTextContents();
   expect(playerOptions.length, "opsi pemain slot >= 25 (skuad Arsenal 31)").toBeGreaterThanOrEqual(25);
   expect(
     playerOptions.filter((t) => t.includes("SIMULASI")).length,
     "tidak ada opsi pemain manual SIMULASI di roster karier",
   ).toBe(0);
+  // Pilih satu opsi roster nyata (opsi pertama setelah "— Kosong —"):
+  // membuktikan opsi benar-benar bisa dipilih lewat GameSelect, bukan
+  // sekadar tampil di daftar.
+  await playerListbox.locator('[role="option"]').nth(1).click();
+  await expect(playerListbox).toHaveCount(0); // dropdown menutup setelah pilih
+  const careerAfterPick = await readCareer(page);
+  const slotAfter = careerAfterPick.lineup["0"] ?? careerAfterPick.lineup[0];
+  expect(slotAfter, "slot 1 harus terisi pemain roster setelah dipilih").toBeTruthy();
+  expect(
+    String(slotAfter),
+    "pemain terpilih harus ID roster nyata (bukan SIMULASI/manual)",
+  ).not.toContain("SIMULASI");
   // Ganti formasi 4-3-3 → 4-4-2
   await page.getByRole("button", { name: "4-4-2", exact: true }).click();
   await expect(page.getByText(/Formasi diubah ke 4-4-2/)).toBeVisible();
-  // Ganti role slot 1 ke role lain
-  const roleSelect = page.locator('label:has-text("Role") select').first();
-  await expect(roleSelect).toBeVisible();
-  const roleBefore = await roleSelect.inputValue();
-  const roleValues = await roleSelect.locator("option").evaluateAll((opts) =>
-    opts.map((o) => (o as HTMLOptionElement).value).filter(Boolean),
+  // Ganti role slot 1 ke role lain — Role juga GameSelect, bukan <select>.
+  const roleSelect = page
+    .locator(".gk-select", { has: page.locator('span:text-is("Role")') })
+    .first();
+  await expect(roleSelect.locator(".gk-select-btn")).toBeVisible();
+  const roleBefore = (
+    (await roleSelect.locator(".gk-select-btn span").first().textContent()) ?? ""
+  ).trim();
+  await roleSelect.locator(".gk-select-btn").click();
+  const roleListbox = roleSelect.locator('[role="listbox"]');
+  await expect(roleListbox).toBeVisible();
+  const roleOptionTexts = await roleListbox
+    .locator('[role="option"]')
+    .allTextContents();
+  const roleAfterIndex = roleOptionTexts.findIndex(
+    (t) => t.trim() !== roleBefore,
   );
-  const roleAfter = roleValues.find((v) => v !== roleBefore);
-  expect(roleAfter, "ada role alternatif untuk dipilih").toBeTruthy();
-  await roleSelect.selectOption(roleAfter as string);
+  expect(roleAfterIndex, "ada role alternatif untuk dipilih").toBeGreaterThanOrEqual(0);
+  await roleListbox.locator('[role="option"]').nth(roleAfterIndex).click();
+  await expect(roleListbox).toHaveCount(0); // dropdown menutup setelah pilih
   const careerAfterTactics = await readCareer(page);
   const activeTactic = careerAfterTactics.tactics.find(
     (t) => t.id === careerAfterTactics.activeTacticId,
@@ -159,7 +199,8 @@ test("alur kunci: creator → career → squad → tactics → training → save
   const savesRaw = await page.evaluate(() => localStorage.getItem("coachline:saves"));
   expect(savesRaw).toContain('"slot":1');
   await slot1.getByRole("button", { name: "Muat", exact: true }).click();
-  await expect(page).toHaveURL(/\/squad/);
+  // Jendela 30 dtk — navigasi ke /squad, alasan yang sama seperti :96.
+  await expect(page).toHaveURL(/\/squad/, { timeout: 30000 });
   await expect(page.getByRole("heading", { name: /Skuad — Arsenal/ })).toBeVisible();
 
   // 8. Players — cari, filter, buka profil
@@ -170,14 +211,31 @@ test("alur kunci: creator → career → squad → tactics → training → save
   await expect(page.getByText(/dari 1 pemain yang cocok/)).toBeVisible();
   await expect(page.getByRole("link", { name: /Erling Haaland/ }).first()).toBeVisible();
   await page.getByLabel(/Cari nama pemain/).fill("");
-  await page.getByLabel(/Posisi/).selectOption("FW");
+  // Filter Posisi juga GameSelect (bukan <select> native): buka dropdown
+  // lalu pilih "Penyerang (FW)" — penyebab gagal yang sama seperti
+  // langkah taktik di atas (V3 hanya sampai langkah 5, jadi ini baru
+  // terlihat setelah langkah 5 diperbaiki).
+  const posisiSelect = page
+    .locator(".gk-select", { has: page.locator('span:text-is("Posisi")') })
+    .first();
+  await expect(posisiSelect.locator(".gk-select-btn")).toBeVisible();
+  await posisiSelect.locator(".gk-select-btn").click();
+  await expect(posisiSelect.locator('[role="listbox"]')).toBeVisible();
+  await posisiSelect
+    .locator('[role="option"]', { hasText: "Penyerang (FW)" })
+    .click();
+  await expect(posisiSelect.locator('[role="listbox"]')).toHaveCount(0);
   await expect(page.getByText(/pemain yang cocok/)).toBeVisible();
   const countText = await page.getByText(/pemain yang cocok/).first().textContent();
   expect(countText).not.toContain("dari 0 pemain");
   // Buka profil pemain pertama dari hasil filter
   await page.getByLabel(/Cari nama pemain/).fill("Haaland");
   await page.getByRole("link", { name: /Erling Haaland/ }).first().click();
-  await expect(page).toHaveURL(/\/players\/premier-league%3Amanchester-city%3Aerling-haaland/);
+  // Rute detail /players/[id] bisa >5 dtk saat cold-compile di dev
+  // (terbukti: gagal di 5 dtk saat rute belum pernah dibuka, lolos
+  // setelah rute dihangatkan) — jendela 30 dtk, pola yang sama seperti
+  // game-integration (d). Aseresi URL-nya tidak berubah.
+  await expect(page).toHaveURL(/\/players\/premier-league%3Amanchester-city%3Aerling-haaland/, { timeout: 30000 });
   await expect(page.getByRole("heading", { name: "Erling Haaland" })).toBeVisible();
 
   // 9. Tidak ada error console / page error selama seluruh alur

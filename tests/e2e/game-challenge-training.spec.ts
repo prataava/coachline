@@ -69,9 +69,10 @@ test("challenge: Avoid Relegation → mulai → mainkan 1 pekan, progres tampil"
   await page.getByTestId("challenge-open-avoid-relegation").click();
   await expect(page.getByTestId("challenge-detail")).toBeVisible();
 
+  await page.getByTestId("challenge-league-select").click();
   await page
-    .getByTestId("challenge-league-select")
-    .selectOption("premier-league");
+    .getByRole("option", { name: /Premier League/ })
+    .click();
   // Klub dipilih otomatis dari data nyata (reputasi terendah).
   await expect(page.getByTestId("challenge-club-name")).toBeVisible();
   await expect(page.getByTestId("challenge-club-name")).not.toBeEmpty();

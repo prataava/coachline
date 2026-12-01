@@ -4,7 +4,8 @@
 // (b) Go To Match: Continue memajukan tanggal ke hari pertandingan →
 //     tombol aktif → klik → sampai di Play Center (/play).
 // (c) Komponen shell ter-render: Splash + Loading saat boot,
-//     OrientationGate di portrait + "Lanjutkan dalam Portrait".
+//     OrientationGate di portrait TANPA dismiss (B1-A: putar ke
+//     landscape untuk lanjut, tidak ada "Lanjutkan dalam Portrait").
 // (d) Route lama dibuka dari shell (?shell=1): tanpa Nav website,
 //     tombol Back to Title berfungsi kembali ke "/".
 // (e) Fixture 5 pekan konsisten antar reload + klasemen manajer tetap
@@ -191,7 +192,7 @@ test("(c) shell ter-render: splash + loading saat boot; orientation gate di port
   expect(consoleErrors).toEqual([]);
 });
 
-test("(c2) portrait → orientation gate + Lanjutkan dalam Portrait", async ({
+test("(c2) portrait → orientation gate tanpa dismiss; putar → gate hilang", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -221,9 +222,17 @@ test("(c2) portrait → orientation gate + Lanjutkan dalam Portrait", async ({
   await expect(page.getByTestId("orientation-gate")).toBeVisible({
     timeout: 10000,
   });
-  await page
-    .getByRole("button", { name: "Lanjutkan dalam Portrait" })
-    .click();
+  // B1-A: TIDAK ADA lagi tombol "Lanjutkan dalam Portrait" — portrait
+  // = instruksi putar, tanpa jalan masuk ke game portrait yang rusak.
+  await expect(
+    page.getByRole("button", { name: "Lanjutkan dalam Portrait" }),
+  ).toHaveCount(0);
+  // "Coba Lagi" (coba kunci landscape ulang) tetap ada.
+  await expect(
+    page.getByRole("button", { name: "Coba Lagi" }),
+  ).toBeVisible();
+  // Putar ke landscape → gate hilang sendiri, intro tampil.
+  await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.getByTestId("orientation-gate")).toHaveCount(0);
   await expect(page.getByTestId("intro")).toBeVisible({ timeout: 20000 });
   expect(pageErrors).toEqual([]);
@@ -240,15 +249,19 @@ test("(d) route lama dari shell: tanpa Nav + Back to Title berfungsi", async ({
   await migrateLegacy(page);
 
   // Dari hub → seksi Tactics → buka editor taktik (link ?shell=1).
+  // Navigasi /tactics di dev bisa >5 dtk saat rute masih cold-compile
+  // di bawah beban paralel (V3 mengukur 4.632 ms single-worker saat VM
+  // padat) — jendela toHaveURL default 5 dtk terlalu sempit, bukan bug
+  // produk. Anggaran 30 dtk untuk kedua navigasi di tes ini.
   await page.getByTestId("hub-nav-Tactics").click();
   await page.getByRole("link", { name: /Buka Editor Taktik/ }).click();
-  await expect(page).toHaveURL(/\/tactics\?shell=1/);
+  await expect(page).toHaveURL(/\/tactics\?shell=1/, { timeout: 30000 });
   await expect(page.getByTestId("game-legacy-wrapper")).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Navigasi utama" }),
   ).toHaveCount(0);
   await page.getByTestId("back-to-title").click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/$/, { timeout: 30000 });
   await expect(page.getByTestId("main-menu")).toBeVisible({ timeout: 20000 });
 
   // Rute lama langsung (tanpa ?shell=1) tetap menampilkan Nav.
@@ -365,17 +378,24 @@ test("(f) settings: density Compact mengubah layout + tersimpan setelah reload",
   await skipIntro(page);
   await page.getByTestId("menu-settings").click();
   await expect(page.getByTestId("settings-screen")).toBeVisible();
+  // Kepadatan UI hanya dirender di kategori Tampilan (default = Grafis).
+  await page.getByTestId("settings-category-tampilan").click();
   await page.getByTestId("ui-density-compact").click();
   await expect(page.getByTestId("ui-density-current")).toHaveText("compact");
   await expect(page.getByTestId("game-screen")).toHaveAttribute(
     "data-ui-density",
     "compact",
   );
+  // Kartu kualitas grafis hanya dirender di kategori Grafis.
+  await page.getByTestId("settings-category-grafis").click();
   await page.getByTestId("graphics-mode-low").click();
   await expect(page.getByTestId("graphics-current")).toContainText("low");
   await page.reload();
   await expect(page.getByTestId("main-menu")).toBeVisible({ timeout: 20000 });
   await page.getByTestId("menu-settings").click();
+  // Setelah reload kategori kembali ke default (Grafis) — buka Tampilan
+  // dulu sebelum membaca nilai kepadatan yang tersimpan.
+  await page.getByTestId("settings-category-tampilan").click();
   await expect(page.getByTestId("ui-density-current")).toHaveText("compact");
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);

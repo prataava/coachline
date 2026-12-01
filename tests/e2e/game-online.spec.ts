@@ -114,6 +114,11 @@ test("Private Room: kode CL-XXXXXX pratinjau + cek kode jujur soal server", asyn
 test("Draft Arena: draft 11 pemain → simpan → reload → skuad tetap ada", async ({
   page,
 }) => {
+  // Alur panjang (11 pick UI + simpan + reload + setup match vs AI +
+  // kompilasi /match di dev): anggaran 30 dtk default tidak cukup —
+  // artefak error-context V2 membuktikan navigasi + prematch SUDAH
+  // ter-render saat timeout 30 dtk membunuh tes. Bukan bug produk.
+  test.setTimeout(300_000);
   const errors = collectErrors(page);
 
   await page.getByTestId("draft-arena-open").click();

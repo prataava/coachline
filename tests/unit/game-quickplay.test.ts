@@ -5,6 +5,10 @@ import {
   buildQuickPlayConfig,
   defaultQuickPlayDraft,
   isShootoutDone,
+  lineupSlotScore,
+  orderLineupForShootout,
+  pickLineupBySlotFit,
+  pickShootoutTakers,
   quickPlayCanStart,
   quickPlayMode,
   shootoutKicksTaken,
@@ -13,6 +17,8 @@ import {
   type QuickPlayDraft,
   type ShootoutState,
 } from "@/lib/game/quickplay";
+import type { Player } from "@/lib/data/types";
+import type { FormationSlot } from "@/lib/data/types";
 
 const ids11 = (prefix: string): string[] =>
   Array.from({ length: 11 }, (_, i) => `${prefix}-${i + 1}`);
@@ -148,7 +154,91 @@ describe("buildQuickPlayConfig", () => {
   });
 });
 
+describe("line-up berbasis kecocokan slot (B2-F)", () => {
+  const baseAttrs = (): Player["attributes"] => ({
+    passing: 75, shortPassing: 75, longPassing: 75, vision: 75,
+    ballControl: 80, dribbling: 80, finishing: 80, firstTouch: 80,
+    crossing: 75, heading: 75, tackling: 70, marking: 70,
+    positioning: 80, shooting: 80, setPieces: 75, pace: 80,
+    acceleration: 80, sprintSpeed: 80, stamina: 80, strength: 75,
+    agility: 80, balance: 80, jumping: 75, naturalFitness: 80,
+    leadership: 75, decisions: 80, concentration: 80, composure: 80,
+    anticipation: 80, workRate: 75, teamwork: 80, determination: 80,
+    aggression: 75, professionalism: 75,
+  });
+  const mkPlayer = (over: Partial<Player> & { name: string }): Player => ({
+    id: `p-${over.name.replace(/\s/g, "-").toLowerCase()}`,
+    clubId: "premier-league:arsenal",
+    leagueId: "premier-league",
+    position: "FW",
+    detail: "FW",
+    number: null,
+    nationality: "Inggris",
+    dob: null,
+    age: 25,
+    overall: 77,
+    potential: 80,
+    attributes: baseAttrs(),
+    fitness: 85,
+    morale: 70,
+    sharpness: 60,
+    marketValue: 0,
+    salary: 0,
+    provenance: { source: "test", isSimulated: true },
+    ...over,
+  });
+  // Cermin data DB Arsenal: Madueke overall tertinggi tapi profil sayap,
+  // Gyökeres striker murni, Saka finisher kuat.
+  const gyokeres = mkPlayer({
+    name: "Viktor Gyokeres", overall: 77,
+    attributes: { ...baseAttrs(), finishing: 89, shooting: 87, heading: 78, strength: 79, composure: 90, anticipation: 89, positioning: 87, pace: 88, dribbling: 79, crossing: 81 },
+  });
+  const madueke = mkPlayer({
+    name: "Noni Madueke", overall: 79,
+    attributes: { ...baseAttrs(), finishing: 86, shooting: 84, heading: 85, strength: 79, composure: 84, anticipation: 86, positioning: 85, pace: 90, dribbling: 89, crossing: 77 },
+  });
+  const saka = mkPlayer({
+    name: "Bukayo Saka", overall: 78,
+    attributes: { ...baseAttrs(), finishing: 90, shooting: 87, heading: 82, strength: 78, composure: 89, anticipation: 86, positioning: 82, pace: 81, dribbling: 80, crossing: 76 },
+  });
+  const stSlot = (i: number): FormationSlot => ({
+    x: 38 + i * 24, y: 85, position: "FW", detail: "ST",
+  });
+
+  it("Gyökeres mengalahkan Madueke untuk slot ST (bukan overall murni)", () => {
+    expect(lineupSlotScore(gyokeres, stSlot(0))).toBeGreaterThan(
+      lineupSlotScore(madueke, stSlot(0)),
+    );
+  });
+
+  it("pickLineupBySlotFit: Gyökeres ST pertama, Madueke tidak di slot ST", () => {
+    const lineup = pickLineupBySlotFit(
+      [madueke, saka, gyokeres],
+      [stSlot(0), stSlot(1)],
+    );
+    expect(lineup[0]).toBe(gyokeres.id);
+    expect(Object.values(lineup)).not.toContain(madueke.id);
+  });
+
+  it("pickLineupBySlotFit tidak pernah lintas posisi", () => {
+    const gk = mkPlayer({ name: "Kiper", position: "GK", detail: "GK", overall: 90 });
+    const lineup = pickLineupBySlotFit([gk], [stSlot(0)]);
+    expect(lineup[0]).toBeNull();
+  });
+
+  it("pickShootoutTakers + orderLineupForShootout menempatkan penendang di slot 1–5", () => {
+    const gk = mkPlayer({ name: "Kiper", position: "GK", detail: "GK", overall: 77 });
+    const xi = [gk, madueke, saka, gyokeres];
+    const takers = pickShootoutTakers(xi);
+    expect(takers[0].id).toBe(saka.id);
+    const ordered = orderLineupForShootout(xi, takers.map((p) => p.id));
+    expect(ordered[0]).toBe(gk.id);
+    expect(ordered.slice(1, 4)).toEqual(takers.map((p) => p.id));
+  });
+});
+
 describe("helper ShootoutState (baca saja)", () => {
+
   const state = (over: Partial<ShootoutState>): ShootoutState => ({
     kicks: [],
     score: [0, 0],

@@ -103,10 +103,12 @@ async function setupQuickPlay(
 /** Dari ringkasan: line-up auto 11/11 → START MATCH → URL match shell. */
 async function startFromSummary(page: Page) {
   await expect(page.getByText("Starting XI: 11/11")).toBeVisible();
-  // 12 formasi tersedia di pemilih formasi.
+  // 12 formasi tersedia di pemilih formasi (GameSelect).
+  await page.getByTestId("qp-formation").click();
   await expect(
-    page.getByTestId("qp-formation").locator("option"),
+    page.locator(".gk-select-list [role='option']"),
   ).toHaveCount(12);
+  await page.keyboard.press("Escape");
   await clickNext(page, "Langkah 6 — Siap bertanding"); // → ringkasan
   await expect(page.getByText("Arsenal vs Liverpool")).toBeVisible();
   await page.getByTestId("qp-start").click();
@@ -172,21 +174,31 @@ test("quick play: friendly match sampai full-time + analisis tampil statistik", 
   const matchId = await playToFullTime(page);
 
   // Laporan analisis: statistik lengkap (bukan score-only).
+  // Halaman analisis Wave B bertab — tiap seksi hanya dirender di
+  // tabnya: Ringkasan (timeline), Stats (analysis-stats), Ratings.
   await page.goto(`/analysis/match/${matchId}`);
+  await expect(page.getByTestId("analysis-tabs")).toBeVisible({
+    timeout: 180_000,
+  });
+  // Tab Ringkasan (default): timeline gol hanya dirender bila ada gol
+  // (halaman analisis Phase 2, read-only): laga 0–0 menampilkan pesan
+  // "Tidak ada gol" sebagai gantinya.
+  await expect(
+    page
+      .getByTestId("analysis-timeline")
+      .or(page.getByText("Tidak ada gol di pertandingan ini.")),
+  ).toBeVisible();
+  // Tab Stats: analysis-stats hanya dirender saat tab === "stats"
+  // (default tab = "ringkasan").
+  await page.getByTestId("analysis-tabs-stats").click();
   await expect(page.getByTestId("analysis-stats")).toBeVisible({
     timeout: 180_000,
   });
   await expect(page.getByTestId("analysis-source")).not.toContainText(
     "hanya skor tersimpan",
   );
-  // Timeline gol hanya dirender bila ada gol (halaman analisis Phase 2,
-  // read-only): laga 0–0 menampilkan pesan "Tidak ada gol" sebagai gantinya.
-  // Statistik lengkap di atas sudah membuktikan ini bukan score-only.
-  await expect(
-    page
-      .getByTestId("analysis-timeline")
-      .or(page.getByText("Tidak ada gol di pertandingan ini.")),
-  ).toBeVisible();
+  // Tab Ratings: rating pemain hanya dirender di tab Ratings.
+  await page.getByTestId("analysis-tabs-ratings").click();
   await expect(page.getByTestId("analysis-ratings")).toBeVisible();
 
   assertNoErrors(watchers);
@@ -296,9 +308,15 @@ test("watch match: daftar laga → replay/highlights/statistik/pemain tampil", a
   await expect(page.getByText("Heatmap (perkiraan)")).toBeVisible();
 
   // Tab Statistik: tabel statistik tampil.
+  // "Penguasaan bola" muncul dua kali di tab ini (label VsBar
+  // .wt-vs-label + sel <td> tabel) — sasar label VsBar-nya.
   await page.getByTestId("watch-tab-stats").click();
   await expect(page.getByTestId("watch-stats")).toBeVisible();
-  await expect(page.getByText("Penguasaan bola")).toBeVisible();
+  await expect(
+    page
+      .getByTestId("watch-stats")
+      .locator(".wt-vs-label", { hasText: "Penguasaan bola" }),
+  ).toBeVisible();
 
   // Tab Player Performance: tabel rating tampil.
   await page.getByTestId("watch-tab-players").click();

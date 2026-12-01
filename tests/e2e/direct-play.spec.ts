@@ -222,7 +222,10 @@ test("direct play: gerak, oper, tembak tepat sasaran, switch, bertahan", async (
     const s = await readRoot(page);
     if (s.sot > 0) shotOnTarget = true;
     if (s.scoreHome > 0) goalScored = true;
-    if (shotOnTarget || goalScored) break;
+    // JANGAN break di sini: tembakan/gol saja belum membuktikan switch +
+    // bertahan — loop hanya boleh berhenti bila SEMUA terbukti (kondisi
+    // while di atas) atau laga selesai. Break dini inilah yang membuat
+    // tes ini flaky (V3: shot tercapai lalu gagal di switchTested).
     if (s.phase === "fulltime" || s.phase === "ended") break;
 
     if (!s.attacking) {
