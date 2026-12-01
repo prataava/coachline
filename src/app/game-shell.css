@@ -6,8 +6,19 @@
    ============================================================ */
 
 /* ---------- Fullscreen shell ---------- */
+/* Kontrak scroll (FM VIDEO REBUILD, B1-A): shell adalah bingkai
+   fullscreen TETAP (height 100dvh, overflow hidden) dan TIDAK
+   pernah men-scroll sendiri. Yang men-scroll adalah anaknya,
+   .cl-game-screen (lihat game.css): flex: 1 + min-height: 0 +
+   overflow-y: auto. Sebelum perbaikan ini, .cl-game-screen tidak
+   punya overflow sendiri sehingga konten yang lebih tinggi dari
+   viewport landscape pendek (844×390, 1280×720) terpotong tanpa
+   scroll. Shell di sini display: flex column supaya anak mengisi
+   sisa tinggi setelah padding safe-area. */
 .cl-game-shell {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100dvh;
   min-height: 100dvh;

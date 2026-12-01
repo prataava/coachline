@@ -1,6 +1,14 @@
+// COACHLINE — Latihan Mingguan (Wave B2-E, FM VIDEO REBUILD).
+// Kalender mingguan 7 kolom ala FM (V01): tiap sesi berupa tile berwarna
+// (Passing biru, Build Up hijau, Recovery merah, Free Kicks/Set Pieces ungu,
+// Match kuning) lengkap dengan indikator dampak (beban, risiko cedera,
+// kelelahan, ketajaman, moral — perkiraan mekanik game); panel samping
+// berisi editor sesi + Persiapan Laga + salin/tempel seminggu penuh +
+// bilah beban mingguan. 26 drill + kenaikan atribut + persistensi ke
+// career store TIDAK berubah (logika runWeek/save sama seperti sebelumnya).
 "use client";
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
-
+import "@/components/game/b2/b2.css";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -17,6 +25,8 @@ import {
   applyTrainingWeek,
   assessSchedule,
   defaultSchedule,
+  getDrillByName,
+  sessionLoad,
 } from "@/lib/engine/training-engine";
 import type { TrainingWeekReport } from "@/lib/engine/training-engine";
 import type {
@@ -28,6 +38,7 @@ import type {
   TrainingSession,
   WeekDay,
 } from "@/lib/data/types";
+import { GameButton, GameSelect, StatBar } from "@/components/game/ui-kit";
 
 const ATTRIBUTE_LABELS: Record<string, string> = {
   passing: "Passing",
@@ -97,6 +108,47 @@ function newSessionId(): string {
   return `ui-${Date.now()}-${sessionCounter}`;
 }
 
+const CLIPBOARD_KEY = "coachline:training:week-clipboard";
+
+/** Warna tile sesi ala FM V01 (dari nama drill + kategori). */
+function sessionKind(s: TrainingSession): string {
+  const f = s.focus.toLowerCase();
+  if (f.includes("passing")) return "passing";
+  if (f.includes("build-up") || f.includes("build up")) return "buildup";
+  if (f.includes("recovery")) return "recovery";
+  if (f.includes("set pieces")) return "freekick";
+  if (s.category === "recovery") return "recovery";
+  if (s.category === "physical") return "physical";
+  if (s.category === "specialized") return "specialized";
+  if (s.category === "tactical") return "tactical";
+  return "technical";
+}
+
+/** Dampak perkiraan satu sesi (mekanik game — bukan data medis). */
+function sessionImpact(s: TrainingSession): string {
+  const load = Math.round(sessionLoad(s));
+  const base =
+    s.category === "recovery"
+      ? "Kelelahan ↓ · Risiko cedera ↓ · Moral ↑"
+      : s.intensity === 3
+        ? "Ketajaman ↑↑ · Kelelahan ↑↑ · Risiko cedera ↑"
+        : s.category === "physical"
+          ? "Kebugaran ↑ · Kelelahan ↑ · Risiko cedera ↑"
+          : "Ketajaman ↑ · Kelelahan ↑ · Moral ↑";
+  return `${base} · Beban ${load}`;
+}
+
+const MATCH_PREP_OPTIONS = [
+  { value: "", label: "Tanpa persiapan khusus" },
+  { value: "Attacking Patterns", label: "Pola Serangan (Attacking Patterns)" },
+  { value: "Defensive Shape", label: "Bentuk Bertahan (Defensive Shape)" },
+  { value: "Set Pieces", label: "Bola Mati (Set Pieces)" },
+  { value: "Build-up Play", label: "Build-up Play" },
+  { value: "Pressing", label: "Pressing" },
+  { value: "Counter Pressing", label: "Counter Pressing" },
+  { value: "Recovery", label: "Recovery (istirahat jelang laga)" },
+];
+
 function TrainingPageInner() {
   const [loading, setLoading] = useState(true);
   const [career, setCareer] = useState<CareerState | null>(null);
@@ -106,6 +158,9 @@ function TrainingPageInner() {
   const [report, setReport] = useState<TrainingWeekReport | null>(null);
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ day: WeekDay; id: string } | null>(null);
+  const [matchPrep, setMatchPrep] = useState("");
+  const [clipboardNote, setClipboardNote] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -120,12 +175,12 @@ function TrainingPageInner() {
               setPlayers(squad);
             } else {
               setSquadNote(
-                "Data skuad belum tersedia — loader pemain (Impl-1) belum siap atau klub ini belum punya pemain di database. Jadwal tetap bisa disusun; minggu latihan membutuhkan skuad.",
+                "Data skuad belum tersedia — klub ini belum punya pemain di database. Jadwal tetap bisa disusun; minggu latihan membutuhkan skuad.",
               );
             }
           } catch {
             setSquadNote(
-              "Data skuad belum bisa dimuat — loader pemain (Impl-1) belum siap. Jadwal tetap bisa disusun; minggu latihan membutuhkan skuad.",
+              "Data skuad belum bisa dimuat — periksa koneksi lalu coba lagi. Jadwal tetap bisa disusun; minggu latihan membutuhkan skuad.",
             );
           }
         }
@@ -138,6 +193,11 @@ function TrainingPageInner() {
   }, []);
 
   const assessment = useMemo(() => assessSchedule(schedule), [schedule]);
+
+  const selectedSession = useMemo(() => {
+    if (!selected) return null;
+    return schedule[selected.day]?.find((s) => s.id === selected.id) ?? null;
+  }, [selected, schedule]);
 
   const updateSession = (
     day: WeekDay,
@@ -161,12 +221,13 @@ function TrainingPageInner() {
 
   const addSession = (day: WeekDay) => {
     const first = DRILLS_BY_CATEGORY.technical[0];
+    const id = newSessionId();
     setSchedule((prev) => ({
       ...prev,
       [day]: [
         ...prev[day],
         {
-          id: newSessionId(),
+          id,
           category: "technical",
           focus: first.name,
           intensity: 2,
@@ -174,6 +235,7 @@ function TrainingPageInner() {
         },
       ],
     }));
+    setSelected({ day, id });
     setReport(null);
   };
 
@@ -182,12 +244,15 @@ function TrainingPageInner() {
       ...prev,
       [day]: prev[day].filter((s) => s.id !== id),
     }));
+    setSelected((cur) => (cur && cur.id === id ? null : cur));
     setReport(null);
   };
 
   const resetSchedule = () => {
     setSchedule(defaultSchedule());
+    setSelected(null);
     setReport(null);
+    setMatchPrep("");
     setMessage("Jadwal direset ke jadwal default (Senin Recovery … Minggu Recovery).");
   };
 
@@ -199,28 +264,69 @@ function TrainingPageInner() {
     setMessage("Jadwal latihan tersimpan ke karier aktif.");
   };
 
+  const copyWeek = () => {
+    try {
+      localStorage.setItem(CLIPBOARD_KEY, JSON.stringify(schedule));
+      setClipboardNote("Minggu ini disalin — bisa ditempel ke minggu lain (tersimpan di perangkat ini).");
+    } catch {
+      setClipboardNote("Gagal menyalin minggu — penyimpanan perangkat tidak tersedia.");
+    }
+  };
+
+  const pasteWeek = () => {
+    try {
+      const raw = localStorage.getItem(CLIPBOARD_KEY);
+      if (!raw) {
+        setClipboardNote("Belum ada minggu yang disalin — salin dulu satu minggu.");
+        return;
+      }
+      const pasted = JSON.parse(raw) as TrainingSchedule;
+      if (!pasted || typeof pasted !== "object") {
+        setClipboardNote("Salinan minggu rusak — salin ulang.");
+        return;
+      }
+      setSchedule(pasted);
+      setSelected(null);
+      setReport(null);
+      setClipboardNote("Minggu yang disalin sudah ditempel — periksa lalu simpan.");
+    } catch {
+      setClipboardNote("Gagal menempel minggu — salinan tidak bisa dibaca.");
+    }
+  };
+
+  const applyMatchPrep = (focus: string) => {
+    setMatchPrep(focus);
+    if (!focus) return;
+    const drill = getDrillByName(focus);
+    if (!drill) return;
+    const thursday = schedule["Kamis"] ?? [];
+    if (thursday.length > 0) {
+      updateSession("Kamis", thursday[0].id, { category: drill.category, focus: drill.name });
+      setSelected({ day: "Kamis", id: thursday[0].id });
+    } else {
+      const id = newSessionId();
+      setSchedule((prev) => ({
+        ...prev,
+        Kamis: [{ id, category: drill.category, focus: drill.name, intensity: 2, durationMin: 90 }],
+      }));
+      setSelected({ day: "Kamis", id });
+    }
+    setReport(null);
+    setMessage(`Persiapan laga diatur: ${drill.name} pada Kamis (persiapan pertandingan).`);
+  };
+
   const runWeek = async () => {
     if (!career || players.length === 0 || running) return;
     setRunning(true);
     setMessage(null);
     try {
-      // Seed deterministik per minggu: minggu yang sama + jadwal yang sama
-      // selalu memberi hasil yang sama.
       const seed = career.week * 7919 + 17;
-      // Teruskan state perkembangan tersimpan supaya kelelahan, cedera, dan
-      // kebugaran/moral/ketajaman menumpuk antar minggu, bukan dihitung ulang
-      // dari data dasar pemain setiap minggu.
       const result = applyTrainingWeek(
         schedule,
         players,
         seed,
         career.playerDevelopment ?? {},
       );
-
-      // Persist hasil minggu ini ke career.playerDevelopment per pemain:
-      // fitness, morale, sharpness, fatigue, dan sisa minggu cedera ditulis
-      // dari hasil minggu ini; attributeGains bersifat KUMULATIF — kenaikan
-      // minggu ini ditambahkan ke nilai yang sudah ada, bukan ditimpa dari nol.
       const playerDevelopment = { ...(career.playerDevelopment ?? {}) };
       for (const r of result.results) {
         const prevDev = career.playerDevelopment?.[r.playerId];
@@ -282,8 +388,8 @@ function TrainingPageInner() {
 
   if (loading) {
     return (
-      <main className="cl-fade-up mx-auto max-w-6xl px-4 py-10">
-        <div className="cl-card-static p-8 text-center">
+      <main className="b2-wrap">
+        <div className="b2-card p-8 text-center">
           <p className="text-lg font-bold">Memuat data latihan…</p>
           <p className="mt-1 text-sm text-[var(--cl-text-2)]">Jadwal dan skuad klubmu sedang dimuat.</p>
         </div>
@@ -293,62 +399,45 @@ function TrainingPageInner() {
 
   if (!career) {
     return (
-      <main className="cl-fade-up mx-auto max-w-4xl px-4 py-10">
-        <p className="cl-eyebrow">Latihan Mingguan</p>
-        <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Latihan</h1>
-        <p className="mt-2 text-[var(--cl-text-2)]">
-          Belum ada karier aktif. Buat pelatih dan pilih klub dulu, lalu susun
-          jadwal latihan mingguan untuk skuadmu — latihan yang diatur di sini
-          benar-benar memengaruhi atribut, kebugaran, kelelahan, dan risiko
-          cedera pemain.
+      <main className="b2-wrap">
+        <p className="b2-eyebrow">Latihan Mingguan</p>
+        <h1 className="b2-title">Latihan</h1>
+        <p className="b2-sub">
+          Belum ada karier aktif. Buat pelatih dan pilih klub dulu, lalu susun jadwal latihan mingguan untuk skuadmu — latihan yang diatur di sini benar-benar memengaruhi atribut, kebugaran, kelelahan, dan risiko cedera pemain.
         </p>
-        <Link
-          href="/creator"
-          className="cl-btn-primary mt-6"
-        >
+        <Link href="/creator" className="cl-btn-primary mt-6 inline-block">
           Buat Pelatih
         </Link>
       </main>
     );
   }
 
+  const loadPct = Math.min(100, Math.round((assessment.totalLoad / 900) * 100));
+  const loadTone = assessment.riskLevel === "Tinggi" ? "bad" : assessment.riskLevel === "Sedang" ? "warn" : "good";
+
   return (
-    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-8">
+    <main className="b2-wrap">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="cl-eyebrow">Latihan Mingguan · Minggu {career.week}</p>
-          <h1 className="cl-display text-4xl sm:text-[2.75rem]">Latihan</h1>
-          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+          <p className="b2-eyebrow">Latihan Mingguan · Minggu {career.week}</p>
+          <h1 className="b2-title">Latihan</h1>
+          <p className="b2-sub">
             {career.manager.name} · Minggu {career.week} · {players.length}{" "}
-            pemain di skuad · Semua angka latihan adalah mekanik game, bukan
-            data medis.
+            pemain di skuad · Semua angka latihan adalah mekanik game, bukan data medis.
           </p>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={resetSchedule}
-            className="cl-btn-ghost"
-          >
-            Reset ke Default
-          </button>
-          <button
-            onClick={saveSchedule}
-            className="cl-btn-ghost"
-          >
-            Simpan Jadwal
-          </button>
-          <button
+        <div className="flex flex-wrap gap-2">
+          <GameButton variant="ghost" onClick={copyWeek}>Salin Minggu</GameButton>
+          <GameButton variant="ghost" onClick={pasteWeek}>Tempel Minggu</GameButton>
+          <GameButton variant="ghost" onClick={resetSchedule}>Reset ke Default</GameButton>
+          <GameButton variant="ghost" onClick={saveSchedule}>Simpan Jadwal</GameButton>
+          <GameButton
+            variant="primary"
             onClick={runWeek}
             disabled={players.length === 0 || running}
-            title={
-              players.length === 0
-                ? "Skuad belum tersedia — minggu latihan membutuhkan data pemain"
-                : undefined
-            }
-            className="cl-btn-primary disabled:cursor-not-allowed disabled:opacity-40"
           >
             {running ? "Menjalankan…" : "Jalankan Minggu Latihan"}
-          </button>
+          </GameButton>
         </div>
       </div>
 
@@ -362,9 +451,14 @@ function TrainingPageInner() {
           {message}
         </p>
       )}
+      {clipboardNote && (
+        <p className="mt-4 rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-[var(--cl-text)]">
+          {clipboardNote}
+        </p>
+      )}
 
       {/* Ringkasan beban mingguan */}
-      <section className="cl-card-static mt-6 p-4">
+      <section className="b2-card mt-5">
         <div className="flex flex-wrap items-center gap-4">
           <h2 className="text-lg font-bold">Ringkasan Minggu Ini</h2>
           {riskBadge(assessment.riskLevel)}
@@ -372,15 +466,23 @@ function TrainingPageInner() {
             Beban: <strong className="text-white">{assessment.totalLoad}</strong>
           </span>
           <span className="text-sm text-[var(--cl-text-2)]">
-            Recovery:{" "}
-            <strong className="text-white">{assessment.recoveryMinutes} mnt</strong>
+            Recovery: <strong className="text-white">{assessment.recoveryMinutes} mnt</strong>
           </span>
           <span className="text-sm text-[var(--cl-text-2)]">
             Sesi: <strong className="text-white">{assessment.sessionCount}</strong>
           </span>
           <span className="text-sm text-[var(--cl-text-2)]">
-            Variasi drill:{" "}
-            <strong className="text-white">{assessment.distinctDrills}</strong>
+            Variasi drill: <strong className="text-white">{assessment.distinctDrills}</strong>
+          </span>
+        </div>
+        <div className="mt-3 flex items-center gap-3">
+          <span className="w-36 shrink-0 text-sm text-[var(--cl-text-2)]">Beban mingguan</span>
+          <div className="b2-loadbar flex-1">
+            <span style={{ width: `${loadPct}%` }} />
+          </div>
+          <span className="b2-num shrink-0 text-sm text-white">{assessment.totalLoad} / 900</span>
+          <span className={`shrink-0 text-xs font-bold ${loadTone === "bad" ? "text-red-300" : loadTone === "warn" ? "text-amber-300" : "text-[var(--cl-pitch-bright)]"}`}>
+            {assessment.riskLevel === "Tinggi" ? "Beban berat" : assessment.riskLevel === "Sedang" ? "Beban sedang" : "Beban ringan"}
           </span>
         </div>
         {assessment.warnings.length > 0 && (
@@ -397,134 +499,181 @@ function TrainingPageInner() {
         )}
       </section>
 
-      {/* Editor jadwal mingguan */}
-      <section className="mt-6 grid gap-4 md:grid-cols-2">
-        {WEEK_DAYS.map((day) => (
-          <article key={day} className="cl-card-static p-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="font-bold">{day}</h3>
-                <p className="text-xs text-[var(--cl-text-2)]">{DAY_NOTES[day]}</p>
-              </div>
-              <button
-                onClick={() => addSession(day)}
-                className="rounded-md bg-[var(--cl-pitch)] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#28c465]"
-              >
-                + Tambah Sesi
-              </button>
+      {/* Kalender + panel samping */}
+      <div className="b2-landscape mt-5">
+        <section className="b2-card min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2>Jadwal Latihan — Minggu {career.week}</h2>
+            <p className="text-xs text-[var(--cl-text-2)]">Klik sesi untuk mengedit · Sabtu = Matchday</p>
+          </div>
+          <div className="b2-cal-scroll mt-3">
+            <div className="b2-cal">
+              {WEEK_DAYS.map((day) => {
+                const isMatchday = day === "Sabtu";
+                return (
+                  <div key={day} className="b2-cal-day" data-today={false}>
+                    <h3>{day}</h3>
+                    <p className="b2-day-note">{DAY_NOTES[day]}</p>
+                    {isMatchday ? (
+                      <div className="b2-session" data-kind="match">
+                        <span className="b2-sess-name">LAGA</span>
+                        <span className="b2-sess-meta">Matchday — tidak ada sesi latihan.</span>
+                      </div>
+                    ) : schedule[day].length === 0 ? (
+                      <div className="b2-session" data-kind="rest">
+                        <span className="b2-sess-name">Libur</span>
+                        <span className="b2-sess-meta">Tidak ada sesi — hari libur latihan.</span>
+                      </div>
+                    ) : (
+                      schedule[day].map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          className="b2-session"
+                          data-kind={sessionKind(s)}
+                          data-selected={selected?.id === s.id}
+                          onClick={() => setSelected({ day, id: s.id })}
+                          aria-label={`${day}: ${s.focus}, ${INTENSITY_LABELS[s.intensity]}, ${s.durationMin} menit`}
+                        >
+                          <span className="b2-sess-name">{s.focus}</span>
+                          <span className="b2-sess-meta">
+                            {CATEGORY_LABELS[s.category]} · {INTENSITY_LABELS[s.intensity]} · {s.durationMin} mnt
+                          </span>
+                          <span className="b2-sess-meta">{sessionImpact(s)}</span>
+                        </button>
+                      ))
+                    )}
+                    {!isMatchday && (
+                      <button
+                        type="button"
+                        onClick={() => addSession(day)}
+                        className="rounded-md border border-dashed border-[var(--cl-line-strong)] px-2 py-1.5 text-xs font-bold text-[var(--cl-text-2)] hover:bg-[var(--cl-surface-2)]"
+                      >
+                        + Tambah Sesi
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            {schedule[day].length === 0 ? (
-              <p className="mt-3 text-sm text-[var(--cl-text-3)]">
-                {day === "Sabtu"
-                  ? "Matchday — tidak ada sesi latihan."
-                  : "Tidak ada sesi — hari libur latihan."}
+          </div>
+          <p className="mt-3 text-xs text-[var(--cl-text-3)]">
+            Warna sesi: Passing biru · Build Up hijau · Recovery merah · Set Pieces ungu · Laga kuning. Dampak sesi adalah perkiraan mekanik game (beban = intensitas × durasi × faktor drill), bukan data medis.
+          </p>
+        </section>
+
+        {/* Panel samping: editor sesi + persiapan laga */}
+        <aside className="b2-rail">
+          <section className="b2-card">
+            <h2>Persiapan Laga</h2>
+            <p className="mt-1 text-xs text-[var(--cl-text-2)]">
+              Fokus persiapan untuk laga berikut — diterapkan sebagai sesi Kamis (persiapan pertandingan).
+            </p>
+            <div className="mt-3">
+              <GameSelect
+                label="Fokus persiapan laga"
+                options={MATCH_PREP_OPTIONS}
+                value={matchPrep}
+                onChange={applyMatchPrep}
+              />
+            </div>
+          </section>
+
+          <section className="b2-card">
+            <h2>{selectedSession ? "Edit Sesi" : "Sesi Latihan"}</h2>
+            {!selectedSession || !selected ? (
+              <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+                Klik satu sesi di kalender untuk mengedit kategori, drill, intensitas, dan durasinya — atau tambah sesi baru dari kolom hari.
               </p>
             ) : (
-              <ul className="mt-3 space-y-3">
-                {schedule[day].map((s) => (
-                  <li
-                    key={s.id}
-                    className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] p-3"
+              <>
+                <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+                  {selected.day} · {selectedSession.focus}
+                </p>
+                <div className="mt-3 space-y-3">
+                  <GameSelect
+                    label="Kategori"
+                    options={(Object.keys(CATEGORY_LABELS) as TrainingCategory[]).map((c) => ({
+                      value: c,
+                      label: CATEGORY_LABELS[c],
+                    }))}
+                    value={selectedSession.category}
+                    onChange={(v) => changeCategory(selected.day, selectedSession.id, v as TrainingCategory)}
+                  />
+                  <GameSelect
+                    label="Fokus drill"
+                    options={DRILLS_BY_CATEGORY[selectedSession.category].map((d) => ({
+                      value: d.name,
+                      label: d.name,
+                    }))}
+                    value={selectedSession.focus}
+                    onChange={(v) => updateSession(selected.day, selectedSession.id, { focus: v })}
+                  />
+                  <GameSelect
+                    label="Intensitas"
+                    options={INTENSITY_OPTIONS.map((o) => ({
+                      value: String(o.value),
+                      label: o.label,
+                    }))}
+                    value={String(selectedSession.intensity)}
+                    onChange={(v) => updateSession(selected.day, selectedSession.id, { intensity: Number(v) as 1 | 2 | 3 })}
+                  />
+                  <GameSelect
+                    label="Durasi"
+                    options={DURATION_OPTIONS.map((m) => ({
+                      value: String(m),
+                      label: `${m} menit`,
+                    }))}
+                    value={String(selectedSession.durationMin)}
+                    onChange={(v) => updateSession(selected.day, selectedSession.id, { durationMin: Number(v) })}
+                  />
+                </div>
+                <div className="mt-4 rounded-lg bg-[var(--cl-surface-2)] p-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-[var(--cl-text-2)]">Dampak perkiraan</p>
+                  <p className="mt-1 text-sm text-[var(--cl-text)]">{sessionImpact(selectedSession)}</p>
+                  {(() => {
+                    const drill = getDrillByName(selectedSession.focus);
+                    if (!drill) return null;
+                    return (
+                      <p className="mt-2 text-xs text-[var(--cl-text-2)]">
+                        Melatih: {[...drill.primaryAttributes, ...drill.secondaryAttributes].map(labelAttr).join(", ")}
+                      </p>
+                    );
+                  })()}
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <GameButton
+                    variant="danger"
+                    size="sm"
+                    onClick={() => removeSession(selected.day, selectedSession.id)}
                   >
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="text-xs text-[var(--cl-text-2)]">
-                        Kategori
-                        <select
-                          value={s.category}
-                          onChange={(e) =>
-                            changeCategory(
-                              day,
-                              s.id,
-                              e.target.value as TrainingCategory,
-                            )
-                          }
-                          className="cl-input mt-1 w-full"
-                        >
-                          {(Object.keys(CATEGORY_LABELS) as TrainingCategory[]).map(
-                            (c) => (
-                              <option key={c} value={c}>
-                                {CATEGORY_LABELS[c]}
-                              </option>
-                            ),
-                          )}
-                        </select>
-                      </label>
-                      <label className="text-xs text-[var(--cl-text-2)]">
-                        Fokus drill
-                        <select
-                          value={s.focus}
-                          onChange={(e) =>
-                            updateSession(day, s.id, { focus: e.target.value })
-                          }
-                          className="cl-input mt-1 w-full"
-                        >
-                          {DRILLS_BY_CATEGORY[s.category].map((d) => (
-                            <option key={d.id} value={d.name}>
-                              {d.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="text-xs text-[var(--cl-text-2)]">
-                        Intensitas
-                        <select
-                          value={s.intensity}
-                          onChange={(e) =>
-                            updateSession(day, s.id, {
-                              intensity: Number(e.target.value) as 1 | 2 | 3,
-                            })
-                          }
-                          className="cl-input mt-1 w-full"
-                        >
-                          {INTENSITY_OPTIONS.map((o) => (
-                            <option key={o.value} value={o.value}>
-                              {o.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="text-xs text-[var(--cl-text-2)]">
-                        Durasi (menit)
-                        <select
-                          value={s.durationMin}
-                          onChange={(e) =>
-                            updateSession(day, s.id, {
-                              durationMin: Number(e.target.value),
-                            })
-                          }
-                          className="cl-input mt-1 w-full"
-                        >
-                          {DURATION_OPTIONS.map((m) => (
-                            <option key={m} value={m}>
-                              {m} menit
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between">
-                      <span className="text-xs text-[var(--cl-text-2)]">
-                        Intensitas: {INTENSITY_LABELS[s.intensity]} ·{" "}
-                        {s.durationMin} mnt
-                      </span>
-                      <button
-                        onClick={() => removeSession(day, s.id)}
-                        className="rounded-lg border border-red-500/40 px-2.5 py-1 text-xs font-bold text-red-300 hover:bg-red-500/10"
-                      >
-                        Hapus
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                    Hapus Sesi
+                  </GameButton>
+                  <GameButton variant="ghost" size="sm" onClick={() => setSelected(null)}>
+                    Tutup
+                  </GameButton>
+                </div>
+              </>
             )}
-          </article>
-        ))}
-      </section>
+          </section>
+
+          <section className="b2-card">
+            <h2>Beban Sesi</h2>
+            <div className="mt-3 space-y-3">
+              <StatBar label="Total beban minggu" value={assessment.totalLoad} max={900} display={String(assessment.totalLoad)} />
+              <StatBar label="Menit recovery" value={assessment.recoveryMinutes} max={300} display={`${assessment.recoveryMinutes} mnt`} />
+              <StatBar label="Sesi berat (intensitas 3)" value={schedule ? WEEK_DAYS.reduce((n, d) => n + schedule[d].filter((s) => s.intensity === 3).length, 0) : 0} max={7} display={String(WEEK_DAYS.reduce((n, d) => n + schedule[d].filter((s) => s.intensity === 3).length, 0))} />
+            </div>
+            <p className="mt-3 text-xs text-[var(--cl-text-3)]">
+              Beban dihitung training engine (intensitas × durasi × faktor drill). Ambang 900 = beban sangat berat menurut penilaian jadwal.
+            </p>
+          </section>
+        </aside>
+      </div>
 
       {/* Laporan hasil minggu latihan */}
       {report && (
-        <section className="cl-card-static mt-6 p-4">
+        <section className="b2-card mt-6">
           <h2 className="text-lg font-bold">Laporan Minggu Latihan</h2>
           <p className="mt-1 text-sm text-[var(--cl-text-2)]">{report.summary}</p>
           <p className="mt-1 text-xs text-[var(--cl-text-3)]">
@@ -606,8 +755,6 @@ function TrainingPageInner() {
   );
 }
 
-// INTEGRATE-A: bungkus halaman legacy di dalam shell game — tombol
-// "Back to Title" konsisten. Logika halaman TIDAK diubah.
 export default function TrainingPage() {
   return (
     <GameLegacyWrapper title="Latihan">

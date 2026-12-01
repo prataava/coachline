@@ -24,6 +24,7 @@ import {
 import type { StoredMatchResult } from "@/app/play/types";
 import type { MatchDetail } from "@/lib/analysis/types";
 import type { MatchState } from "@/lib/engine/live/types";
+import { StatBar } from "@/components/game/ui-kit";
 import {
   aggregateHub,
   buildRecommendations,
@@ -133,8 +134,10 @@ function DataHubPageInner() {
         ))}
       </section>
 
+      <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+        <div>
       {/* Perbandingan tim sendiri vs lawan */}
-      <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
+      <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
         <h2 className="text-lg font-bold">
           Perbandingan Statistik (rata-rata per pertandingan)
         </h2>
@@ -145,39 +148,47 @@ function DataHubPageInner() {
           laporan sebuah pertandingan untuk menambah datanya.
         </p>
         {avg && opp ? (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-zinc-400">
-                  <th className="py-2 pr-4 font-semibold">Metrik</th>
-                  <th className="py-2 pr-4 font-semibold">Tim sendiri</th>
-                  <th className="py-2 font-semibold">Lawan</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(
-                  [
-                    ["Penguasaan bola %", avg.possession, opp.possession],
-                    ["Tembakan", avg.shots, opp.shots],
-                    ["Tembakan tepat sasaran", avg.shotsOnTarget, opp.shotsOnTarget],
-                    ["xG", avg.xG, opp.xG],
-                    ["xG kebobolan", avg.xGConceded, opp.xGConceded],
-                    ["Akurasi operan %", avg.passAccuracy, opp.passAccuracy],
-                    ["Tekel", avg.tackles, opp.tackles],
-                    ["Intersep", avg.interceptions, opp.interceptions],
-                    ["Pelanggaran", avg.fouls, opp.fouls],
-                    ["Sepak pojok", avg.corners, opp.corners],
-                    ["Offside", avg.offsides, opp.offsides],
-                  ] as [string, number, number][]
-                ).map(([label, a, b]) => (
-                  <tr key={label} className="border-t border-night-700">
-                    <td className="py-2 pr-4 text-zinc-300">{label}</td>
-                    <td className="py-2 pr-4 font-bold tabular-nums">{a}</td>
-                    <td className="py-2 font-bold tabular-nums">{b}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-4 space-y-4">
+            {(
+              [
+                ["Penguasaan bola %", avg.possession, opp.possession],
+                ["Tembakan", avg.shots, opp.shots],
+                ["Tembakan tepat sasaran", avg.shotsOnTarget, opp.shotsOnTarget],
+                ["xG", avg.xG, opp.xG],
+                ["xG kebobolan", avg.xGConceded, opp.xGConceded],
+                ["Akurasi operan %", avg.passAccuracy, opp.passAccuracy],
+                ["Tekel", avg.tackles, opp.tackles],
+                ["Intersep", avg.interceptions, opp.interceptions],
+                ["Pelanggaran", avg.fouls, opp.fouls],
+                ["Sepak pojok", avg.corners, opp.corners],
+                ["Offside", avg.offsides, opp.offsides],
+              ] as [string, number, number][]
+            ).map(([label, a, b]) => {
+              const max = Math.max(1, a, b);
+              return (
+                <div key={label}>
+                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-zinc-400">
+                    {label}
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <StatBar
+                      label="Tim sendiri"
+                      value={a}
+                      max={max}
+                      display={String(a)}
+                      tone="good"
+                    />
+                    <StatBar
+                      label="Lawan"
+                      value={b}
+                      max={max}
+                      display={String(b)}
+                      tone="bad"
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <p className="mt-3 text-sm text-zinc-400">
@@ -208,8 +219,10 @@ function DataHubPageInner() {
         )}
       </section>
 
+        </div>
+        <div className="grid gap-6">
       {/* Rekomendasi laga berikutnya */}
-      <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
+      <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
         <h2 className="text-lg font-bold">Rekomendasi Pertandingan Berikutnya</h2>
         {nextFixture ? (
           <p className="mt-1 text-sm text-zinc-400">
@@ -259,7 +272,7 @@ function DataHubPageInner() {
       </section>
 
       {/* Riwayat */}
-      <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
+      <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
         <h2 className="text-lg font-bold">Riwayat Pertandingan</h2>
         {results.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-400">
@@ -301,6 +314,9 @@ function DataHubPageInner() {
           </ul>
         )}
       </section>
+
+        </div>
+      </div>
 
       <div className="mt-6">
         <Link

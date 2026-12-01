@@ -6,7 +6,7 @@
 // sidebar di root ini — Nav tidak di-mount di rute game secara
 // struktural (NavGate di layout.tsx).
 // OrientationGate selalu terpasang: di portrait menampilkan instruksi
-// rotasi elegan + "Lanjutkan dalam Portrait". Route lama (/play,
+// rotasi (tidak ada lanjut dalam portrait — Wave B1-A).
 // /career, ...) TETAP ada dan diakses dari shell sebagai layar
 // "legacy".
 "use client";

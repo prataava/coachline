@@ -1,10 +1,11 @@
-// COACHLINE — Database Pemain (Impl-3).
+// COACHLINE — Database Pemain (Wave B2-E, FM VIDEO REBUILD).
 // Pencarian + filter lengkap + sorting atas 7.977 pemain terverifikasi
-// musim 2026/27. Semua rating/nilai adalah estimasi game.
-
+// musim 2026/27. Semua filter memakai komponen UI game (GameSelect /
+// GameTabs) — tanpa <select> / <input type="number"> bawaan browser.
+// Logika filter/sort (filterPlayers, sortPlayers) TIDAK berubah.
 "use client";
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
-
+import "@/components/game/b2/b2.css";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -21,9 +22,13 @@ import {
   sortPlayers,
   type SortKey,
 } from "@/lib/data/player-query";
+import { GameButton, GameSelect, GameTabs } from "@/components/game/ui-kit";
+import { ClubCrest } from "@/components/game/identity";
+import { clubPalette } from "@/components/game/identity/club-palette";
 
 const PAGE_SIZE = 60;
-const POSITIONS: { value: PositionCode | ""; label: string }[] = [
+
+const POSITION_OPTIONS = [
   { value: "", label: "Semua posisi" },
   { value: "GK", label: "Kiper (GK)" },
   { value: "DF", label: "Bek (DF)" },
@@ -31,7 +36,7 @@ const POSITIONS: { value: PositionCode | ""; label: string }[] = [
   { value: "FW", label: "Penyerang (FW)" },
 ];
 
-const VALUE_OPTIONS: { value: string; label: string }[] = [
+const VALUE_OPTIONS = [
   { value: "", label: "Semua harga" },
   { value: "1000000", label: "≥ €1 jt" },
   { value: "5000000", label: "≥ €5 jt" },
@@ -39,9 +44,39 @@ const VALUE_OPTIONS: { value: string; label: string }[] = [
   { value: "20000000", label: "≥ €20 jt" },
 ];
 
-const selectCls = "cl-input w-full";
-const inputCls = "cl-input w-full";
-const labelCls = "mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--cl-text-2)]";
+const RATING_OPTIONS = [
+  { value: "", label: "Semua rating" },
+  { value: "60", label: "≥ 60" },
+  { value: "65", label: "≥ 65" },
+  { value: "70", label: "≥ 70" },
+  { value: "75", label: "≥ 75" },
+  { value: "80", label: "≥ 80" },
+];
+
+const POTENTIAL_OPTIONS = [
+  { value: "", label: "Semua potensi" },
+  { value: "65", label: "≥ 65" },
+  { value: "70", label: "≥ 70" },
+  { value: "75", label: "≥ 75" },
+  { value: "80", label: "≥ 80" },
+  { value: "85", label: "≥ 85" },
+];
+
+const AGE_OPTIONS = [
+  { value: "", label: "Semua umur" },
+  { value: "u21", label: "≤ 21 tahun" },
+  { value: "22-25", label: "22–25 tahun" },
+  { value: "26-30", label: "26–30 tahun" },
+  { value: "31+", label: "≥ 31 tahun" },
+];
+
+function ageRange(v: string): { min?: number; max?: number } {
+  if (v === "u21") return { max: 21 };
+  if (v === "22-25") return { min: 22, max: 25 };
+  if (v === "26-30") return { min: 26, max: 30 };
+  if (v === "31+") return { min: 31 };
+  return {};
+}
 
 function toNum(v: string): number | undefined {
   if (v.trim() === "") return undefined;
@@ -50,8 +85,6 @@ function toNum(v: string): number | undefined {
 }
 
 function PlayersPageInner() {
-  // Data dimuat lazy (fetch public/data/*.json) — bukan impor statis,
-  // supaya database 13,5 MB tidak masuk JS bundle.
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
   const [leagues, setLeagues] = useState<League[]>([]);
   const [allClubs, setAllClubs] = useState<Club[]>([]);
@@ -98,10 +131,8 @@ function PlayersPageInner() {
   const [clubId, setClubId] = useState("");
   const [position, setPosition] = useState<PositionCode | "">("");
   const [minOverall, setMinOverall] = useState("");
-  const [maxOverall, setMaxOverall] = useState("");
-  const [minAge, setMinAge] = useState("");
-  const [maxAge, setMaxAge] = useState("");
   const [minPotential, setMinPotential] = useState("");
+  const [ageBand, setAgeBand] = useState("");
   const [minValue, setMinValue] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("overall");
   const [visible, setVisible] = useState(PAGE_SIZE);
@@ -114,22 +145,37 @@ function PlayersPageInner() {
     [allClubs, leagueId],
   );
 
+  const leagueOptions = useMemo(
+    () => [
+      { value: "", label: "Semua liga" },
+      ...leagues.map((l) => ({ value: l.id, label: `${l.name} (${l.country})` })),
+    ],
+    [leagues],
+  );
+  const clubOptions = useMemo(
+    () => [
+      { value: "", label: leagueId ? "Semua klub di liga ini" : "Semua klub" },
+      ...clubs.map((c) => ({ value: c.id, label: c.name })),
+    ],
+    [clubs, leagueId],
+  );
+
   const results = useMemo(() => {
     if (!loaded) return [];
+    const age = ageRange(ageBand);
     const filtered = filterPlayers(players, {
       query,
       leagueId: leagueId || undefined,
       clubId: clubId || undefined,
       position: position || undefined,
       minOverall: toNum(minOverall),
-      maxOverall: toNum(maxOverall),
-      minAge: toNum(minAge),
-      maxAge: toNum(maxAge),
+      minAge: age.min,
+      maxAge: age.max,
       minPotential: toNum(minPotential),
       minValue: toNum(minValue),
     });
     return sortPlayers(filtered, sortBy);
-  }, [loaded, players, query, leagueId, clubId, position, minOverall, maxOverall, minAge, maxAge, minPotential, minValue, sortBy]);
+  }, [loaded, players, query, leagueId, clubId, position, minOverall, ageBand, minPotential, minValue, sortBy]);
 
   const shown = results.slice(0, visible);
 
@@ -139,151 +185,120 @@ function PlayersPageInner() {
     setClubId("");
     setPosition("");
     setMinOverall("");
-    setMaxOverall("");
-    setMinAge("");
-    setMaxAge("");
     setMinPotential("");
+    setAgeBand("");
     setMinValue("");
     setSortBy("overall");
     setVisible(PAGE_SIZE);
   }
 
+  const selectedClub = clubId ? clubsById.get(clubId) : undefined;
+  const selectedClubPal = selectedClub ? clubPalette(selectedClub.name) : null;
+
   return (
-    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-6">
+    <main className="b2-wrap">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="cl-eyebrow">Database · 7.977 Pemain · 13 Liga</p>
-          <h1 className="cl-display text-4xl sm:text-[2.75rem]">Database Pemain</h1>
-          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+          <p className="b2-eyebrow">Database · 7.977 Pemain · 13 Liga</p>
+          <h1 className="b2-title">Database Pemain</h1>
+          <p className="b2-sub">
             {!loaded && !loadError
               ? "Memuat database pemain…"
-              : `${players.length.toLocaleString("id-ID")} pemain terverifikasi
-            dari ${leagues.length} liga · ${allClubs.length} klub · musim
-            2026/27. Rating, atribut, nilai pasar, dan gaji adalah`}{" "}
-            <strong className="text-[var(--cl-text)]">estimasi game</strong>, bukan
-            data resmi.
+              : `${players.length.toLocaleString("id-ID")} pemain terverifikasi dari ${leagues.length} liga · ${allClubs.length} klub · musim 2026/27. Rating, atribut, nilai pasar, dan gaji adalah`}{" "}
+            <strong className="text-[var(--cl-text)]">estimasi game</strong>, bukan data resmi.
           </p>
         </div>
-        <Link
-          href="/squad"
-          className="cl-btn-primary"
-        >
+        <Link href="/squad" className="cl-btn-primary">
           Lihat Skuad Saya
         </Link>
       </div>
 
-      {/* Filter */}
-      <section className="cl-card-static mt-5 p-4">
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-          <div className="lg:col-span-2">
-            <label className={labelCls} htmlFor="q">Cari nama pemain</label>
+      {/* Filter — komponen UI game */}
+      <section className="b2-card mt-5">
+        <div className="b2-filters">
+          <div className="b2-search">
+            <label htmlFor="q" className="mb-1 block text-xs font-bold text-[var(--cl-text-2)]">
+              Cari nama pemain
+            </label>
             <input
               id="q"
-              className={inputCls}
               type="search"
               placeholder="cth. Lamine Yamal, Son Heung-min…"
               value={query}
               onChange={(e) => { setQuery(e.target.value); setVisible(PAGE_SIZE); }}
             />
           </div>
-          <div>
-            <label className={labelCls} htmlFor="league">Liga</label>
-            <select
-              id="league"
-              className={selectCls}
-              value={leagueId}
-              onChange={(e) => { setLeagueId(e.target.value); setClubId(""); setVisible(PAGE_SIZE); }}
-            >
-              <option value="">Semua liga</option>
-              {leagues.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name} ({l.country})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls} htmlFor="club">Klub</label>
-            <select
-              id="club"
-              className={selectCls}
-              value={clubId}
-              onChange={(e) => { setClubId(e.target.value); setVisible(PAGE_SIZE); }}
-              disabled={clubs.length === 0}
-            >
-              <option value="">
-                {leagueId ? "Semua klub di liga ini" : "Semua klub"}
-              </option>
-              {clubs.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls} htmlFor="position">Posisi</label>
-            <select
-              id="position"
-              className={selectCls}
-              value={position}
-              onChange={(e) => { setPosition(e.target.value as PositionCode | ""); setVisible(PAGE_SIZE); }}
-            >
-              {POSITIONS.map((p) => (
-                <option key={p.value} value={p.value}>{p.label}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls}>Rating (overall)</label>
-            <div className="flex items-center gap-2">
-              <input className={inputCls} type="number" min={45} max={90} placeholder="Min" value={minOverall} onChange={(e) => { setMinOverall(e.target.value); setVisible(PAGE_SIZE); }} aria-label="Rating minimum" />
-              <span className="text-[var(--cl-text-3)]">–</span>
-              <input className={inputCls} type="number" min={45} max={90} placeholder="Maks" value={maxOverall} onChange={(e) => { setMaxOverall(e.target.value); setVisible(PAGE_SIZE); }} aria-label="Rating maksimum" />
-            </div>
-          </div>
-          <div>
-            <label className={labelCls}>Umur</label>
-            <div className="flex items-center gap-2">
-              <input className={inputCls} type="number" min={15} max={45} placeholder="Min" value={minAge} onChange={(e) => { setMinAge(e.target.value); setVisible(PAGE_SIZE); }} aria-label="Umur minimum" />
-              <span className="text-[var(--cl-text-3)]">–</span>
-              <input className={inputCls} type="number" min={15} max={45} placeholder="Maks" value={maxAge} onChange={(e) => { setMaxAge(e.target.value); setVisible(PAGE_SIZE); }} aria-label="Umur maksimum" />
-            </div>
-            <p className="mt-1 text-[11px] text-[var(--cl-text-3)]">
-              Pemain tanpa data umur tidak tampil bila filter umur aktif.
-            </p>
-          </div>
-          <div>
-            <label className={labelCls} htmlFor="potential">Potensi minimum</label>
-            <input id="potential" className={inputCls} type="number" min={45} max={94} placeholder="cth. 75" value={minPotential} onChange={(e) => { setMinPotential(e.target.value); setVisible(PAGE_SIZE); }} />
-          </div>
-          <div>
-            <label className={labelCls} htmlFor="value">Harga pasar minimum</label>
-            <select id="value" className={selectCls} value={minValue} onChange={(e) => { setMinValue(e.target.value); setVisible(PAGE_SIZE); }}>
-              {VALUE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls} htmlFor="sort">Urutkan</label>
-            <select id="sort" className={selectCls} value={sortBy} onChange={(e) => setSortBy(e.target.value as SortKey)}>
-              {SORT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-end">
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="cl-btn-ghost w-full justify-center"
-            >
-              Reset Semua Filter
-            </button>
-          </div>
+          <GameSelect
+            label="Liga"
+            options={leagueOptions}
+            value={leagueId}
+            onChange={(v) => { setLeagueId(v); setClubId(""); setVisible(PAGE_SIZE); }}
+          />
+          <GameSelect
+            label="Klub"
+            options={clubOptions}
+            value={clubId}
+            onChange={(v) => { setClubId(v); setVisible(PAGE_SIZE); }}
+            disabled={clubs.length === 0}
+          />
+          <GameSelect
+            label="Posisi"
+            options={POSITION_OPTIONS}
+            value={position}
+            onChange={(v) => { setPosition(v as PositionCode | ""); setVisible(PAGE_SIZE); }}
+          />
+          <GameSelect
+            label="Rating minimum"
+            options={RATING_OPTIONS}
+            value={minOverall}
+            onChange={(v) => { setMinOverall(v); setVisible(PAGE_SIZE); }}
+          />
+          <GameSelect
+            label="Potensi minimum"
+            options={POTENTIAL_OPTIONS}
+            value={minPotential}
+            onChange={(v) => { setMinPotential(v); setVisible(PAGE_SIZE); }}
+          />
+          <GameSelect
+            label="Umur"
+            options={AGE_OPTIONS}
+            value={ageBand}
+            onChange={(v) => { setAgeBand(v); setVisible(PAGE_SIZE); }}
+          />
+          <GameSelect
+            label="Harga pasar minimum"
+            options={VALUE_OPTIONS}
+            value={minValue}
+            onChange={(v) => { setMinValue(v); setVisible(PAGE_SIZE); }}
+          />
+          <GameSelect
+            label="Urutkan"
+            options={SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+            value={sortBy}
+            onChange={(v) => setSortBy(v as SortKey)}
+          />
+          <GameButton variant="ghost" onClick={resetFilters}>
+            Reset Semua Filter
+          </GameButton>
         </div>
+        <p className="mt-3 text-[11px] text-[var(--cl-text-3)]">
+          Pemain tanpa data umur tidak tampil bila filter umur aktif.
+        </p>
+        {selectedClub && selectedClubPal && (
+          <p className="mt-3 flex items-center gap-2 text-sm text-[var(--cl-text-2)]">
+            <ClubCrest
+              name={selectedClub.name}
+              primary={selectedClubPal.primary}
+              secondary={selectedClubPal.secondary}
+              shape={selectedClubPal.shape}
+              pattern={selectedClubPal.pattern}
+              size={28}
+            />
+            Klub terpilih: <strong className="text-white">{selectedClub.name}</strong> — {selectedClub.stadium}
+          </p>
+        )}
       </section>
 
-      {/* Hasil */}
       {loadError && (
         <div className="mt-5 rounded-xl border border-red-400/40 bg-red-500/10 p-5" role="alert">
           <p className="font-bold text-red-300">Database pemain gagal dimuat.</p>
@@ -292,7 +307,7 @@ function PlayersPageInner() {
       )}
 
       {!loaded && !loadError && (
-        <div className="mt-5 cl-card-static p-8 text-center">
+        <div className="b2-card mt-5 p-8 text-center">
           <p className="text-lg font-bold text-white">Memuat database pemain…</p>
           <p className="mt-2 text-sm text-[var(--cl-text-2)]">
             Daftar pemain dari 13 liga sedang dimuat dari server.
@@ -308,21 +323,14 @@ function PlayersPageInner() {
       )}
 
       {loaded && results.length === 0 ? (
-        <div className="mt-4 cl-card-static p-8 text-center">
+        <div className="b2-card mt-4 p-8 text-center">
           <p className="text-lg font-bold text-white">Tidak ada pemain yang cocok</p>
           <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-            Coba longgarkan filter — hapus batas rating/umur, pilih liga lain,
-            atau periksa ejaan nama. Database ini hanya berisi pemain
-            terverifikasi musim 2026/27; pemain di luar 13 liga yang ada belum
-            masuk dan tidak ditampilkan sebagai data karangan.
+            Coba longgarkan filter — hapus batas rating/umur, pilih liga lain, atau periksa ejaan nama. Database ini hanya berisi pemain terverifikasi musim 2026/27; pemain di luar 13 liga yang ada belum masuk dan tidak ditampilkan sebagai data karangan.
           </p>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="cl-btn-primary mt-4"
-          >
+          <GameButton variant="primary" onClick={resetFilters} className="mt-4">
             Reset Semua Filter
-          </button>
+          </GameButton>
         </div>
       ) : loaded ? (
         <>
@@ -337,13 +345,12 @@ function PlayersPageInner() {
           </div>
           {visible < results.length && (
             <div className="mt-6 text-center">
-              <button
-                type="button"
+              <GameButton
+                variant="ghost"
                 onClick={() => setVisible((v) => v + PAGE_SIZE)}
-                className="cl-btn-ghost"
               >
                 Tampilkan {Math.min(PAGE_SIZE, results.length - visible)} Pemain Lagi
-              </button>
+              </GameButton>
             </div>
           )}
         </>
@@ -352,8 +359,6 @@ function PlayersPageInner() {
   );
 }
 
-// INTEGRATE-A: bungkus halaman legacy di dalam shell game — tombol
-// "Back to Title" konsisten. Logika halaman TIDAK diubah.
 export default function PlayersPage() {
   return (
     <GameLegacyWrapper title="Database Pemain">

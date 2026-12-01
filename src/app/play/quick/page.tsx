@@ -506,12 +506,17 @@ export default function QuickMatchPage() {
               >
                 {formation.slots.map((slot, i) => {
                   const p = slotPlayer(i);
+                  // Jepit posisi agar tombol (2 baris, ~44px, berpusat di titik)
+                  // tidak terpotong tepi lapangan: GK y=5 → top 95% terpotong
+                  // bawah; ST y=88 → top 12% aman. Batas 90%/10% beri ruang.
+                  const leftPct = Math.min(Math.max(slot.x, 8), 92);
+                  const topPct = Math.min(Math.max(100 - slot.y, 10), 90);
                   return (
                     <button
                       key={i}
                       type="button"
                       onClick={() => setSelectedSlot(i)}
-                      style={{ left: `${slot.x}%`, top: `${100 - slot.y}%` }}
+                      style={{ left: `${leftPct}%`, top: `${topPct}%` }}
                       aria-label={`Slot ${i + 1} ${slot.detail}${p ? `: ${p.name}` : " (kosong)"}`}
                       className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-center text-xs font-semibold shadow ${
                         selectedSlot === i

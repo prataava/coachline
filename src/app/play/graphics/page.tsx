@@ -82,7 +82,7 @@ export default function GraphicsSettingsPage() {
         <h2 className="text-sm font-bold tracking-wide text-zinc-300">DAMPAK NYATA PENGATURAN INI</h2>
         <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
           <div className="rounded-xl bg-white/5 p-3">
-            <dt className="text-zinc-400">Penonton (instanced mesh)</dt>
+            <dt className="text-zinc-400">Penonton</dt>
             <dd className="mt-1 text-lg font-bold text-white" data-testid="resolved-crowd">
               {resolved.crowdCount.toLocaleString("id-ID")}
             </dd>
@@ -90,11 +90,11 @@ export default function GraphicsSettingsPage() {
           <div className="rounded-xl bg-white/5 p-3">
             <dt className="text-zinc-400">Bayangan</dt>
             <dd className="mt-1 text-lg font-bold text-white" data-testid="resolved-shadows">
-              {resolved.shadowsEnabled ? `Aktif · ${resolved.shadowMapSize}px` : "Mati"}
+              {resolved.shadowsEnabled ? "Aktif" : "Mati"}
             </dd>
           </div>
           <div className="rounded-xl bg-white/5 p-3">
-            <dt className="text-zinc-400">Pixel ratio efektif</dt>
+            <dt className="text-zinc-400">Ketajaman render</dt>
             <dd className="mt-1 text-lg font-bold text-white" data-testid="resolved-pixel-ratio">
               {resolved.pixelRatio}
             </dd>
@@ -149,7 +149,7 @@ export default function GraphicsSettingsPage() {
             <span className="text-[#4ade80]">{Math.round(settings.resolutionScale * 100)}%</span>
           </span>
           <span className="block text-sm text-zinc-400">
-            Pengali pixel ratio render (0,5×–1× dari DPR perangkat).
+            Skala resolusi render (50%–100% dari layar perangkat).
           </span>
           <input
             type="range"

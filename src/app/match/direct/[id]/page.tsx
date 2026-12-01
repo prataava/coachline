@@ -60,6 +60,12 @@ const MatchdayOverlay = dynamic(
   () => import("@/components/matchday/MatchdayOverlay"),
   { ssr: false },
 );
+import { CAMERA_MODES as MATCHDAY_CAMERA_MODES } from "@/components/matchday/StadiumScene";
+import type { CameraMode as MatchdayCameraMode } from "@/components/matchday/StadiumScene";
+import MatchdayStatsPanel from "@/components/matchday/MatchdayStatsPanel";
+import { MatchHud } from "@/components/matchday/MatchHud";
+import { GameSelect } from "@/components/game/ui-kit";
+import { clubColours } from "@/lib/game/club-colours";
 import type {
   DirectInput,
   LiveMatch,
@@ -73,6 +79,11 @@ import {
   formatClock,
   weatherLabel,
 } from "@/app/play/types";
+import {
+  formatDurationMinutes,
+  formatFixture,
+  joinWithSeparator,
+} from "@/lib/game/format";
 import type { MatchConfig } from "@/app/play/types";
 import DirectPitchCanvas from "@/components/direct/DirectPitchCanvas";
 import VirtualControls from "@/components/direct/VirtualControls";
@@ -143,6 +154,11 @@ export default function DirectMatchPage() {
   // --- Integrasi AI lawan + stadion 3D (Gelombang 3, INTEGRASI-B) ---
   const [view, setView] = useState<MatchView>(() => loadMatchView());
   const [view3dError, setView3dError] = useState<string | null>(null);
+  const [cameraMode, setCameraMode] = useState<MatchdayCameraMode>("broadcast");
+  const [squads, setSquads] = useState<{
+    home: Player[];
+    away: Player[];
+  } | null>(null);
   const [adaptationChip, setAdaptationChip] = useState<{
     key: string;
     minute: number;
@@ -263,6 +279,7 @@ export default function DirectMatchPage() {
       try {
         const { home: homeSquad, away: awaySquad } =
           await loadMatchSquads(config);
+        setSquads({ home: homeSquad, away: awaySquad });
         const nums = new Map<string, number | null>();
         for (const p of [...homeSquad, ...awaySquad]) nums.set(p.id, p.number);
         setNumbers(nums);
@@ -549,6 +566,14 @@ export default function DirectMatchPage() {
     ? (liveState.players.find((p) => p.id === controlledId) ?? null)
     : null;
   const attacking = liveState ? isHomeAttacking(liveState) : true;
+
+  // Pemain DB asli per ID (untuk rating live di panel statistik).
+  const playersById = useMemo(() => {
+    const m = new Map<string, Player>();
+    if (!squads) return m;
+    for (const p of [...squads.home, ...squads.away]) m.set(p.id, p);
+    return m;
+  }, [squads]);
   const score: [number, number] = liveState?.score ?? [0, 0];
   const clock = liveState ? formatClock(liveState.clockSeconds) : "00:00";
   const phase = liveState?.phase ?? "prematch";
@@ -620,7 +645,7 @@ export default function DirectMatchPage() {
 
   return (
     <main
-      className="mx-auto max-w-6xl px-4 py-6"
+      className="mx-auto w-full max-w-[1560px] px-4 py-4"
       data-testid="direct-match-root"
       data-active-id={controlledId ?? ""}
       data-active-x={activePlayer ? activePlayer.x.toFixed(1) : ""}
@@ -636,42 +661,27 @@ export default function DirectMatchPage() {
       data-phase={phase}
       data-clock-seconds={liveState ? Math.floor(liveState.clockSeconds) : 0}
     >
-      {/* Papan skor */}
-      <div className="rounded-2xl border border-night-600 bg-night-800 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-center">
-            <p className="text-lg font-black">{config.home.name}</p>
-            <p className="text-xs text-zinc-400">Kandang · kamu</p>
-          </div>
-          <div className="text-center">
-            <p
-              className="text-4xl font-black tabular-nums"
-              data-testid="direct-score"
-            >
-              {score[0]} – {score[1]}
-            </p>
-            <p
-              className="text-sm font-bold tabular-nums"
-              data-testid="direct-clock"
-            >
-              {clock}
-            </p>
-            <p className="text-xs text-zinc-400">
-              {PHASE_LABELS[phase] ?? phase}
-              {isFinished && resultSaved ? " · Hasil tersimpan" : ""}
-            </p>
-          </div>
-          <div className="text-center">
-            <p className="text-lg font-black">{config.away.name}</p>
-            <p className="text-xs text-zinc-400">Tandang</p>
-          </div>
-        </div>
-        <p className="mt-3 text-center text-xs text-zinc-400">
-          {config.stadium} · {weatherLabel(config.weather)} ·{" "}
-          {difficultyLabel(config.difficulty)} · {config.durationMinutes}{" "}
-          menit · Direct Play · Kesulitan memengaruhi reaksi &amp; keputusan
-          AI, bukan boost statistik
-        </p>
+      {/* HUD siaran: crest + nama, skor besar, jam + fase */}
+      <MatchHud
+        homeName={config.home.name}
+        awayName={config.away.name}
+        score={score}
+        clock={clock}
+        phaseLabel={`${PHASE_LABELS[phase] ?? phase}${isFinished && resultSaved ? " · Hasil tersimpan" : ""}`}
+        meta={joinWithSeparator(
+          " · ",
+          config.stadium,
+          weatherLabel(config.weather),
+          difficultyLabel(config.difficulty),
+          formatDurationMinutes(config.durationMinutes),
+          "Direct Play",
+          "Kesulitan memengaruhi reaksi & keputusan AI, bukan boost statistik",
+        )}
+        homeTag="Kandang · kamu"
+        awayTag="Tandang"
+        scoreTestId="direct-score"
+        clockTestId="direct-clock"
+      >
         {opponent && (
           <p
             className="mt-1 text-center text-xs text-zinc-500"
@@ -690,7 +700,7 @@ export default function DirectMatchPage() {
             sebagai Direct Play.
           </p>
         )}
-      </div>
+      </MatchHud>
 
       {/* Lawan mengubah pendekatan (adaptasi AI) */}
       {adaptationChip && (
@@ -717,8 +727,7 @@ export default function DirectMatchPage() {
             Stadion 3D tidak tersedia di perangkat ini
           </span>{" "}
           <span className="text-amber-100/80">
-            ({view3dError}) — kembali ke tampilan 2D. Pertandingan tetap
-            berjalan normal.
+            — kembali ke tampilan 2D. Pertandingan tetap berjalan normal.
           </span>
         </div>
       )}
@@ -770,50 +779,57 @@ export default function DirectMatchPage() {
         </p>
       </div>
 
-      {/* Kanvas */}
-      <div className="mt-4">
-        {view === "3d" ? (
-          <div>
-            <MatchdayScene
-              state={liveState}
-              stadiumName={config.stadium}
-              weather={config.weather}
-              homeName={config.home.name}
-              awayName={config.away.name}
-              onError={handle3dError}
-            />
-            <div className="mt-4">
-              <MatchdayOverlay
+      {/* Lapangan full-width + panel statistik live di samping (bentuk FM) */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_370px]">
+        <div className="min-w-0">
+          <div className="relative">
+            {view === "3d" ? (
+              <MatchdayScene
                 state={liveState}
+                stadiumName={config.stadium}
+                weather={config.weather}
                 homeName={config.home.name}
                 awayName={config.away.name}
-                homeLineup={lineupNames.home}
-                awayLineup={lineupNames.away}
-                replayHistory={replayHistoryRef.current}
+                homeColor={clubColours(config.home.name).primary}
+                awayColor={clubColours(config.away.name).primary}
+                cameraMode={cameraMode}
+                onError={handle3dError}
               />
-            </div>
-            <p className="mt-2 text-center text-xs text-zinc-500">
-              Stadion 3D dari keadaan engine live — pemain + bola mengikuti
-              posisi nyata.
-            </p>
-          </div>
-        ) : (
-          <>
-            <DirectPitchCanvas
+            ) : (
+              <DirectPitchCanvas
+                state={liveState}
+                controlledId={controlledId}
+                numbers={numbers}
+                camera={camera}
+                attackDir={attackDir}
+                homeName={config.home.name}
+                awayName={config.away.name}
+              />
+            )}
+            <MatchdayOverlay
+              asPitchOverlay
               state={liveState}
-              controlledId={controlledId}
-              numbers={numbers}
-              camera={camera}
-              attackDir={attackDir}
               homeName={config.home.name}
               awayName={config.away.name}
+              homeColor={clubColours(config.home.name).primary}
+              awayColor={clubColours(config.away.name).primary}
+              homeLineup={lineupNames.home}
+              awayLineup={lineupNames.away}
+              replayHistory={replayHistoryRef.current}
             />
-            <p className="mt-2 text-center text-xs text-zinc-500">
-              Kanvas 2D top-down dari keadaan engine live — alihkan ke Stadion
-              3D lewat tombol tampilan di bawah.
-            </p>
-          </>
-        )}
+          </div>
+        </div>
+        <aside className="min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1">
+          <MatchdayStatsPanel
+            state={liveState}
+            homeName={config.home.name}
+            awayName={config.away.name}
+            homeColor={clubColours(config.home.name).primary}
+            awayColor={clubColours(config.away.name).primary}
+            playersById={playersById}
+            lineupIds={{ home: config.home.lineup, away: config.away.lineup }}
+          />
+        </aside>
       </div>
 
       {/* Kontrol pertandingan */}
@@ -878,6 +894,20 @@ export default function DirectMatchPage() {
             3D Stadion
           </button>
         </div>
+        {view === "3d" && (
+          <div className="w-48">
+            <GameSelect
+              label="Kamera 3D"
+              options={MATCHDAY_CAMERA_MODES.map((m) => ({
+                value: m.id,
+                label: m.label,
+              }))}
+              value={cameraMode}
+              onChange={(v) => setCameraMode(v as MatchdayCameraMode)}
+              testId="matchday-camera"
+            />
+          </div>
+        )}
         <button
           type="button"
           onClick={() => setShowTouch((v) => !v)}
@@ -901,62 +931,53 @@ export default function DirectMatchPage() {
         </button>
       </div>
 
-      {/* Kamera */}
+      {/* Kamera 2D — kontrol game (bukan kontrol browser bawaan) */}
       <div className="mt-4 rounded-2xl border border-night-600 bg-night-800 p-4">
         <h2 className="font-bold">Kamera</h2>
         <div className="mt-3 flex flex-wrap items-end gap-4">
-          <label className="text-sm">
-            <span className="block text-xs text-zinc-400">Mode</span>
-            <select
+          <div className="w-52">
+            <GameSelect
+              label="Mode"
+              options={CAMERA_MODES.map((m) => ({
+                value: m.id,
+                label: m.label,
+              }))}
               value={camera.mode}
-              onChange={(e) =>
-                updateCamera({ mode: e.target.value as CameraMode })
-              }
-              className="mt-1 rounded-lg border border-night-600 bg-night-900 px-3 py-2 text-sm font-semibold text-white"
-              aria-label="Mode kamera"
-            >
-              {CAMERA_MODES.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-zinc-400">
-              Zoom ({camera.zoom.toFixed(1)}x — mode Custom)
-            </span>
-            <input
-              type="range"
-              min={0.8}
-              max={3}
-              step={0.1}
-              value={camera.zoom}
+              onChange={(v) => updateCamera({ mode: v as CameraMode })}
+              testId="direct-camera-mode"
+            />
+          </div>
+          <div className="w-40">
+            <GameSelect
+              label="Zoom (mode Custom)"
+              options={[
+                { value: "0.8", label: "0,8x" },
+                { value: "1", label: "1x" },
+                { value: "1.5", label: "1,5x" },
+                { value: "2", label: "2x" },
+                { value: "2.5", label: "2,5x" },
+                { value: "3", label: "3x" },
+              ]}
+              value={String(camera.zoom)}
+              onChange={(v) => updateCamera({ zoom: Number(v) })}
               disabled={camera.mode !== "custom"}
-              onChange={(e) =>
-                updateCamera({ zoom: Number(e.target.value) })
-              }
-              className="mt-2 w-40 disabled:opacity-40"
-              aria-label="Zoom kamera"
+              testId="direct-camera-zoom"
             />
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-zinc-400">
-              Sensitivitas ({Math.round(camera.sensitivity * 100)}%)
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={camera.sensitivity}
-              onChange={(e) =>
-                updateCamera({ sensitivity: Number(e.target.value) })
-              }
-              className="mt-2 w-40"
-              aria-label="Sensitivitas kamera"
+          </div>
+          <div className="w-52">
+            <GameSelect
+              label="Sensitivitas"
+              options={[
+                { value: "0.25", label: "Rendah (25%)" },
+                { value: "0.5", label: "Sedang (50%)" },
+                { value: "0.75", label: "Tinggi (75%)" },
+                { value: "1", label: "Sangat tinggi (100%)" },
+              ]}
+              value={String(camera.sensitivity)}
+              onChange={(v) => updateCamera({ sensitivity: Number(v) })}
+              testId="direct-camera-sensitivity"
             />
-          </label>
+          </div>
           <p className="text-xs text-zinc-400">
             {CAMERA_MODES.find((m) => m.id === camera.mode)?.description}
           </p>
@@ -967,8 +988,8 @@ export default function DirectMatchPage() {
       {isFinished && (
         <div className="mt-4 rounded-2xl border border-pitch-500 bg-pitch-600/10 p-4">
           <p className="font-bold">
-            Full-time: {config.home.name} {score[0]} – {score[1]}{" "}
-            {config.away.name}
+            Full-time: {formatFixture(config.home.name, config.away.name)}{" "}
+            {score[0]} – {score[1]}
           </p>
           <p className="mt-1 text-sm text-zinc-400">
             {resultSaved
@@ -984,97 +1005,34 @@ export default function DirectMatchPage() {
         </div>
       )}
 
-      {/* Statistik + kejadian + bantuan kontrol */}
+      {/* Bantuan kontrol (statistik + kejadian kini di panel samping) */}
       {liveState && (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-night-600 bg-night-800 p-4">
-            <h2 className="font-bold">Statistik</h2>
-            <dl className="mt-2 grid grid-cols-3 gap-2 text-center text-sm">
-              <div>
-                <dt className="text-zinc-400">Tembakan</dt>
-                <dd className="font-bold">
-                  {liveState.stats.shots[0]} – {liveState.stats.shots[1]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Tepat sasaran</dt>
-                <dd className="font-bold">
-                  {liveState.stats.shotsOnTarget[0]} –{" "}
-                  {liveState.stats.shotsOnTarget[1]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Penguasaan</dt>
-                <dd className="font-bold">
-                  {liveState.stats.possession[0]}% –{" "}
-                  {liveState.stats.possession[1]}%
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">xG</dt>
-                <dd className="font-bold">
-                  {liveState.stats.xG[0].toFixed(2)} –{" "}
-                  {liveState.stats.xG[1].toFixed(2)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Tendangan sudut</dt>
-                <dd className="font-bold">
-                  {liveState.stats.corners[0]} –{" "}
-                  {liveState.stats.corners[1]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Pelanggaran</dt>
-                <dd className="font-bold">
-                  {liveState.stats.fouls[0]} –{" "}
-                  {liveState.stats.fouls[1]}
-                </dd>
-              </div>
-            </dl>
-            <h2 className="mt-4 font-bold">Kejadian</h2>
-            {liveState.events.length === 0 ? (
-              <p className="mt-2 text-sm text-zinc-400">Belum ada kejadian.</p>
-            ) : (
-              <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-sm">
-                {[...liveState.events].reverse().slice(0, 20).map((e) => (
-                  <li key={e.id} className="flex gap-2">
-                    <span className="w-10 shrink-0 font-mono text-zinc-400">
-                      {formatClock(e.minute * 60 + e.second)}
-                    </span>
-                    <span>{e.description}</span>
-                  </li>
-                ))}
-              </ul>
+        <div className="mt-4 rounded-2xl border border-night-600 bg-night-800 p-4">
+          <h2 className="font-bold">Kontrol aktif</h2>
+          <p className="mt-1 text-xs text-zinc-400">
+            WASD/panah gerak · Spasi/Shift sprint · Tab ganti pemain · Esc
+            pause. Ubah di{" "}
+            <Link href="/play/controls" className="text-pitch-400 underline">
+              Pengaturan kontrol
+            </Link>
+            .
+          </p>
+          <ul className="mt-3 space-y-1 text-sm">
+            {CONTROL_ACTIONS.filter((a) => !a.id.startsWith("move")).map(
+              (a) => (
+                <li key={a.id} className="flex justify-between gap-2">
+                  <span>{a.label}</span>
+                  <span className="font-mono font-bold text-pitch-400">
+                    {keyMap[a.id].map(keyLabel).join(" / ")}
+                  </span>
+                </li>
+              ),
             )}
-          </div>
-          <div className="rounded-2xl border border-night-600 bg-night-800 p-4">
-            <h2 className="font-bold">Kontrol aktif</h2>
-            <p className="mt-1 text-xs text-zinc-400">
-              WASD/panah gerak · Spasi/Shift sprint · Tab ganti pemain · Esc
-              pause. Ubah di{" "}
-              <Link href="/play/controls" className="text-pitch-400 underline">
-                Pengaturan kontrol
-              </Link>
-              .
-            </p>
-            <ul className="mt-3 space-y-1 text-sm">
-              {CONTROL_ACTIONS.filter((a) => !a.id.startsWith("move")).map(
-                (a) => (
-                  <li key={a.id} className="flex justify-between gap-2">
-                    <span>{a.label}</span>
-                    <span className="font-mono font-bold text-pitch-400">
-                      {keyMap[a.id].map(keyLabel).join(" / ")}
-                    </span>
-                  </li>
-                ),
-              )}
-            </ul>
-            <p className="mt-3 text-xs text-zinc-400">
-              Controller Bluetooth: stick kiri gerak · A pass · B shoot · X
-              through · Y cross · RT sprint · Select switch · Start pause.
-            </p>
-          </div>
+          </ul>
+          <p className="mt-3 text-xs text-zinc-400">
+            Controller Bluetooth: stick kiri gerak · A pass · B shoot · X
+            through · Y cross · RT sprint · Select switch · Start pause.
+          </p>
         </div>
       )}
 

@@ -4,7 +4,7 @@
 // Reputasi awal dihitung career-engine dari lisensi + pengalaman (R1).
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import CoachAvatar, {
   HAIR_COLORS,
@@ -207,6 +207,15 @@ export default function CreatorPage() {
     saveManagerDraft(finalManager);
     router.push("/career");
   }
+
+  // FIX-4 (key-flow :75): panaskan rute /career selagi pengguna meninjau
+  // langkah Review — di dev, navigasi pertama ke /career butuh kompilasi
+  // RSC yang bisa melebihi jendela assertion 5 detik, sehingga URL
+  // tampak "tidak pernah sampai". Dengan prefetch, kompilasi terjadi
+  // lebih awal dan klik "Lanjut ke Pilih Klub" bernavigasi langsung.
+  useEffect(() => {
+    if (step === 3) router.prefetch("/career");
+  }, [step, router]);
 
   function changeQuality(q: GraphicsQuality) {
     setQuality(q);

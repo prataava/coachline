@@ -52,6 +52,12 @@ const MatchdayOverlay = dynamic(
   () => import("@/components/matchday/MatchdayOverlay"),
   { ssr: false },
 );
+import { CAMERA_MODES } from "@/components/matchday/StadiumScene";
+import type { CameraMode } from "@/components/matchday/StadiumScene";
+import MatchdayStatsPanel from "@/components/matchday/MatchdayStatsPanel";
+import { MatchHud } from "@/components/matchday/MatchHud";
+import { GameSelect } from "@/components/game/ui-kit";
+import { clubColours } from "@/lib/game/club-colours";
 import {
   describeOpponentCommands,
   opponentBenchFromMatch,
@@ -84,6 +90,11 @@ import {
   formatClock,
   weatherLabel,
 } from "@/app/play/types";
+import {
+  formatDurationMinutes,
+  formatFixture,
+  joinWithSeparator,
+} from "@/lib/game/format";
 import type { MatchConfig, MatchState } from "@/app/play/types";
 import type { RecordedOpponentCommand } from "@/lib/engine/live/types";
 import CoachPanel from "@/components/coach/CoachPanel";
@@ -183,6 +194,8 @@ export default function MatchPage() {
   // --- Integrasi AI lawan + stadion 3D (Gelombang 3, INTEGRASI-B) ---
   const [view, setView] = useState<MatchView>(() => loadMatchView());
   const [view3dError, setView3dError] = useState<string | null>(null);
+  const [cameraMode, setCameraMode] = useState<CameraMode>("broadcast");
+  const [talkReaction, setTalkReaction] = useState<string | null>(null);
   const [adaptationChip, setAdaptationChip] = useState<{
     key: string;
     minute: number;
@@ -262,6 +275,13 @@ export default function MatchPage() {
     return () => window.clearTimeout(t);
   }, [adaptationChip]);
 
+  // Chip reaksi team talk hilang sendiri setelah 12 detik nyata.
+  useEffect(() => {
+    if (!talkReaction) return;
+    const t = window.setTimeout(() => setTalkReaction(null), 12_000);
+    return () => window.clearTimeout(t);
+  }, [talkReaction]);
+
   const handleViewChange = useCallback((v: MatchView) => {
     setView(v);
     saveMatchView(v);
@@ -339,6 +359,7 @@ export default function MatchPage() {
               y: team === 0 ? y68 : 68 - y68,
               team,
               label: p.detail,
+              number: p.number,
             });
           });
         };
@@ -584,6 +605,22 @@ export default function MatchPage() {
   const phase = liveState?.phase ?? "prematch";
   const isFinished = phase === "fulltime" || phase === "ended";
 
+  // V3 (V2 must-fix #10, lanjutan F3): laga live harus mendarat di atas
+  // (pitch terlihat). Transisi prematch → live TIDAK mengganti rute dan
+  // TIDAK mengganti `phase` engine (live match dibuat dengan phase
+  // "playing"; layar pra-pertandingan hanya digerbangi `!started`) — jadi
+  // reset dipicu transisi `started` false → true. Tombol "Mulai" di layar
+  // pendek (844×390) berada di bawah fold (y≈1447), sehingga jendela sudah
+  // tergulir saat laga dimulai. Reset hanya pada transisi kickoff, bukan
+  // tiap render, supaya scroll pengguna selama laga tidak diganggu.
+  const startedRef = useRef(started);
+  useEffect(() => {
+    if (!startedRef.current && started) {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    }
+    startedRef.current = started;
+  }, [started]);
+
   const starters = useMemo(() => {
     if (!squads || !config) return [];
     const byId = new Map(squads.home.map((p) => [p.id, p]));
@@ -591,6 +628,22 @@ export default function MatchPage() {
       .map((id) => byId.get(id))
       .filter((p): p is Player => p !== undefined);
   }, [squads, config]);
+
+  // Nomor punggung per ID pemain (kedua tim) untuk token kit di kanvas 2D.
+  const numbers = useMemo(() => {
+    const m = new Map<string, number | null>();
+    if (!squads) return m;
+    for (const p of [...squads.home, ...squads.away]) m.set(p.id, p.number);
+    return m;
+  }, [squads]);
+
+  // Pemain DB asli per ID (untuk rating live di panel statistik).
+  const playersById = useMemo(() => {
+    const m = new Map<string, Player>();
+    if (!squads) return m;
+    for (const p of [...squads.home, ...squads.away]) m.set(p.id, p);
+    return m;
+  }, [squads]);
 
   const handleExit = useCallback(() => {
     if (
@@ -617,9 +670,15 @@ export default function MatchPage() {
   const handleHalftimeTalk = useCallback(
     (kind: TeamTalkKind | null) => {
       if (kind) {
+        const talk = TEAM_TALKS.find((t) => t.kind === kind);
         sendCommand(
           teamTalkCommand(kind),
-          `Team talk jeda babak: ${TEAM_TALKS.find((t) => t.kind === kind)?.label}`,
+          `Team talk jeda babak: ${talk?.label}`,
+        );
+        // Reaksi tim: efek perintah yang baru dikirim (bukan tebakan) —
+        // tampil sebagai chip sementara di bawah HUD.
+        setTalkReaction(
+          `Team talk: ${talk?.label ?? kind} — ${talk?.engineEffect ?? ""}`,
         );
       }
       halftimeDoneRef.current = true;
@@ -762,17 +821,22 @@ export default function MatchPage() {
     );
   }
 
-  // --- Pra-pertandingan: konfirmasi Starting XI + team talk ---
+  // --- Pra-pertandingan: lapangan susunan + team talk, dua kolom ---
   if (!started) {
     return (
-      <main className="mx-auto max-w-4xl px-4 py-6" data-testid="prematch-screen">
+      <main className="mx-auto w-full max-w-[1560px] px-4 py-6" data-testid="prematch-screen">
         <h1 className="text-2xl font-black">
-          {config.home.name} vs {config.away.name}
+          {formatFixture(config.home.name, config.away.name)}
         </h1>
         <p className="mt-1 text-sm text-zinc-400">
-          {config.stadium} · {weatherLabel(config.weather)} ·{" "}
-          {difficultyLabel(config.difficulty)} · {config.durationMinutes} menit
-          · Coach Mode
+          {joinWithSeparator(
+            " · ",
+            config.stadium,
+            weatherLabel(config.weather),
+            difficultyLabel(config.difficulty),
+            formatDurationMinutes(config.durationMinutes),
+            "Coach Mode",
+          )}
         </p>
 
         {!engine && (
@@ -792,35 +856,44 @@ export default function MatchPage() {
         )}
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-night-600 bg-night-800 p-4">
-            <h2 className="font-bold">
-              Starting XI — {config.home.name} · {config.home.formation}
-            </h2>
-            {starters.length === 0 ? (
-              <p className="mt-2 text-sm text-zinc-400">Memuat skuad…</p>
-            ) : (
-              <ol className="mt-2 space-y-1 text-sm">
-                {starters.map((p, i) => {
-                  const slot = getFormation(config.home.formation)?.slots[i];
-                  return (
-                    <li key={p.id} className="flex gap-2">
-                      <span className="w-10 shrink-0 font-mono text-zinc-400">
-                        {slot?.detail ?? p.detail}
-                      </span>
-                      <span className="font-semibold">{p.name}</span>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-            <h3 className="mt-4 font-bold">Cadangan</h3>
-            <ul className="mt-1 space-y-1 text-sm text-zinc-300">
-              {benchPlayers.map((p) => (
-                <li key={p.id}>
-                  {p.name} <span className="text-zinc-500">({p.detail})</span>
-                </li>
-              ))}
-            </ul>
+          <div>
+            <PitchCanvas
+              state={liveState}
+              prematch={liveState ? undefined : prematchDots}
+              homeName={config.home.name}
+              awayName={config.away.name}
+              numbers={numbers}
+            />
+            <div className="mt-4 rounded-2xl border border-night-600 bg-night-800 p-4">
+              <h2 className="font-bold">
+                Starting XI — {config.home.name} · {config.home.formation}
+              </h2>
+              {starters.length === 0 ? (
+                <p className="mt-2 text-sm text-zinc-400">Memuat skuad…</p>
+              ) : (
+                <ol className="mt-2 grid gap-x-4 sm:grid-cols-2">
+                  {starters.map((p, i) => {
+                    const slot = getFormation(config.home.formation)?.slots[i];
+                    return (
+                      <li key={p.id} className="flex gap-2 text-sm">
+                        <span className="w-10 shrink-0 font-mono text-zinc-400">
+                          {slot?.detail ?? p.detail}
+                        </span>
+                        <span className="font-semibold">{p.name}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              <h3 className="mt-4 font-bold">Cadangan</h3>
+              <ul className="mt-1 space-y-1 text-sm text-zinc-300">
+                {benchPlayers.map((p) => (
+                  <li key={p.id}>
+                    {p.name} <span className="text-zinc-500">({p.detail})</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
 
           <div className="rounded-2xl border border-night-600 bg-night-800 p-4">
@@ -866,53 +939,30 @@ export default function MatchPage() {
             </p>
           </div>
         </div>
-
-        <div className="mt-4">
-          <PitchCanvas
-            state={liveState}
-            prematch={liveState ? undefined : prematchDots}
-            homeName={config.home.name}
-            awayName={config.away.name}
-          />
-        </div>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      {/* Papan skor */}
-      <div className="rounded-2xl border border-night-600 bg-night-800 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-center">
-            <p className="text-lg font-black">{config.home.name}</p>
-            <p className="text-xs text-zinc-400">Kandang</p>
-          </div>
-          <div className="text-center">
-            <p
-              className="text-4xl font-black tabular-nums"
-              data-testid="match-score"
-            >
-              {score[0]} – {score[1]}
-            </p>
-            <p className="text-sm font-bold tabular-nums" data-testid="match-clock">
-              {clock}
-            </p>
-            <p className="text-xs text-zinc-400">
-              {PHASE_LABELS[phase] ?? phase}
-              {isFinished && resultSaved ? " · Hasil tersimpan" : ""}
-            </p>
-          </div>
-          <div className="text-center">
-            <p className="text-lg font-black">{config.away.name}</p>
-            <p className="text-xs text-zinc-400">Tandang</p>
-          </div>
-        </div>
-        <p className="mt-3 text-center text-xs text-zinc-400">
-          {config.stadium} · {weatherLabel(config.weather)} ·{" "}
-          {difficultyLabel(config.difficulty)} · {config.durationMinutes} menit
-          · Coach Mode
-        </p>
+    <main className="mx-auto w-full max-w-[1560px] px-4 py-4">
+      {/* HUD siaran: crest + nama, skor besar, jam + fase */}
+      <MatchHud
+        homeName={config.home.name}
+        awayName={config.away.name}
+        score={score}
+        clock={clock}
+        phaseLabel={`${PHASE_LABELS[phase] ?? phase}${isFinished && resultSaved ? " · Hasil tersimpan" : ""}`}
+        meta={joinWithSeparator(
+          " · ",
+          config.stadium,
+          weatherLabel(config.weather),
+          difficultyLabel(config.difficulty),
+          formatDurationMinutes(config.durationMinutes),
+          "Coach Mode",
+        )}
+        scoreTestId="match-score"
+        clockTestId="match-clock"
+      >
         {opponent && (
           <p
             className="mt-1 text-center text-xs text-zinc-500"
@@ -925,7 +975,17 @@ export default function MatchPage() {
               : ""}
           </p>
         )}
-      </div>
+      </MatchHud>
+
+      {/* Reaksi team talk jeda babak (efek perintah yang dikirim). */}
+      {talkReaction && (
+        <div
+          className="mt-4 rounded-2xl border border-pitch-500/50 bg-pitch-600/10 p-3 text-sm"
+          data-testid="team-talk-reaction"
+        >
+          <span className="font-bold text-emerald-200">{talkReaction}</span>
+        </div>
+      )}
 
       {/* Lawan mengubah pendekatan (adaptasi AI) */}
       {adaptationChip && (
@@ -952,8 +1012,7 @@ export default function MatchPage() {
             Stadion 3D tidak tersedia di perangkat ini
           </span>{" "}
           <span className="text-amber-100/80">
-            ({view3dError}) — kembali ke tampilan 2D. Pertandingan tetap
-            berjalan normal.
+            — kembali ke tampilan 2D. Pertandingan tetap berjalan normal.
           </span>
         </div>
       )}
@@ -977,124 +1036,216 @@ export default function MatchPage() {
         </div>
       )}
 
-      {/* Kanvas lapangan + touchline */}
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          {view === "3d" ? (
-            <div>
+      {/* Lapangan full-width + panel statistik live di samping (bentuk FM) */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_370px]">
+        <div className="min-w-0">
+          <div className="relative">
+            {view === "3d" ? (
               <MatchdayScene
                 state={liveState}
                 stadiumName={config.stadium}
                 weather={config.weather}
                 homeName={config.home.name}
                 awayName={config.away.name}
+                homeColor={clubColours(config.home.name).primary}
+                awayColor={clubColours(config.away.name).primary}
+                cameraMode={cameraMode}
                 onError={handle3dError}
               />
-              <div className="mt-4">
-                <MatchdayOverlay
-                  state={liveState}
-                  homeName={config.home.name}
-                  awayName={config.away.name}
-                  homeLineup={xiPlayers.map((p) => p.name)}
-                  awayLineup={awayLineupNames}
-                  replayHistory={replayHistoryRef.current}
-                />
-              </div>
-              <p className="mt-2 text-center text-xs text-zinc-500">
-                Stadion 3D dari keadaan engine live — pemain + bola mengikuti
-                posisi nyata.
-              </p>
-            </div>
-          ) : (
-            <>
+            ) : (
               <PitchCanvas
                 state={liveState}
                 prematch={liveState ? undefined : prematchDots}
                 homeName={config.home.name}
                 awayName={config.away.name}
+                numbers={numbers}
               />
-              <p className="mt-2 text-center text-xs text-zinc-500">
-                {liveState
-                  ? "Tampilan lapangan 2D top-down dari keadaan engine live — alihkan ke Stadion 3D lewat tombol tampilan di bawah."
-                  : "Susunan awal (formasi) — menunggu match engine."}
-              </p>
-            </>
-          )}
-        </div>
-        <Touchline
-          events={liveState?.events ?? []}
-          clockSeconds={liveState?.clockSeconds ?? 0}
-        />
-      </div>
+            )}
+            <MatchdayOverlay
+              asPitchOverlay
+              state={liveState}
+              homeName={config.home.name}
+              awayName={config.away.name}
+              homeColor={clubColours(config.home.name).primary}
+              awayColor={clubColours(config.away.name).primary}
+              homeLineup={xiPlayers.map((p) => p.name)}
+              awayLineup={awayLineupNames}
+              replayHistory={replayHistoryRef.current}
+            />
+          </div>
 
-      {/* Kontrol */}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setPaused((p) => !p)}
-          disabled={!engine || isFinished}
-          className="rounded-xl bg-night-700 px-5 py-2.5 text-sm font-semibold disabled:opacity-40"
-        >
-          {paused ? "▶ Lanjutkan" : "⏸ Pause"}
-        </button>
-        <div
-          className="flex rounded-xl border border-night-600"
-          role="group"
-          aria-label="Kecepatan simulasi"
-        >
-          {([1, 2, 4] as const).map((s) => (
+          {/* Kontrol */}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <button
-              key={s}
               type="button"
-              onClick={() => setSpeed(s)}
+              onClick={() => setPaused((p) => !p)}
               disabled={!engine || isFinished}
-              aria-pressed={speed === s}
-              className={`px-4 py-2.5 text-sm font-semibold first:rounded-l-xl last:rounded-r-xl disabled:opacity-40 ${
-                speed === s ? "bg-pitch-600 text-white" : "bg-night-800"
-              }`}
+              className="rounded-xl bg-night-700 px-5 py-2.5 text-sm font-semibold disabled:opacity-40"
             >
-              {s}x
+              {paused ? "▶ Lanjutkan" : "⏸ Pause"}
             </button>
-          ))}
+            <div
+              className="flex rounded-xl border border-night-600"
+              role="group"
+              aria-label="Kecepatan simulasi"
+            >
+              {([1, 2, 4] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSpeed(s)}
+                  disabled={!engine || isFinished}
+                  aria-pressed={speed === s}
+                  className={`px-4 py-2.5 text-sm font-semibold first:rounded-l-xl last:rounded-r-xl disabled:opacity-40 ${
+                    speed === s ? "bg-pitch-600 text-white" : "bg-night-800"
+                  }`}
+                >
+                  {s}x
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-zinc-500">
+              1x = 10 detik pertandingan per detik nyata
+            </span>
+            <div
+              className="flex rounded-xl border border-night-600"
+              role="group"
+              aria-label="Tampilan pertandingan"
+            >
+              <button
+                type="button"
+                onClick={() => handleViewChange("2d")}
+                aria-pressed={view === "2d"}
+                data-testid="view-2d"
+                className={`px-4 py-2.5 text-sm font-semibold first:rounded-l-xl disabled:opacity-40 ${
+                  view === "2d" ? "bg-pitch-600 text-white" : "bg-night-800"
+                }`}
+              >
+                2D
+              </button>
+              <button
+                type="button"
+                onClick={() => handleViewChange("3d")}
+                aria-pressed={view === "3d"}
+                data-testid="view-3d"
+                className={`px-4 py-2.5 text-sm font-semibold last:rounded-r-xl disabled:opacity-40 ${
+                  view === "3d" ? "bg-pitch-600 text-white" : "bg-night-800"
+                }`}
+              >
+                3D Stadion
+              </button>
+            </div>
+            {view === "3d" && (
+              <div className="w-48">
+                <GameSelect
+                  label="Kamera"
+                  options={CAMERA_MODES.map((m) => ({
+                    value: m.id,
+                    label: m.label,
+                  }))}
+                  value={cameraMode}
+                  onChange={(v) => setCameraMode(v as CameraMode)}
+                  testId="matchday-camera"
+                />
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={handleExit}
+              className="ml-auto rounded-xl bg-red-900/60 px-5 py-2.5 text-sm font-semibold text-red-100 hover:bg-red-900"
+            >
+              Keluar
+            </button>
+          </div>
         </div>
-        <span className="text-xs text-zinc-500">
-          1x = 10 detik pertandingan per detik nyata
-        </span>
-        <div
-          className="flex rounded-xl border border-night-600"
-          role="group"
-          aria-label="Tampilan pertandingan"
-        >
-          <button
-            type="button"
-            onClick={() => handleViewChange("2d")}
-            aria-pressed={view === "2d"}
-            data-testid="view-2d"
-            className={`px-4 py-2.5 text-sm font-semibold first:rounded-l-xl disabled:opacity-40 ${
-              view === "2d" ? "bg-pitch-600 text-white" : "bg-night-800"
-            }`}
-          >
-            2D
-          </button>
-          <button
-            type="button"
-            onClick={() => handleViewChange("3d")}
-            aria-pressed={view === "3d"}
-            data-testid="view-3d"
-            className={`px-4 py-2.5 text-sm font-semibold last:rounded-r-xl disabled:opacity-40 ${
-              view === "3d" ? "bg-pitch-600 text-white" : "bg-night-800"
-            }`}
-          >
-            3D Stadion
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={handleExit}
-          className="ml-auto rounded-xl bg-red-900/60 px-5 py-2.5 text-sm font-semibold text-red-100 hover:bg-red-900"
-        >
-          Keluar
-        </button>
+
+        {/* Kolom samping: statistik live + panel pelatih + touchline.
+            Di landscape kolom menempel dan menggulir sendiri — lapangan
+            tetap terlihat saat memakai panel pelatih (tanpa pindah layar). */}
+        <aside className="min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1">
+          <MatchdayStatsPanel
+            state={liveState}
+            homeName={config.home.name}
+            awayName={config.away.name}
+            homeColor={clubColours(config.home.name).primary}
+            awayColor={clubColours(config.away.name).primary}
+            playersById={playersById}
+            lineupIds={{ home: config.home.lineup, away: config.away.lineup }}
+          />
+          {tactics && (
+            <div className="mt-4">
+              <CoachPanel
+                tactics={tactics}
+                formation={tactics.formation}
+                homeName={config.home.name}
+                players={xiPlayers}
+                bench={benchPlayers}
+                livePlayers={liveState?.players ?? []}
+                subsUsed={subsUsed}
+                maxSubs={MAX_SUBS}
+                activeTweaks={activeTweaks}
+                shouts={shouts}
+                clockSeconds={liveState?.clockSeconds ?? 0}
+                disabled={!engine || isFinished}
+                onMentality={(v) =>
+                  handleTacticValue(
+                    { mentality: v },
+                    mentalityCommand(v),
+                    `Mentalitas: ${v}`,
+                  )
+                }
+                onTempo={(v) =>
+                  handleTacticValue({ tempo: v }, tempoCommand(v), `Tempo ${Math.round(v * 100)}%`)
+                }
+                onPressing={(v) =>
+                  handleTacticValue(
+                    { pressing: v },
+                    pressingCommand(v),
+                    `Pressing ${Math.round(v * 100)}%`,
+                  )
+                }
+                onWidth={(v) =>
+                  handleTacticValue(
+                    { width: v },
+                    { type: "tweak", payload: { width: v } },
+                    `Lebar ${Math.round(v * 100)}%`,
+                  )
+                }
+                onDirectness={(v) =>
+                  handleTacticValue(
+                    { passingDirectness: v },
+                    { type: "tweak", payload: { passingDirectness: v } },
+                    `Kelangsungan umpan ${Math.round(v * 100)}%`,
+                  )
+                }
+                onDefensiveLine={(v) =>
+                  handleTacticValue(
+                    { defensiveLine: v },
+                    { type: "tweak", payload: { defensiveLine: v } },
+                    `Garis bertahan ${Math.round(v * 100)}%`,
+                  )
+                }
+                onFormation={(f) =>
+                  handleTacticValue(
+                    { formation: f },
+                    formationCommand(f),
+                    `Formasi: ${f}`,
+                  )
+                }
+                onToggleTweak={handleToggleTweak}
+                onShout={handleShout}
+                onSubstitute={handleSubstitute}
+                onInstruction={handleInstruction}
+              />
+            </div>
+          )}
+          <div className="mt-4">
+            <Touchline
+              events={liveState?.events ?? []}
+              clockSeconds={liveState?.clockSeconds ?? 0}
+            />
+          </div>
+        </aside>
       </div>
 
       {/* Alert perubahan lawan */}
@@ -1107,75 +1258,6 @@ export default function MatchPage() {
           }
         />
       </div>
-
-      {/* Panel pelatih */}
-      {tactics && (
-        <div className="mt-4">
-          <CoachPanel
-            tactics={tactics}
-            formation={tactics.formation}
-            homeName={config.home.name}
-            players={xiPlayers}
-            bench={benchPlayers}
-            livePlayers={liveState?.players ?? []}
-            subsUsed={subsUsed}
-            maxSubs={MAX_SUBS}
-            activeTweaks={activeTweaks}
-            shouts={shouts}
-            clockSeconds={liveState?.clockSeconds ?? 0}
-            disabled={!engine || isFinished}
-            onMentality={(v) =>
-              handleTacticValue(
-                { mentality: v },
-                mentalityCommand(v),
-                `Mentalitas: ${v}`,
-              )
-            }
-            onTempo={(v) =>
-              handleTacticValue({ tempo: v }, tempoCommand(v), `Tempo ${Math.round(v * 100)}%`)
-            }
-            onPressing={(v) =>
-              handleTacticValue(
-                { pressing: v },
-                pressingCommand(v),
-                `Pressing ${Math.round(v * 100)}%`,
-              )
-            }
-            onWidth={(v) =>
-              handleTacticValue(
-                { width: v },
-                { type: "tweak", payload: { width: v } },
-                `Lebar ${Math.round(v * 100)}%`,
-              )
-            }
-            onDirectness={(v) =>
-              handleTacticValue(
-                { passingDirectness: v },
-                { type: "tweak", payload: { passingDirectness: v } },
-                `Kelangsungan umpan ${Math.round(v * 100)}%`,
-              )
-            }
-            onDefensiveLine={(v) =>
-              handleTacticValue(
-                { defensiveLine: v },
-                { type: "tweak", payload: { defensiveLine: v } },
-                `Garis bertahan ${Math.round(v * 100)}%`,
-              )
-            }
-            onFormation={(f) =>
-              handleTacticValue(
-                { formation: f },
-                formationCommand(f),
-                `Formasi: ${f}`,
-              )
-            }
-            onToggleTweak={handleToggleTweak}
-            onShout={handleShout}
-            onSubstitute={handleSubstitute}
-            onInstruction={handleInstruction}
-          />
-        </div>
-      )}
 
       {/* Log pelatih */}
       {coachLog.length > 0 && (
@@ -1201,8 +1283,8 @@ export default function MatchPage() {
       {isFinished && (
         <div className="mt-4 rounded-2xl border border-pitch-500 bg-pitch-600/10 p-4">
           <p className="font-bold">
-            Full-time: {config.home.name} {score[0]} – {score[1]}{" "}
-            {config.away.name}
+            Full-time: {formatFixture(config.home.name, config.away.name)}{" "}
+            {score[0]} – {score[1]}
           </p>
           <p className="mt-1 text-sm text-zinc-400">
             {resultSaved
@@ -1218,98 +1300,7 @@ export default function MatchPage() {
         </div>
       )}
 
-      {/* Statistik + kejadian (hanya bila engine berjalan) */}
-      {liveState && (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-night-600 bg-night-800 p-4">
-            <h2 className="font-bold">Statistik</h2>
-            <dl className="mt-2 grid grid-cols-3 gap-2 text-center text-sm">
-              <div>
-                <dt className="text-zinc-400">Tembakan</dt>
-                <dd className="font-bold">
-                  {liveState.stats.shots[0]} – {liveState.stats.shots[1]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Tepat sasaran</dt>
-                <dd className="font-bold">
-                  {liveState.stats.shotsOnTarget[0]} –{" "}
-                  {liveState.stats.shotsOnTarget[1]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Penguasaan</dt>
-                <dd className="font-bold">
-                  {liveState.stats.possession[0]}% –{" "}
-                  {liveState.stats.possession[1]}%
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">xG</dt>
-                <dd className="font-bold">
-                  {liveState.stats.xG[0].toFixed(2)} –{" "}
-                  {liveState.stats.xG[1].toFixed(2)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Tendangan sudut</dt>
-                <dd className="font-bold">
-                  {liveState.stats.corners[0]} –{" "}
-                  {liveState.stats.corners[1]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Pelanggaran</dt>
-                <dd className="font-bold">
-                  {liveState.stats.fouls[0]} –{" "}
-                  {liveState.stats.fouls[1]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Tekel</dt>
-                <dd className="font-bold">
-                  {liveState.stats.tackles[0]} – {liveState.stats.tackles[1]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Intersepsi</dt>
-                <dd className="font-bold">
-                  {liveState.stats.interceptions[0]} –{" "}
-                  {liveState.stats.interceptions[1]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-zinc-400">Akurasi umpan</dt>
-                <dd className="font-bold">
-                  {liveState.stats.passAccuracy[0]}% –{" "}
-                  {liveState.stats.passAccuracy[1]}%
-                </dd>
-              </div>
-            </dl>
-          </div>
-          <div className="rounded-2xl border border-night-600 bg-night-800 p-4">
-            <h2 className="font-bold">Kejadian</h2>
-            {liveState.events.length === 0 ? (
-              <p className="mt-2 text-sm text-zinc-400">
-                Belum ada kejadian.
-              </p>
-            ) : (
-              <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-sm">
-                {[...liveState.events].reverse().map((e) => (
-                  <li key={e.id} className="flex gap-2">
-                    <span className="w-10 shrink-0 font-mono text-zinc-400">
-                      {formatClock(e.minute * 60 + e.second)}
-                    </span>
-                    <span>{e.description}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Modal team talk half-time */}
+      {/* Team talk half-time — panel samping (lapangan tetap terlihat) */}
       <TeamTalkModal
         open={halftimeOpen}
         moment="halftime"
@@ -1326,6 +1317,7 @@ export default function MatchPage() {
               }
             : undefined
         }
+        livePlayers={liveState?.players ?? []}
         onChoose={(kind) => handleHalftimeTalk(kind)}
         onSkip={() => handleHalftimeTalk(null)}
       />

@@ -45,6 +45,12 @@ import {
 import type { ReplayProgress } from "@/lib/analysis/replay";
 import { settleMatchScorers } from "@/lib/career/match-settlement";
 import { formatClock } from "@/app/play/types";
+import { GameSelect, GameTabs, StatBar } from "@/components/game/ui-kit";
+import {
+  TEAM_TALKS,
+  recommendTeamTalk,
+  type TeamTalkKind,
+} from "@/lib/coach/tweaks";
 
 const EVENT_LABELS: Record<string, string> = {
   kickoff: "Kick-off",
@@ -75,6 +81,251 @@ type LoadStatus =
   | "score-only"
   | "not-found";
 
+
+// ---------------------------------------------------------------------------
+// Grafik pasca-laga (FM VIDEO REBUILD B2-G) — dibangun dari data replay yang
+// sudah ada (event + statistik engine). Bukan gambar tiruan: tiap titik
+// berasal dari event nyata; bila event tanpa koordinat, peta jujur kosong.
+// Koordinat event: x 0–105 (panjang), y 0–68 (lebar) — lihat buildHeatmap.
+// ---------------------------------------------------------------------------
+
+interface ChartEvent {
+  minute: number;
+  type: string;
+  team?: 0 | 1;
+  x?: number;
+  y?: number;
+  description: string;
+}
+
+/** Normalisasi x ke arah serangan tim (0 = gawang sendiri, 105 = gawang lawan). */
+function attackX(e: ChartEvent, durationMinutes: number): number | null {
+  if (e.x === undefined || e.team === undefined) return null;
+  const firstHalf = e.minute < durationMinutes / 2;
+  if (e.team === 0) return firstHalf ? e.x : 105 - e.x;
+  return firstHalf ? 105 - e.x : e.x;
+}
+
+/** Peta tembakan di atas lapangan (titik = tembakan, cincin = gol). */
+function ShotMapSvg({
+  events,
+  durationMinutes,
+  homeName,
+  awayName,
+}: {
+  events: ChartEvent[];
+  durationMinutes: number;
+  homeName: string;
+  awayName: string;
+}) {
+  const shots = events.filter(
+    (e) => (e.type === "shot" || e.type === "goal") && e.x !== undefined && e.y !== undefined,
+  );
+  const W = 420;
+  const H = 272;
+  const px = (x: number) => (x / 105) * W;
+  const py = (y: number) => (y / 68) * H;
+  return (
+    <div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full rounded-xl border border-night-600"
+        role="img"
+        aria-label={`Peta tembakan ${homeName} vs ${awayName}`}
+        data-testid="analysis-shotmap"
+      >
+        <rect width={W} height={H} fill="#14532d" />
+        {Array.from({ length: 7 }, (_, i) => (
+          <rect
+            key={i}
+            x={(i * W) / 7}
+            y={0}
+            width={W / 7}
+            height={H}
+            fill={i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent"}
+          />
+        ))}
+        <line x1={W / 2} y1={0} x2={W / 2} y2={H} stroke="rgba(255,255,255,0.35)" />
+        <circle cx={W / 2} cy={H / 2} r={36} fill="none" stroke="rgba(255,255,255,0.35)" />
+        <rect x={0} y={H / 2 - 52} width={34} height={104} fill="none" stroke="rgba(255,255,255,0.35)" />
+        <rect x={W - 34} y={H / 2 - 52} width={34} height={104} fill="none" stroke="rgba(255,255,255,0.35)" />
+        <rect x={0} y={H / 2 - 26} width={14} height={52} fill="none" stroke="rgba(255,255,255,0.35)" />
+        <rect x={W - 14} y={H / 2 - 26} width={14} height={52} fill="none" stroke="rgba(255,255,255,0.35)" />
+        {shots.map((e, i) => {
+          const ax = attackX(e, durationMinutes);
+          if (ax === null || e.y === undefined) return null;
+          const isGoal = e.type === "goal";
+          const fill = e.team === 0 ? "#4ade80" : "#f87171";
+          return (
+            <g key={`${e.minute}-${i}`}>
+              <circle
+                cx={px(ax)}
+                cy={py(e.y)}
+                r={isGoal ? 8 : 5}
+                fill={fill}
+                fillOpacity={isGoal ? 1 : 0.75}
+                stroke="#ffffff"
+                strokeWidth={isGoal ? 2 : 1}
+              />
+              {isGoal && (
+                <text
+                  x={px(ax)}
+                  y={py(e.y) - 11}
+                  textAnchor="middle"
+                  fontSize={10}
+                  fontWeight={800}
+                  fill="#ffffff"
+                >
+                  {e.minute}&apos;
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      <p className="mt-2 text-xs text-zinc-500">
+        {shots.length} tembakan berkoordinat · hijau = {homeName}, merah ={" "}
+        {awayName} · cincin besar = gol. Arah serangan dinormalisasi (kiri =
+        gawang sendiri, kanan = gawang lawan); event tanpa koordinat tidak
+        digambar.
+      </p>
+    </div>
+  );
+}
+
+/** Grafik timeline xG kumulatif kedua tim. */
+function XgTimelineSvg({
+  events,
+  durationMinutes,
+  finalXg,
+  homeName,
+  awayName,
+}: {
+  events: ChartEvent[];
+  durationMinutes: number;
+  finalXg: [number, number];
+  homeName: string;
+  awayName: string;
+}) {
+  const W = 420;
+  const H = 180;
+  const PAD = 8;
+  const maxXg = Math.max(0.5, finalXg[0], finalXg[1]);
+  const px = (m: number) => PAD + (m / Math.max(1, durationMinutes)) * (W - PAD * 2);
+  const py = (v: number) => H - PAD - (v / maxXg) * (H - PAD * 2 - 18);
+  const series: { team: 0 | 1; points: { m: number; v: number }[] }[] = [
+    { team: 0, points: [{ m: 0, v: 0 }] },
+    { team: 1, points: [{ m: 0, v: 0 }] },
+  ];
+  const running: [number, number] = [0, 0];
+  const ordered = [...events]
+    .filter((e) => e.type === "shot" && e.team !== undefined)
+    .sort((a, b) => a.minute - b.minute);
+  for (const e of ordered) {
+    const xg = parseShotXg(e.description);
+    if (xg === null || e.team === undefined) continue;
+    running[e.team] += xg;
+    series[e.team].points.push({ m: e.minute, v: running[e.team] });
+  }
+  series[0].points.push({ m: durationMinutes, v: finalXg[0] });
+  series[1].points.push({ m: durationMinutes, v: finalXg[1] });
+  const line = (pts: { m: number; v: number }[]) =>
+    pts.map((p, i) => `${i === 0 ? "M" : "L"}${px(p.m).toFixed(1)},${py(p.v).toFixed(1)}`).join(" ");
+  return (
+    <div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full rounded-xl border border-night-600 bg-night-900/60"
+        role="img"
+        aria-label={`Grafik timeline xG ${homeName} vs ${awayName}`}
+        data-testid="analysis-xg-timeline"
+      >
+        {[0.25, 0.5, 0.75].map((f) => (
+          <line
+            key={f}
+            x1={PAD}
+            y1={py(maxXg * f)}
+            x2={W - PAD}
+            y2={py(maxXg * f)}
+            stroke="rgba(255,255,255,0.08)"
+          />
+        ))}
+        <path d={line(series[0].points)} fill="none" stroke="#4ade80" strokeWidth={2.5} />
+        <path d={line(series[1].points)} fill="none" stroke="#f87171" strokeWidth={2.5} />
+        <text x={PAD} y={14} fontSize={10} fill="#4ade80" fontWeight={700}>
+          {homeName} {finalXg[0].toFixed(2)}
+        </text>
+        <text x={W - PAD} y={14} fontSize={10} fill="#f87171" fontWeight={700} textAnchor="end">
+          {awayName} {finalXg[1].toFixed(2)}
+        </text>
+        <text x={PAD} y={H - 2} fontSize={10} fill="#a1a1aa">
+          0&apos;
+        </text>
+        <text x={W - PAD} y={H - 2} fontSize={10} fill="#a1a1aa" textAnchor="end">
+          {durationMinutes}&apos;
+        </text>
+      </svg>
+      <p className="mt-2 text-xs text-zinc-500">
+        xG kumulatif dari event tembakan (nilai xG per tembakan dari deskripsi
+        engine). Garis hijau = {homeName}, merah = {awayName}.
+      </p>
+    </div>
+  );
+}
+
+/** Bar momentum: dominasi serangan per segmen waktu (tembakan + gol). */
+function MomentumBar({
+  events,
+  durationMinutes,
+  homeName,
+  awayName,
+}: {
+  events: ChartEvent[];
+  durationMinutes: number;
+  homeName: string;
+  awayName: string;
+}) {
+  const SEGMENTS = 6;
+  const segLen = durationMinutes / SEGMENTS;
+  const blocks = Array.from({ length: SEGMENTS }, (_, i) => {
+    const from = i * segLen;
+    const to = (i + 1) * segLen;
+    let h = 0;
+    let a = 0;
+    for (const e of events) {
+      if (e.minute < from || e.minute >= to) continue;
+      if (e.type !== "shot" && e.type !== "goal") continue;
+      const w = e.type === "goal" ? 2 : 1;
+      if (e.team === 0) h += w;
+      else if (e.team === 1) a += w;
+    }
+    const total = h + a;
+    return { from: Math.round(from), to: Math.round(to), homeShare: total > 0 ? h / total : 0.5, empty: total === 0 };
+  });
+  return (
+    <div data-testid="analysis-momentum">
+      <div className="flex gap-1">
+        {blocks.map((b, i) => (
+          <div key={i} className="h-4 flex-1 overflow-hidden rounded bg-night-700" title={`${b.from}′–${b.to}′`}>
+            <div
+              className="h-full"
+              style={{
+                width: `${b.empty ? 50 : b.homeShare * 100}%`,
+                background: b.empty ? "#52525b" : "#4ade80",
+              }}
+            />
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-zinc-500">
+        Momentum per segmen {Math.round(segLen)} menit — hijau = dominasi{" "}
+        {homeName}, abu-abu = tanpa tembakan. Dihitung dari tembakan + gol
+        (gol berbobot 2×), bukan data tracking.
+      </p>
+    </div>
+  );
+}
+
 export default function MatchAnalysisPage() {
   const params = useParams<{ id: string }>();
   const matchId = params.id;
@@ -88,6 +339,20 @@ export default function MatchAnalysisPage() {
   const [heatTeam, setHeatTeam] = useState<0 | 1>(0);
   const [heatPlayer, setHeatPlayer] = useState<string>("");
   const [selectedMinute, setSelectedMinute] = useState<number | null>(null);
+  const [tab, setTab] = useState<
+    "ringkasan" | "analysis" | "ratings" | "stats" | "meeting"
+  >("ringkasan");
+  const [meetingTalk, setMeetingTalk] = useState<TeamTalkKind | null>(null);
+  const [meetingNote, setMeetingNote] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      return window.localStorage.getItem(
+        `coachline:game:team-meeting:${matchId}`,
+      );
+    } catch {
+      return null;
+    }
+  });
   const [settlementInfo, setSettlementInfo] = useState<{
     settled: boolean;
     scorersSettled: boolean;
@@ -401,6 +666,24 @@ export default function MatchAnalysisPage() {
       ]
     : [];
 
+  const recommendedTalk = recommendTeamTalk(result.score[0], result.score[1]);
+
+  function saveMeeting(talk: TeamTalkKind) {
+    if (!result) return;
+    setMeetingTalk(talk);
+    const label = TEAM_TALKS.find((t) => t.kind === talk)?.label ?? talk;
+    const note = `Team meeting pasca-laga — ${label} — ${result.homeName} ${result.score[0]}–${result.score[1]} ${result.awayName} (${new Date().toLocaleString("id-ID")}).`;
+    setMeetingNote(note);
+    try {
+      window.localStorage.setItem(
+        `coachline:game:team-meeting:${matchId}`,
+        note,
+      );
+    } catch {
+      // localStorage tidak tersedia: catatan hanya tampil di sesi ini.
+    }
+  }
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -409,28 +692,30 @@ export default function MatchAnalysisPage() {
         </Link>{" "}
         / Laporan Pertandingan
       </p>
-      <h1 className="mt-2 text-3xl font-black tracking-tight">
-        {result.homeName} vs {result.awayName}
-      </h1>
-      <p className="mt-1 text-sm text-zinc-400">
-        {result.stadium} · {result.durationMinutes} menit ·{" "}
-        {result.mode === "direct" ? "Direct Play" : "Coach Mode"} ·{" "}
-        {result.engine === "live" ? "Engine live" : "Simulasi Phase 1"} ·{" "}
-        {new Date(result.playedAt).toLocaleString("id-ID")}
-      </p>
 
-      {/* Skor akhir */}
-      <div className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6 text-center">
-        <p
-          className="text-5xl font-black tabular-nums"
-          data-testid="analysis-score"
-        >
-          {result.score[0]} – {result.score[1]}
+      {/* Header skor besar ala siaran (V07 post-match) */}
+      <div className="mt-4 rounded-2xl border border-night-600 bg-night-800 p-6">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 text-center">
+          <p className="text-left text-lg font-black leading-tight sm:text-2xl">
+            {result.homeName}
+          </p>
+          <p
+            className="text-5xl font-black tabular-nums sm:text-6xl"
+            data-testid="analysis-score"
+          >
+            {result.score[0]} – {result.score[1]}
+          </p>
+          <p className="text-right text-lg font-black leading-tight sm:text-2xl">
+            {result.awayName}
+          </p>
+        </div>
+        <p className="mt-3 text-center text-sm text-zinc-400">
+          {result.stadium} · {result.durationMinutes} menit ·{" "}
+          {result.mode === "direct" ? "Direct Play" : "Coach Mode"} ·{" "}
+          {result.engine === "live" ? "Engine live" : "Simulasi Phase 1"} ·{" "}
+          {new Date(result.playedAt).toLocaleString("id-ID")}
         </p>
-        <p className="mt-2 text-sm text-zinc-400">
-          {result.homeName} vs {result.awayName}
-        </p>
-        <p className="mt-3 text-xs text-zinc-500" data-testid="analysis-source">
+        <p className="mt-2 text-center text-xs text-zinc-500" data-testid="analysis-source">
           Sumber data:{" "}
           {detail?.source === "stored"
             ? "detail tersimpan saat laga selesai (MatchState engine)"
@@ -445,7 +730,589 @@ export default function MatchAnalysisPage() {
         )}
       </div>
 
-      {!state || !analysis ? (
+      {state && analysis && stats ? (
+        <>
+          <div className="mt-6">
+            <GameTabs
+              tabs={[
+                { id: "ringkasan", label: "Ringkasan" },
+                { id: "analysis", label: "Analysis" },
+                { id: "ratings", label: "Ratings" },
+                { id: "stats", label: "Stats" },
+                { id: "meeting", label: "Team Meeting" },
+              ]}
+              active={tab}
+              onChange={(id) =>
+                setTab(
+                  id as
+                    | "ringkasan"
+                    | "analysis"
+                    | "ratings"
+                    | "stats"
+                    | "meeting",
+                )
+              }
+              testId="analysis-tabs"
+            />
+          </div>
+
+          {/* ---- RINGKASAN: gol + highlight ---- */}
+          {tab === "ringkasan" && (
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+              <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+                <h2 className="text-lg font-bold">Timeline Gol</h2>
+                {analysis.goals.length === 0 ? (
+                  <p className="mt-2 text-sm text-zinc-400">
+                    Tidak ada gol di pertandingan ini.
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2" data-testid="analysis-timeline">
+                    {analysis.goals.map((g, i) => (
+                      <li
+                        key={`${g.minute}-${i}`}
+                        id={`timeline-minute-${g.minute}`}
+                        className={`rounded-xl px-3 py-2 text-sm ${
+                          selectedMinute === g.minute
+                            ? "bg-pitch-600/30 ring-1 ring-pitch-500"
+                            : "bg-night-700"
+                        }`}
+                      >
+                        <span className="font-mono font-bold text-pitch-400">
+                          {g.minute}&apos;
+                        </span>{" "}
+                        <span className="font-semibold">{g.scorerName}</span>{" "}
+                        <span className="text-zinc-400">
+                          ({g.team === 0 ? result.homeName : result.awayName}) ·{" "}
+                          {g.scoreAfter}
+                          {g.xg !== null ? ` · xG ${g.xg.toFixed(2)}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="mt-3 text-xs text-zinc-500">
+                  xG per gol diambil dari event tembakan pencetak yang sama
+                  sesaat sebelumnya; bila tidak ditemukan, kolom xG
+                  dikosongkan (tidak dikarang).
+                </p>
+              </section>
+
+              <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+                <h2 className="text-lg font-bold">Highlight</h2>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Klik highlight untuk lompat ke menit itu di timeline gol &
+                  ringkasan kejadian.
+                </p>
+                {analysis.highlights.length === 0 ? (
+                  <p className="mt-2 text-sm text-zinc-400">
+                    Tidak ada kejadian kunci.
+                  </p>
+                ) : (
+                  <ul
+                    className="mt-3 max-h-72 space-y-1 overflow-y-auto"
+                    data-testid="analysis-highlights"
+                  >
+                    {analysis.highlights.map((h) => (
+                      <li key={h.id}>
+                        <button
+                          type="button"
+                          onClick={() => jumpToMinute(h.jumpMinute)}
+                          className="flex w-full gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-night-700"
+                        >
+                          <span className="w-10 shrink-0 font-mono text-zinc-400">
+                            {formatClock(h.minute * 60 + h.second)}
+                          </span>
+                          <span>{h.label}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* ---- ANALYSIS: xG + peta tembakan + momentum + heatmap ---- */}
+          {tab === "analysis" && (
+            <>
+              <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+                  <h2 className="text-lg font-bold">Perbandingan xG</h2>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    {analysis.crossCheck.consistent
+                      ? "Cross-check: gol & tembakan dari event log cocok dengan statistik engine."
+                      : `Peringatan cross-check: ${analysis.crossCheck.mismatches.join(" ")}`}
+                  </p>
+                  <div className="mt-4 space-y-3">
+                    <StatBar
+                      label={`xG ${result.homeName}`}
+                      value={stats.xG[0]}
+                      max={Math.max(0.5, stats.xG[0], stats.xG[1])}
+                      display={stats.xG[0].toFixed(2)}
+                      tone="good"
+                      testId="analysis-xg-home"
+                    />
+                    <StatBar
+                      label={`xG ${result.awayName}`}
+                      value={stats.xG[1]}
+                      max={Math.max(0.5, stats.xG[0], stats.xG[1])}
+                      display={stats.xG[1].toFixed(2)}
+                      tone="bad"
+                      testId="analysis-xg-away"
+                    />
+                    <StatBar
+                      label={`Tembakan ${result.homeName}`}
+                      value={stats.shots[0]}
+                      max={Math.max(1, stats.shots[0], stats.shots[1])}
+                      display={String(stats.shots[0])}
+                      tone="good"
+                      testId="analysis-shots-home"
+                    />
+                    <StatBar
+                      label={`Tembakan ${result.awayName}`}
+                      value={stats.shots[1]}
+                      max={Math.max(1, stats.shots[0], stats.shots[1])}
+                      display={String(stats.shots[1])}
+                      tone="bad"
+                      testId="analysis-shots-away"
+                    />
+                  </div>
+                  <h3 className="mt-6 font-bold">Grafik Timeline xG</h3>
+                  <div className="mt-3">
+                    <XgTimelineSvg
+                      events={state.events}
+                      durationMinutes={result.durationMinutes}
+                      finalXg={stats.xG}
+                      homeName={result.homeName}
+                      awayName={result.awayName}
+                    />
+                  </div>
+                  <h3 className="mt-6 font-bold">Momentum</h3>
+                  <div className="mt-3">
+                    <MomentumBar
+                      events={state.events}
+                      durationMinutes={result.durationMinutes}
+                      homeName={result.homeName}
+                      awayName={result.awayName}
+                    />
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+                  <h2 className="text-lg font-bold">Peta Tembakan</h2>
+                  <div className="mt-3">
+                    <ShotMapSvg
+                      events={state.events}
+                      durationMinutes={result.durationMinutes}
+                      homeName={result.homeName}
+                      awayName={result.awayName}
+                    />
+                  </div>
+                  <h3 className="mt-6 font-bold">Zona Aksi</h3>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    {analysis.zones.note}
+                  </p>
+                  <div className="mt-4 space-y-4">
+                    {([0, 1] as const).map((team) => {
+                      const z = analysis.zones.zones[team];
+                      const total = z[0] + z[1] + z[2];
+                      return (
+                        <div key={team}>
+                          <p className="text-sm font-bold">
+                            {team === 0 ? result.homeName : result.awayName}
+                            <span className="ml-2 text-xs font-normal text-zinc-400">
+                              {total} event berkoordinat
+                            </span>
+                          </p>
+                          <div className="mt-2 space-y-1 text-xs">
+                            {["Sepertiga bertahan", "Sepertiga tengah", "Sepertiga menyerang"].map(
+                              (label, i) => (
+                                <div key={label} className="flex items-center gap-2">
+                                  <span className="w-36 text-zinc-400">{label}</span>
+                                  <div className="h-3 flex-1 overflow-hidden rounded bg-night-700">
+                                    <div
+                                      className="h-full bg-pitch-500"
+                                      style={{
+                                        width: `${total > 0 ? (z[i] / total) * 100 : 0}%`,
+                                      }}
+                                    />
+                                  </div>
+                                  <span className="w-8 text-right font-bold tabular-nums">
+                                    {z[i]}
+                                  </span>
+                                </div>
+                              ),
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+
+              <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+                  <h2 className="text-lg font-bold">Heatmap</h2>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    {analysis.heatmap.note}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {([0, 1] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => {
+                          setHeatTeam(t);
+                          setHeatPlayer("");
+                        }}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                          heatTeam === t && !heatPlayer
+                            ? "bg-pitch-600 text-white"
+                            : "bg-night-700"
+                        }`}
+                      >
+                        {t === 0 ? result.homeName : result.awayName}
+                      </button>
+                    ))}
+                    <GameSelect
+                      label="Heatmap per pemain"
+                      value={heatPlayer || null}
+                      testId="analysis-heatmap-player"
+                      options={[
+                        { value: "", label: "Semua pemain tim" },
+                        ...heatPlayers.map((p) => ({ value: p.id, label: p.name })),
+                      ]}
+                      onChange={(v) => setHeatPlayer(v)}
+                    />
+                  </div>
+                  <div data-testid="analysis-heatmap" className="mt-4">
+                    <svg
+                      viewBox="0 0 350 250"
+                      className="w-full rounded-xl border border-night-600 bg-green-950/40"
+                      role="img"
+                      aria-label="Heatmap lapangan"
+                    >
+                      {analysis.heatmap.counts.map((row, r) =>
+                        row.map((v, c) => (
+                          <rect
+                            key={`${r}-${c}`}
+                            x={c * 50}
+                            y={r * 50}
+                            width={50}
+                            height={50}
+                            fill={
+                              v === 0
+                                ? "transparent"
+                                : `rgba(34, 197, 94, ${0.15 + 0.85 * (v / Math.max(1, analysis.heatmap.max))})`
+                            }
+                            stroke="rgba(255,255,255,0.08)"
+                          />
+                        )),
+                      )}
+                      <line x1={175} y1={0} x2={175} y2={250} stroke="rgba(255,255,255,0.25)" />
+                      <circle cx={175} cy={125} r={30} fill="none" stroke="rgba(255,255,255,0.25)" />
+                    </svg>
+                    <p className="mt-2 text-xs text-zinc-500">
+                      {analysis.heatmap.total} titik (event + posisi akhir) ·{" "}
+                      {heatPlayer
+                        ? `pemain: ${nameOf(heatPlayer)}`
+                        : `tim: ${heatTeam === 0 ? result.homeName : result.awayName}`}
+                    </p>
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+                  <h2 className="text-lg font-bold">Passing Network</h2>
+                  <p className="mt-1 text-sm text-zinc-400">
+                    {analysis.passing.reason}
+                  </p>
+                  <p className="mt-2 text-sm">
+                    Akurasi operan tim (dari MatchStats engine):{" "}
+                    <span className="font-bold tabular-nums">
+                      {result.homeName} {analysis.passing.teamPassAccuracy[0]}%
+                    </span>{" "}
+                    ·{" "}
+                    <span className="font-bold tabular-nums">
+                      {result.awayName} {analysis.passing.teamPassAccuracy[1]}%
+                    </span>
+                  </p>
+                  <div className="mt-4 space-y-3">
+                    <StatBar
+                      label={`Akurasi operan ${result.homeName}`}
+                      value={analysis.passing.teamPassAccuracy[0]}
+                      max={100}
+                      display={`${analysis.passing.teamPassAccuracy[0]}%`}
+                      tone="good"
+                    />
+                    <StatBar
+                      label={`Akurasi operan ${result.awayName}`}
+                      value={analysis.passing.teamPassAccuracy[1]}
+                      max={100}
+                      display={`${analysis.passing.teamPassAccuracy[1]}%`}
+                      tone="bad"
+                    />
+                  </div>
+                </section>
+              </div>
+            </>
+          )}
+
+          {/* ---- RATINGS ---- */}
+          {tab === "ratings" && (
+            <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
+              <h2 className="text-lg font-bold">Rating Pemain</h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                Skala 4,0–10,0 dari kontribusi event + atribut estimasi game.
+                Rumus: dasar 6,0; gol +0,9; tembakan +0,05; penyelamatan
+                +0,25; clean sheet +0,3; pelanggaran −0,1; kuning −0,3; merah
+                −1,0; offside −0,05; hasil tim ±0,2; atribut ±0,3. Tembakan
+                tepat sasaran per pemain tidak tersedia dari engine (hanya
+                total tim) sehingga tidak dihitung.
+              </p>
+              <div
+                className="mt-4 grid gap-6 md:grid-cols-2"
+                data-testid="analysis-ratings"
+              >
+                {([0, 1] as const).map((team) => (
+                  <div key={team}>
+                    <h3 className="font-bold">
+                      {team === 0 ? result.homeName : result.awayName}
+                    </h3>
+                    <ul className="mt-2 space-y-1 text-sm">
+                      {analysis.ratings
+                        .filter((r) => r.team === team)
+                        .map((r) => (
+                          <li
+                            key={r.playerId}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-night-700 px-3 py-2"
+                            title={r.breakdown}
+                          >
+                            <span>
+                              <span className="font-semibold">{r.name}</span>{" "}
+                              <span className="text-xs text-zinc-400">
+                                {r.detail}
+                                {r.goals > 0 ? ` · ${r.goals} gol` : ""}
+                                {r.saves > 0 ? ` · ${r.saves} penyelamatan` : ""}
+                                {r.yellow > 0 ? ` · ${r.yellow} kuning` : ""}
+                                {r.red > 0 ? ` · ${r.red} merah` : ""}
+                              </span>
+                            </span>
+                            <span
+                              className="font-black tabular-nums"
+                              data-testid={`analysis-rating-${r.playerId}`}
+                            >
+                              {r.rating.toFixed(1)}
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* ---- STATS: bar perbandingan dua tim ---- */}
+          {tab === "stats" && (
+            <>
+              <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
+                <h2 className="text-lg font-bold">Statistik Pertandingan</h2>
+                {analysis.crossCheck.consistent ? (
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Cross-check: gol & tembakan dari event log cocok dengan
+                    statistik engine.
+                  </p>
+                ) : (
+                  <p className="mt-1 rounded-lg bg-amber-900/30 px-3 py-2 text-xs text-amber-100">
+                    Peringatan cross-check:{" "}
+                    {analysis.crossCheck.mismatches.join(" ")}
+                  </p>
+                )}
+                <div className="mt-4 space-y-3" data-testid="analysis-stats">
+                  {statRows.map((row) => {
+                    const h = parseFloat(row.home) || 0;
+                    const a = parseFloat(row.away) || 0;
+                    const total = h + a;
+                    const homeShare = total > 0 ? (h / total) * 100 : 50;
+                    return (
+                      <div key={row.label}>
+                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-sm">
+                          <span
+                            className="text-right font-bold tabular-nums"
+                            data-testid={row.testId ? `${row.testId}-home` : undefined}
+                          >
+                            {row.home}
+                          </span>
+                          <span className="w-40 text-center text-xs text-zinc-400">
+                            {row.label}
+                          </span>
+                          <span
+                            className="font-bold tabular-nums"
+                            data-testid={row.testId ? `${row.testId}-away` : undefined}
+                          >
+                            {row.away}
+                          </span>
+                        </div>
+                        <div
+                          className="mt-1 flex h-2 overflow-hidden rounded-full bg-night-700"
+                          role="meter"
+                          aria-label={`${row.label}: ${row.home} vs ${row.away}`}
+                        >
+                          <div className="h-full bg-green-500" style={{ width: `${homeShare}%` }} />
+                          <div className="h-full flex-1 bg-red-400/70" />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="mt-3 text-xs text-zinc-500">
+                  Kiri (hijau): {result.homeName} · Kanan (merah): {result.awayName}.
+                  Semua angka dari MatchStats engine live.
+                </p>
+              </section>
+
+              <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
+                <h2 className="text-lg font-bold">Semua Kejadian</h2>
+                <ul className="mt-3 max-h-72 space-y-1 overflow-y-auto text-sm">
+                  {[...state.events].reverse().map((e) => (
+                    <li key={e.id} className="flex gap-2">
+                      <span className="w-12 shrink-0 font-mono text-zinc-400">
+                        {formatClock(e.minute * 60 + e.second)}
+                      </span>
+                      <span className="w-28 shrink-0 text-zinc-400">
+                        {EVENT_LABELS[e.type] ?? e.type}
+                      </span>
+                      <span>
+                        {e.playerId ? `${nameOf(e.playerId)} — ` : ""}
+                        {EVENT_LABELS[e.type] ?? e.type}
+                        {e.type === "shot" &&
+                          parseShotXg(e.description) !== null &&
+                          ` (xG ${parseShotXg(e.description)?.toFixed(2)})`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-zinc-500">
+                  Deskripsi asli engine kadang memakai nama sintetis (ID pemain)
+                  untuk laga hasil replay — nama di atas sudah dipetakan ke
+                  database pemain bila tersedia.
+                </p>
+              </section>
+            </>
+          )}
+
+          {/* ---- TEAM MEETING pasca-laga (V10 16:00) ---- */}
+          {tab === "meeting" && (
+            <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+              <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+                <h2 className="text-lg font-bold">Team Meeting — Pasca-Laga</h2>
+                <p className="mt-1 text-sm text-zinc-400">
+                  {result.homeName} {result.score[0]} – {result.score[1]}{" "}
+                  {result.awayName} · Ruang ganti, seusai laga.
+                </p>
+                <p className="mt-3 text-sm text-zinc-300">
+                  Saran asisten:{" "}
+                  <strong>
+                    {TEAM_TALKS.find((t) => t.kind === recommendedTalk)?.label}
+                  </strong>{" "}
+                  {result.score[0] > result.score[1]
+                    ? "— tim menang, jaga momentum."
+                    : result.score[0] < result.score[1]
+                      ? "— tim kalah, tuntut reaksi di laga berikutnya."
+                      : "— hasil imbang, evaluasi tanpa menyalahkan."}
+                </p>
+                <div className="mt-4 space-y-2">
+                  {TEAM_TALKS.map((t) => (
+                    <button
+                      key={t.kind}
+                      type="button"
+                      onClick={() => saveMeeting(t.kind)}
+                      data-testid={`team-meeting-${t.kind}`}
+                      className={`w-full rounded-xl border px-4 py-3 text-left ${
+                        meetingTalk === t.kind
+                          ? "border-pitch-500 bg-pitch-600/20"
+                          : "border-night-600 bg-night-700 hover:border-pitch-500"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-bold">{t.label}</span>
+                        {t.kind === recommendedTalk && (
+                          <span className="rounded-full bg-pitch-600 px-2 py-0.5 text-xs font-bold text-white">
+                            Disarankan
+                          </span>
+                        )}
+                      </span>
+                      <span className="mt-0.5 block text-sm text-zinc-400">
+                        {t.description}{" "}
+                        <span className="text-zinc-500">({t.engineEffect})</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {meetingNote && (
+                  <p
+                    className="mt-4 rounded-xl bg-green-900/30 px-4 py-3 text-sm text-green-100"
+                    role="status"
+                    data-testid="team-meeting-saved"
+                  >
+                    {meetingNote}
+                  </p>
+                )}
+                <p className="mt-3 text-xs text-zinc-500">
+                  Team meeting dicatat di perangkat ini (bukan data engine).
+                  Efek ke laga berikutnya tetap lewat Team Talk pra-laga di
+                  match shell — pesan di sini bisa kamu ulangi di sana.
+                </p>
+              </section>
+
+              <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+                <h2 className="text-lg font-bold">Reaksi Pemain</h2>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Mood di bawah ini diturunkan dari rating laga (≥7,5 Senang,
+                  6,5–7,5 Netral, &lt;6,5 Kecewa) — bukan data body language
+                  engine.
+                </p>
+                <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                  {[...analysis.ratings]
+                    .sort((a, b) => b.rating - a.rating)
+                    .slice(0, 8)
+                    .map((r) => {
+                      const mood =
+                        r.rating >= 7.5
+                          ? "Senang"
+                          : r.rating >= 6.5
+                            ? "Netral"
+                            : "Kecewa";
+                      return (
+                        <li
+                          key={r.playerId}
+                          className="rounded-xl bg-night-700 px-3 py-2 text-sm"
+                        >
+                          <span className="font-semibold">{r.name}</span>{" "}
+                          <span className="text-xs text-zinc-400">
+                            {r.detail} · {r.rating.toFixed(1)}
+                          </span>
+                          <span
+                            className={`ml-2 rounded-full px-2 py-0.5 text-xs font-bold ${
+                              mood === "Senang"
+                                ? "bg-green-600/30 text-green-300"
+                                : mood === "Netral"
+                                  ? "bg-zinc-600/50 text-zinc-200"
+                                  : "bg-red-600/30 text-red-300"
+                            }`}
+                          >
+                            {mood}
+                          </span>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </section>
+            </div>
+          )}
+        </>
+      ) : (
         <div className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
           <h2 className="font-bold">Statistik detail tidak tersedia</h2>
           <p className="mt-2 text-sm text-zinc-400">
@@ -462,345 +1329,6 @@ export default function MatchAnalysisPage() {
             Main pertandingan baru →
           </Link>
         </div>
-      ) : (
-        <>
-          {/* Statistik lengkap */}
-          <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
-            <h2 className="text-lg font-bold">Statistik Pertandingan</h2>
-            {analysis.crossCheck.consistent ? (
-              <p className="mt-1 text-xs text-zinc-500">
-                Cross-check: gol & tembakan dari event log cocok dengan
-                statistik engine.
-              </p>
-            ) : (
-              <p className="mt-1 rounded-lg bg-amber-900/30 px-3 py-2 text-xs text-amber-100">
-                Peringatan cross-check:{" "}
-                {analysis.crossCheck.mismatches.join(" ")}
-              </p>
-            )}
-            <div
-              className="mt-4 space-y-2"
-              data-testid="analysis-stats"
-            >
-              {statRows.map((row) => (
-                <div
-                  key={row.label}
-                  className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-sm"
-                >
-                  <span
-                    className="text-right font-bold tabular-nums"
-                    data-testid={row.testId ? `${row.testId}-home` : undefined}
-                  >
-                    {row.home}
-                  </span>
-                  <span className="w-40 text-center text-xs text-zinc-400">
-                    {row.label}
-                  </span>
-                  <span
-                    className="font-bold tabular-nums"
-                    data-testid={row.testId ? `${row.testId}-away` : undefined}
-                  >
-                    {row.away}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-zinc-500">
-              Kiri: {result.homeName} · Kanan: {result.awayName}. Semua angka
-              dari MatchStats engine live.
-            </p>
-          </section>
-
-          {/* Timeline gol + highlights */}
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
-              <h2 className="text-lg font-bold">Timeline Gol</h2>
-              {analysis.goals.length === 0 ? (
-                <p className="mt-2 text-sm text-zinc-400">
-                  Tidak ada gol di pertandingan ini.
-                </p>
-              ) : (
-                <ul className="mt-3 space-y-2" data-testid="analysis-timeline">
-                  {analysis.goals.map((g, i) => (
-                    <li
-                      key={`${g.minute}-${i}`}
-                      id={`timeline-minute-${g.minute}`}
-                      className={`rounded-xl px-3 py-2 text-sm ${
-                        selectedMinute === g.minute
-                          ? "bg-pitch-600/30 ring-1 ring-pitch-500"
-                          : "bg-night-700"
-                      }`}
-                    >
-                      <span className="font-mono font-bold text-pitch-400">
-                        {g.minute}&apos;
-                      </span>{" "}
-                      <span className="font-semibold">{g.scorerName}</span>{" "}
-                      <span className="text-zinc-400">
-                        ({g.team === 0 ? result.homeName : result.awayName}) ·{" "}
-                        {g.scoreAfter}
-                        {g.xg !== null ? ` · xG ${g.xg.toFixed(2)}` : ""}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="mt-3 text-xs text-zinc-500">
-                xG per gol diambil dari event tembakan pencetak yang sama
-                sesaat sebelumnya; bila tidak ditemukan, kolom xG
-                dikosongkan (tidak dikarang).
-              </p>
-            </section>
-
-            <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
-              <h2 className="text-lg font-bold">Highlight</h2>
-              <p className="mt-1 text-xs text-zinc-500">
-                Klik highlight untuk lompat ke menit itu di timeline gol &
-                ringkasan kejadian.
-              </p>
-              {analysis.highlights.length === 0 ? (
-                <p className="mt-2 text-sm text-zinc-400">
-                  Tidak ada kejadian kunci.
-                </p>
-              ) : (
-                <ul
-                  className="mt-3 max-h-72 space-y-1 overflow-y-auto"
-                  data-testid="analysis-highlights"
-                >
-                  {analysis.highlights.map((h) => (
-                    <li key={h.id}>
-                      <button
-                        type="button"
-                        onClick={() => jumpToMinute(h.jumpMinute)}
-                        className="flex w-full gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-night-700"
-                      >
-                        <span className="w-10 shrink-0 font-mono text-zinc-400">
-                          {formatClock(h.minute * 60 + h.second)}
-                        </span>
-                        <span>{h.label}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-
-          {/* Rating pemain */}
-          <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
-            <h2 className="text-lg font-bold">Rating Pemain</h2>
-            <p className="mt-1 text-xs text-zinc-500">
-              Skala 4,0–10,0 dari kontribusi event + atribut estimasi game.
-              Rumus: dasar 6,0; gol +0,9; tembakan +0,05; penyelamatan
-              +0,25; clean sheet +0,3; pelanggaran −0,1; kuning −0,3; merah
-              −1,0; offside −0,05; hasil tim ±0,2; atribut ±0,3. Tembakan
-              tepat sasaran per pemain tidak tersedia dari engine (hanya
-              total tim) sehingga tidak dihitung.
-            </p>
-            <div
-              className="mt-4 grid gap-6 md:grid-cols-2"
-              data-testid="analysis-ratings"
-            >
-              {([0, 1] as const).map((team) => (
-                <div key={team}>
-                  <h3 className="font-bold">
-                    {team === 0 ? result.homeName : result.awayName}
-                  </h3>
-                  <ul className="mt-2 space-y-1 text-sm">
-                    {analysis.ratings
-                      .filter((r) => r.team === team)
-                      .map((r) => (
-                        <li
-                          key={r.playerId}
-                          className="flex items-center justify-between gap-2 rounded-lg bg-night-700 px-3 py-2"
-                          title={r.breakdown}
-                        >
-                          <span>
-                            <span className="font-semibold">{r.name}</span>{" "}
-                            <span className="text-xs text-zinc-400">
-                              {r.detail}
-                              {r.goals > 0 ? ` · ${r.goals} gol` : ""}
-                              {r.saves > 0 ? ` · ${r.saves} penyelamatan` : ""}
-                              {r.yellow > 0 ? ` · ${r.yellow} kuning` : ""}
-                              {r.red > 0 ? ` · ${r.red} merah` : ""}
-                            </span>
-                          </span>
-                          <span
-                            className="font-black tabular-nums"
-                            data-testid={`analysis-rating-${r.playerId}`}
-                          >
-                            {r.rating.toFixed(1)}
-                          </span>
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Heatmap + zona aksi */}
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
-              <h2 className="text-lg font-bold">Heatmap</h2>
-              <p className="mt-1 text-xs text-zinc-500">
-                {analysis.heatmap.note}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {([0, 1] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => {
-                      setHeatTeam(t);
-                      setHeatPlayer("");
-                    }}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                      heatTeam === t && !heatPlayer
-                        ? "bg-pitch-600 text-white"
-                        : "bg-night-700"
-                    }`}
-                  >
-                    {t === 0 ? result.homeName : result.awayName}
-                  </button>
-                ))}
-                <select
-                  value={heatPlayer}
-                  onChange={(e) => setHeatPlayer(e.target.value)}
-                  className="rounded-lg bg-night-700 px-3 py-1.5 text-xs font-semibold"
-                  aria-label="Heatmap per pemain"
-                >
-                  <option value="">Semua pemain tim</option>
-                  {heatPlayers.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div data-testid="analysis-heatmap" className="mt-4">
-                <svg
-                  viewBox="0 0 350 250"
-                  className="w-full rounded-xl border border-night-600 bg-green-950/40"
-                  role="img"
-                  aria-label="Heatmap lapangan"
-                >
-                  {analysis.heatmap.counts.map((row, r) =>
-                    row.map((v, c) => (
-                      <rect
-                        key={`${r}-${c}`}
-                        x={c * 50}
-                        y={r * 50}
-                        width={50}
-                        height={50}
-                        fill={
-                          v === 0
-                            ? "transparent"
-                            : `rgba(34, 197, 94, ${0.15 + 0.85 * (v / Math.max(1, analysis.heatmap.max))})`
-                        }
-                        stroke="rgba(255,255,255,0.08)"
-                      />
-                    )),
-                  )}
-                  <line x1={175} y1={0} x2={175} y2={250} stroke="rgba(255,255,255,0.25)" />
-                  <circle cx={175} cy={125} r={30} fill="none" stroke="rgba(255,255,255,0.25)" />
-                </svg>
-                <p className="mt-2 text-xs text-zinc-500">
-                  {analysis.heatmap.total} titik (event + posisi akhir) ·{" "}
-                  {heatPlayer
-                    ? `pemain: ${nameOf(heatPlayer)}`
-                    : `tim: ${heatTeam === 0 ? result.homeName : result.awayName}`}
-                </p>
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
-              <h2 className="text-lg font-bold">Zona Aksi</h2>
-              <p className="mt-1 text-xs text-zinc-500">
-                {analysis.zones.note}
-              </p>
-              <div className="mt-4 space-y-4">
-                {([0, 1] as const).map((team) => {
-                  const z = analysis.zones.zones[team];
-                  const total = z[0] + z[1] + z[2];
-                  return (
-                    <div key={team}>
-                      <p className="text-sm font-bold">
-                        {team === 0 ? result.homeName : result.awayName}
-                        <span className="ml-2 text-xs font-normal text-zinc-400">
-                          {total} event berkoordinat
-                        </span>
-                      </p>
-                      <div className="mt-2 space-y-1 text-xs">
-                        {["Sepertiga bertahan", "Sepertiga tengah", "Sepertiga menyerang"].map(
-                          (label, i) => (
-                            <div key={label} className="flex items-center gap-2">
-                              <span className="w-36 text-zinc-400">{label}</span>
-                              <div className="h-3 flex-1 overflow-hidden rounded bg-night-700">
-                                <div
-                                  className="h-full bg-pitch-500"
-                                  style={{
-                                    width: `${total > 0 ? (z[i] / total) * 100 : 0}%`,
-                                  }}
-                                />
-                              </div>
-                              <span className="w-8 text-right font-bold tabular-nums">
-                                {z[i]}
-                              </span>
-                            </div>
-                          ),
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <h3 className="mt-6 font-bold">Passing Network</h3>
-              <p className="mt-1 text-sm text-zinc-400">
-                {analysis.passing.reason}
-              </p>
-              <p className="mt-2 text-sm">
-                Akurasi operan tim (dari MatchStats engine):{" "}
-                <span className="font-bold tabular-nums">
-                  {result.homeName} {analysis.passing.teamPassAccuracy[0]}%
-                </span>{" "}
-                ·{" "}
-                <span className="font-bold tabular-nums">
-                  {result.awayName} {analysis.passing.teamPassAccuracy[1]}%
-                </span>
-              </p>
-            </section>
-          </div>
-
-          {/* Daftar kejadian lengkap */}
-          <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6">
-            <h2 className="text-lg font-bold">Semua Kejadian</h2>
-            <ul className="mt-3 max-h-72 space-y-1 overflow-y-auto text-sm">
-              {[...state.events].reverse().map((e) => (
-                <li key={e.id} className="flex gap-2">
-                  <span className="w-12 shrink-0 font-mono text-zinc-400">
-                    {formatClock(e.minute * 60 + e.second)}
-                  </span>
-                  <span className="w-28 shrink-0 text-zinc-400">
-                    {EVENT_LABELS[e.type] ?? e.type}
-                  </span>
-                  <span>
-                    {e.playerId ? `${nameOf(e.playerId)} — ` : ""}
-                    {EVENT_LABELS[e.type] ?? e.type}
-                    {e.type === "shot" &&
-                      parseShotXg(e.description) !== null &&
-                      ` (xG ${parseShotXg(e.description)?.toFixed(2)})`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs text-zinc-500">
-              Deskripsi asli engine kadang memakai nama sintetis (ID pemain)
-              untuk laga hasil replay — nama di atas sudah dipetakan ke
-              database pemain bila tersedia.
-            </p>
-          </section>
-        </>
       )}
 
       {/* Status settlement career */}
@@ -846,7 +1374,7 @@ export default function MatchAnalysisPage() {
           )}
           <Link
             href="/analysis/hub"
-            className="mt-3 inline-block rounded-xl bg-pitch-600 px-5 py-2 text-sm font-semibold text-white"
+            className="mt-3 inline-block rounded-xl bg-pitch-600 px-5 py-2.5 text-sm font-semibold text-white"
           >
             Buka Data Hub →
           </Link>

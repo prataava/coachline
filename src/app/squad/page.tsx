@@ -1,17 +1,22 @@
-// COACHLINE — Skuad (Impl-3).
-// Lineup 11 starter di atas lapangan hijau (formasi dari taktik aktif,
-// default 4-3-3 bila belum ada taktik), bangku cadangan, dan kondisi
-// tiap pemain (atribut EFEKTIF = dasar + kenaikan latihan).
-// Perubahan disimpan ke career store via saveCareer.
-
+// COACHLINE — Skuad (Wave B2-E, FM VIDEO REBUILD).
+// Layar skuad ala FM: tabel lebar (avatar + nomor + nama, badge posisi
+// berwarna, ability/potential, kondisi, ketajaman, moral, kelelahan, forma,
+// nilai, gaji, kontrak, status Inj/Llh) + lapangan Starting XI landscape
+// + rel kanan berisi XI Saran + tile Dinamika/Kapten/Medis/Janji.
+// "Isi Otomatis" memakai suggestXI (peran + atribut kunci + kondisi) —
+// perbaikan atas temuan audit 1 Des 2026 (sayap dipasang ST, striker
+// tengah di bangku cadangan). Semua angka rating/nilai = estimasi game.
+// Logika simpan lineup/cadangan ke career store TIDAK berubah.
 "use client";
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
-
+import "@/components/game/b2/b2.css";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getClub, getPlayersByClub } from "@/lib/data/loader";
 import { loadCareer, saveCareer } from "@/lib/store/career-store";
+import { loadActiveGameCareer } from "@/lib/game/career-store";
+import { gameCareerToLegacyCareer } from "@/lib/game/game-career-legacy";
 import type { CareerState, Club, Player, PositionCode } from "@/lib/data/types";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import {
@@ -19,12 +24,24 @@ import {
   POSITION_LABELS,
   effectiveAttributes,
   effectiveCondition,
+  formatEuro,
 } from "@/lib/data/player-query";
 import {
   FORMATIONS,
   getRole,
   tacticSlots,
 } from "@/lib/engine/tactical-engine";
+import {
+  POSITION_BADGE_COLORS,
+  deriveForm,
+  playerStatus,
+  suggestXI,
+} from "@/lib/game/squad-pick";
+import { GameButton, GameSelect, GameTabs, StatBar } from "@/components/game/ui-kit";
+import { ClubCrest, FlagChip } from "@/components/game/identity";
+import { clubPalette } from "@/components/game/identity/club-palette";
+import { nationalityCode } from "@/components/game/identity/nationality";
+import { joinWithSeparator } from "@/lib/game/format";
 
 type LineupDraft = Record<number, string | null>;
 
@@ -34,43 +51,58 @@ function emptyLineup(): LineupDraft {
   return l;
 }
 
-function conditionTone(value: number): string {
-  if (value >= 70) return "text-[var(--cl-pitch-bright)]";
-  if (value >= 45) return "text-amber-400";
-  return "text-red-400";
+const POSITION_OPTIONS = [
+  { value: "", label: "Semua posisi" },
+  { value: "GK", label: "Kiper (GK)" },
+  { value: "DF", label: "Bek (DF)" },
+  { value: "MF", label: "Gelandang (MF)" },
+  { value: "FW", label: "Penyerang (FW)" },
+];
+
+const SORT_OPTIONS = [
+  { value: "overall", label: "Overall tertinggi" },
+  { value: "potential", label: "Potensi tertinggi" },
+  { value: "name", label: "Nama (A–Z)" },
+  { value: "condition", label: "Kondisi terbaik" },
+  { value: "form", label: "Forma terbaik" },
+  { value: "value", label: "Nilai tertinggi" },
+];
+
+function toneFor(value: number): "good" | "warn" | "bad" {
+  if (value >= 70) return "good";
+  if (value >= 45) return "warn";
+  return "bad";
 }
 
-const btnPrimary =
-  "cl-btn-primary disabled:cursor-not-allowed disabled:opacity-40";
-const btnSecondary =
-  "cl-btn-ghost disabled:cursor-not-allowed disabled:opacity-40";
-const btnSmall =
-  "rounded-md bg-[var(--cl-pitch)] px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#28c465] disabled:cursor-not-allowed disabled:opacity-40";
-const btnSmallGhost =
-  "rounded-md border border-[var(--cl-line-strong)] px-2.5 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:bg-[var(--cl-surface-2)] disabled:cursor-not-allowed disabled:opacity-40";
-
 function SquadPageInner() {
-  // Karier dimuat di useEffect (bukan di initializer useState) supaya render
-  // server dan render klien pertama identik — menghindari hydration mismatch
-  // (server tidak punya localStorage, klien punya).
   const [career, setCareer] = useState<CareerState | null>(null);
   const [mounted, setMounted] = useState(false);
   const [lineup, setLineup] = useState<LineupDraft>(() => emptyLineup());
   const [bench, setBench] = useState<string[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const [view, setView] = useState("table");
+  const [statusTab, setStatusTab] = useState("all");
+  const [railTab, setRailTab] = useState("dynamics");
   const [squadFilter, setSquadFilter] = useState<PositionCode | "">("");
   const [squadQuery, setSquadQuery] = useState("");
+  const [sortBy, setSortBy] = useState("overall");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  // Skuad dimuat lazy (fetch file liga klub) — bukan impor statis.
   const [club, setClub] = useState<Club | undefined>(undefined);
   const [squad, setSquad] = useState<Player[]>([]);
   const [squadLoading, setSquadLoading] = useState(false);
+  const [suggestionApplied, setSuggestionApplied] = useState(false);
+  /** Karier turunan karier game (FIX-4): tidak ada karier klasik. */
+  const [derivedFromGame, setDerivedFromGame] = useState(false);
 
   useEffect(() => {
-    const c = loadCareer();
+    // FIX-4 (V2 §7): karier game tanpa karier klasik tidak lagi
+    // menemui jalan buntu — skuad dimuat dari karier game aktif.
+    const legacy = loadCareer();
+    const c = legacy ?? gameCareerToLegacyCareer(loadActiveGameCareer());
     setCareer(c);
+    setDerivedFromGame(legacy === null && c !== null);
     if (c) {
       setLineup(c.lineup);
       setBench(c.bench);
@@ -108,6 +140,7 @@ function SquadPageInner() {
       cancelled = true;
     };
   }, [career]);
+
   const squadById = useMemo(() => new Map(squad.map((p) => [p.id, p])), [squad]);
 
   const activeTactic = useMemo(
@@ -126,6 +159,20 @@ function SquadPageInner() {
     [activeTactic],
   );
 
+  const devById = useMemo(
+    () => career?.playerDevelopment ?? {},
+    [career],
+  );
+
+  // XI Saran — peran + atribut kunci + kondisi (bukan overall buta).
+  const suggestion = useMemo(
+    () =>
+      squad.length > 0
+        ? suggestXI(squad, slots, devById)
+        : null,
+    [squad, slots, devById],
+  );
+
   const isDirty = useMemo(() => {
     if (!career) return false;
     if (JSON.stringify(lineup) !== JSON.stringify(career.lineup)) return true;
@@ -134,42 +181,29 @@ function SquadPageInner() {
 
   if (!mounted) {
     return (
-      <main className="cl-fade-up mx-auto max-w-3xl px-4 py-10">
-        <p className="cl-eyebrow">Skuad</p>
-        <h1 className="cl-display mt-2 text-4xl">Memuat Skuad…</h1>
-        <p className="mt-3 text-[var(--cl-text-2)]">
-          Memuat data karier dan skuad klub Anda.
-        </p>
+      <main className="b2-wrap">
+        <p className="b2-eyebrow">Skuad</p>
+        <h1 className="b2-title mt-2">Memuat Skuad…</h1>
+        <p className="b2-sub">Memuat data karier dan skuad klub Anda.</p>
       </main>
     );
   }
 
   if (!career) {
     return (
-      <main className="cl-fade-up mx-auto max-w-3xl px-4 py-10">
-        <p className="cl-eyebrow">Skuad</p>
-        <h1 className="cl-display mt-2 text-4xl">Belum Ada Karier</h1>
-        <p className="mt-3 text-[var(--cl-text-2)]">
+      <main className="b2-wrap">
+        <p className="b2-eyebrow">Skuad</p>
+        <h1 className="b2-title mt-2">Belum Ada Karier</h1>
+        <p className="b2-sub">
           Anda belum memulai karier sebagai pelatih, jadi belum ada skuad yang
           bisa dikelola. Skuad muncul setelah Anda membuat pelatih dan
           menandatangani kontrak dengan sebuah klub.
         </p>
-        <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-          Langkahnya: buat identitas pelatih di Manager Creator, pilih liga
-          dan klub, lalu tanda tangani kontrak. Setelah itu skuad klub Anda
-          tampil di halaman ini.
-        </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            href="/creator"
-            className="cl-btn-primary"
-          >
+          <Link href="/creator" className="cl-btn-primary">
             Buat Pelatih &amp; Mulai Karier
           </Link>
-          <Link
-            href="/players"
-            className="cl-btn-ghost"
-          >
+          <Link href="/players" className="cl-btn-ghost">
             Jelajahi Database Pemain
           </Link>
         </div>
@@ -180,7 +214,6 @@ function SquadPageInner() {
   const starters = Object.values(lineup).filter((id): id is string => id !== null);
   const starterSet = new Set(starters);
   const benchSet = new Set(bench);
-  const unassigned = squad.filter((p) => !starterSet.has(p.id) && !benchSet.has(p.id));
   const avgOverall =
     starters.length > 0
       ? Math.round(
@@ -191,25 +224,67 @@ function SquadPageInner() {
   const lowFitness = starters.filter((id) => {
     const p = squadById.get(id);
     if (!p) return false;
-    const dev = career.playerDevelopment[id];
-    return effectiveCondition(p, dev).fitness < 60;
+    return effectiveCondition(p, devById[id]).fitness < 60;
   }).length;
+  const injuredCount = squad.filter(
+    (p) => (devById[p.id]?.injuryWeeksLeft ?? 0) > 0,
+  ).length;
 
-  const filteredSquad = squad.filter((p) => {
-    if (squadFilter && p.position !== squadFilter) return false;
-    if (squadQuery.trim() && !p.name.toLowerCase().includes(squadQuery.trim().toLowerCase())) return false;
-    return true;
-  });
+  const filteredSquad = squad
+    .filter((p) => {
+      if (squadFilter && p.position !== squadFilter) return false;
+      if (squadQuery.trim() && !p.name.toLowerCase().includes(squadQuery.trim().toLowerCase())) return false;
+      if (statusTab === "starter" && !starterSet.has(p.id)) return false;
+      if (statusTab === "bench" && !benchSet.has(p.id)) return false;
+      if (statusTab === "unused" && (starterSet.has(p.id) || benchSet.has(p.id))) return false;
+      if (statusTab === "injured" && (devById[p.id]?.injuryWeeksLeft ?? 0) <= 0) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === "potential") return b.potential - a.potential;
+      if (sortBy === "name") return a.name.localeCompare(b.name);
+      if (sortBy === "value") return b.marketValue - a.marketValue;
+      if (sortBy === "condition") {
+        const ca = effectiveCondition(a, devById[a.id]);
+        const cb = effectiveCondition(b, devById[b.id]);
+        return cb.fitness + cb.sharpness + cb.morale - (ca.fitness + ca.sharpness + ca.morale);
+      }
+      if (sortBy === "form") return deriveForm(b, devById[b.id]) - deriveForm(a, devById[a.id]);
+      return b.overall - a.overall;
+    });
 
   const selectedPlayer = selectedPlayerId ? squadById.get(selectedPlayerId) : undefined;
-  const selectedDev = selectedPlayer ? career.playerDevelopment[selectedPlayer.id] : undefined;
+  const selectedDev = selectedPlayer ? devById[selectedPlayer.id] : undefined;
   const selectedAttrs = selectedPlayer ? effectiveAttributes(selectedPlayer, selectedDev) : null;
   const selectedCondition = selectedPlayer ? effectiveCondition(selectedPlayer, selectedDev) : null;
   const selectedGains = selectedDev?.attributeGains ?? {};
+  const selectedStatus = selectedPlayer ? playerStatus(selectedPlayer, selectedDev) : null;
+
+  // --- Tile rel kanan: Dinamika / Kapten / Medis (data nyata) ---
+  const moraleSorted = [...squad].sort(
+    (a, b) =>
+      effectiveCondition(b, devById[b.id]).morale -
+      effectiveCondition(a, devById[a.id]).morale,
+  );
+  const avgMorale =
+    squad.length > 0
+      ? Math.round(
+          squad.reduce((s, p) => s + effectiveCondition(p, devById[p.id]).morale, 0) /
+            squad.length,
+        )
+      : 0;
+  const captains = [...squad]
+    .map((p) => ({ p, leadership: p.attributes.leadership ?? 50 }))
+    .sort((a, b) => b.leadership - a.leadership)
+    .slice(0, 3);
+  const injuredPlayers = squad.filter((p) => (devById[p.id]?.injuryWeeksLeft ?? 0) > 0);
+  const tiredPlayers = squad.filter((p) => {
+    const fatigue = devById[p.id]?.fatigue ?? Math.max(0, 100 - p.fitness);
+    return fatigue > 75 && (devById[p.id]?.injuryWeeksLeft ?? 0) <= 0;
+  });
 
   function assignToSlot(slotIndex: number, playerId: string) {
     const next: LineupDraft = { ...lineup };
-    // Satu pemain hanya boleh di satu slot: pindahkan bila sudah starter.
     for (const key of Object.keys(next)) {
       if (next[Number(key)] === playerId) next[Number(key)] = null;
     }
@@ -235,24 +310,25 @@ function SquadPageInner() {
   }
 
   function autoFill() {
+    if (!suggestion) return;
+    const next: LineupDraft = emptyLineup();
     const used = new Set<string>();
-    const next: LineupDraft = {};
-    const byOverall = [...squad].sort((a, b) => b.overall - a.overall);
-    slots.forEach((slot, i) => {
-      const pick =
-        byOverall.find((p) => !used.has(p.id) && p.position === slot.position) ??
-        byOverall.find((p) => !used.has(p.id));
-      if (pick) {
-        used.add(pick.id);
-        next[i] = pick.id;
-      } else {
-        next[i] = null;
-      }
-    });
+    for (const pick of suggestion.picks) {
+      next[pick.slotIndex] = pick.player.id;
+      used.add(pick.player.id);
+    }
     setLineup(next);
     setBench((b) => b.filter((id) => !used.has(id)));
-    setNotice("Lineup terisi otomatis dengan pemain rating tertinggi per posisi. Periksa lalu simpan.");
+    setSuggestionApplied(true);
+    setNotice(
+      "XI Saran diterapkan: tiap slot diisi pemain yang paling cocok perannya (atribut kunci + kondisi + ketersediaan), bukan sekadar overall tertinggi. Periksa lalu simpan.",
+    );
     setSavedAt(null);
+  }
+
+  function applySuggestion() {
+    autoFill();
+    setView("xi");
   }
 
   function save() {
@@ -276,32 +352,63 @@ function SquadPageInner() {
   const slotPlayer = (i: number) =>
     lineup[i] ? squadById.get(lineup[i] as string) : undefined;
 
+  const crest = club ? clubPalette(club.name) : null;
+
   return (
-    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-6">
+    <main className="b2-wrap">
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="cl-eyebrow">Skuad · {club?.name ?? "Klub"} · {formation.name}</p>
-          <h1 className="cl-display text-4xl sm:text-[2.75rem]">Skuad — {club?.name ?? "Klub tidak ditemukan"}</h1>
-          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
-            {club
-              ? `${formation.name} · Taktik aktif: ${activeTactic?.name ?? "—"} · Musim ${career.season} · Minggu ${career.week}`
-              : "Klub di kontrak Anda tidak ditemukan di database. Pilih klub lain lewat menu Karier."}
-            {activeTactic?.customSlots && " · Formasi kustom"}
-          </p>
+        <div className="flex items-start gap-3">
+          {club && crest && (
+            <ClubCrest
+              name={club.name}
+              primary={crest.primary}
+              secondary={crest.secondary}
+              shape={crest.shape}
+              pattern={crest.pattern}
+              size={56}
+            />
+          )}
+          <div>
+            <p className="b2-eyebrow">
+              {joinWithSeparator(" · ", "Skuad", club?.name ?? "Klub", formation.name)}
+            </p>
+            <h1 className="b2-title">Skuad — {club?.name ?? "Klub tidak ditemukan"}</h1>
+            <p className="b2-sub">
+              {club
+                ? joinWithSeparator(
+                    " · ",
+                    formation.name,
+                    `Taktik aktif: ${activeTactic?.name ?? "—"}`,
+                    `Musim ${career.season}`,
+                    `Minggu ${career.week}`,
+                  )
+                : "Klub di kontrak Anda tidak ditemukan di database. Pilih klub lain lewat menu Karier."}
+              {activeTactic?.customSlots && " · Formasi kustom"}
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={autoFill} className={btnSecondary} disabled={squad.length === 0}>
-            Isi Otomatis (Rating Tertinggi)
-          </button>
-          <button type="button" onClick={resetDraft} className={btnSecondary} disabled={!isDirty}>
+          <GameButton variant="ghost" onClick={autoFill} disabled={squad.length === 0}>
+            Isi Otomatis (XI Saran)
+          </GameButton>
+          <GameButton variant="ghost" onClick={resetDraft} disabled={!isDirty}>
             Batalkan Perubahan
-          </button>
-          <button type="button" onClick={save} className={btnPrimary} disabled={!isDirty}>
+          </GameButton>
+          <GameButton variant="primary" onClick={save} disabled={!isDirty}>
             Simpan Lineup &amp; Cadangan
-          </button>
+          </GameButton>
         </div>
       </div>
 
+      {derivedFromGame && (
+        <p className="mt-3 rounded-lg border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200" role="note">
+          Skuad dimuat dari karier game aktif — kamu belum punya karier
+          klasik. Lineup &amp; cadangan yang kamu simpan di sini akan
+          tersimpan sebagai karier klasik agar editor ini bisa dipakai;
+          karier game-mu tidak diubah.
+        </p>
+      )}
       {savedAt && (
         <p className="mt-3 rounded-lg bg-pitch-500/15 px-4 py-2 text-sm font-semibold text-[var(--cl-pitch-bright)]" role="status">
           Lineup &amp; cadangan tersimpan pukul {savedAt}.
@@ -319,309 +426,495 @@ function SquadPageInner() {
       )}
 
       {/* Ringkasan */}
-      <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
           ["Starter terisi", `${starters.length}/11`],
           ["Rating rata-rata XI", starters.length > 0 ? String(avgOverall) : "—"],
           ["Cadangan", String(bench.length)],
           ["Starter kebugaran rendah", lowFitness > 0 ? `${lowFitness} pemain` : "Tidak ada"],
+          ["Cedera", injuredCount > 0 ? `${injuredCount} pemain` : "Tidak ada"],
         ].map(([label, value]) => (
-          <div key={label} className="cl-card-static px-4 py-3">
+          <div key={label} className="b2-card px-4 py-3">
             <p className="cl-kpi-label">{label}</p>
             <p className="cl-kpi-num mt-1">{value}</p>
           </div>
         ))}
       </section>
       <p className="mt-2 text-xs text-[var(--cl-text-3)]">
-        Rating adalah estimasi game. “Kebugaran rendah” = kebugaran di bawah 60 — pertimbangkan istirahat atau ganti pemain lewat menu Latihan.
+        Rating adalah estimasi game. “Kebugaran rendah” = kebugaran di bawah 60. Forma diturunkan dari ketajaman + moral (estimasi game, bukan rating laga nyata).
       </p>
 
       {squadLoading ? (
-        <div className="mt-5 cl-card-static p-8 text-center">
+        <div className="b2-card mt-5 p-8 text-center">
           <p className="text-lg font-bold text-white">Memuat skuad…</p>
           <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-            Data pemain {club?.name ?? "klub Anda"} sedang dimuat dari database
-            musim 2026/27.
+            Data pemain {club?.name ?? "klub Anda"} sedang dimuat dari database musim 2026/27.
           </p>
         </div>
       ) : squad.length === 0 ? (
-        <div className="mt-5 cl-card-static p-8 text-center">
+        <div className="b2-card mt-5 p-8 text-center">
           <p className="text-lg font-bold text-white">Skuad klub ini kosong di database</p>
           <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-            Klub {club?.name ?? "ini"} belum memiliki data pemain terverifikasi
-            musim 2026/27. Pilih klub lain lewat menu Karier, atau tunggu
-            pembaruan data riset — kekurangan data tidak diisi dengan pemain
-            karangan.
+            Klub {club?.name ?? "ini"} belum memiliki data pemain terverifikasi musim 2026/27. Pilih klub lain lewat menu Karier, atau tunggu pembaruan data riset — kekurangan data tidak diisi dengan pemain karangan.
           </p>
           <Link href="/career" className="cl-btn-primary mt-4">
             Pilih Klub Lain
           </Link>
         </div>
       ) : (
-        <div className="mt-5 grid gap-5 lg:grid-cols-5">
-          {/* Lapangan + lineup */}
-          <section className="lg:col-span-3">
-            <div className="cl-card-static p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-bold text-white">Starting XI — {formation.name}</h2>
-                <p className="text-xs text-[var(--cl-text-2)]">
-                  {selectedSlot === null
-                    ? "Klik slot di lapangan untuk memilihnya, lalu pilih pemain dari daftar."
-                    : `Slot ${selectedSlot + 1} (${slots[selectedSlot].detail}) dipilih — pilih pemain dari daftar untuk memasangnya.`}
-                </p>
-              </div>
-              {/* Lapangan hijau */}
-              <div
-                className="relative mt-3 aspect-[4/5] w-full overflow-hidden rounded-2xl border border-pitch-700"
-                style={{
-                  background:
-                    "repeating-linear-gradient(0deg, #15803d 0 12.5%, #16a34a 12.5% 25%)",
-                }}
-                role="group"
-                aria-label={`Lapangan formasi ${formation.name}`}
-              >
-                {/* Garis lapangan */}
-                <div className="pointer-events-none absolute inset-3 rounded-lg border-2 border-white/70" />
-                <div className="pointer-events-none absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/70" />
-                <div className="pointer-events-none absolute left-1/2 top-3 h-px w-full -translate-x-1/2 bg-white/70" />
-                <div className="pointer-events-none absolute bottom-[12%] left-1/2 h-16 w-40 -translate-x-1/2 border-2 border-b-0 border-white/70" />
-                <div className="pointer-events-none absolute left-1/2 top-[12%] h-16 w-40 -translate-x-1/2 border-2 border-t-0 border-white/70" />
-                {slots.map((slot, i) => {
-                  const p = slotPlayer(i);
-                  const role = activeTactic?.roles[i] ? getRole(activeTactic.roles[i]) : undefined;
-                  const isSelected = selectedSlot === i;
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setSelectedSlot(isSelected ? null : i)}
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-xl px-2 py-1.5 text-center shadow-lg transition ${
-                        isSelected
-                          ? "bg-amber-400 text-night-900 ring-2 ring-white"
-                          : p
-                            ? "bg-[var(--cl-surface-2)]/90 text-white ring-1 ring-pitch-400 hover:ring-2 hover:ring-pitch-300"
-                            : "bg-[var(--cl-surface-2)]/70 text-[var(--cl-text-2)] ring-1 ring-dashed ring-white/60 hover:bg-[var(--cl-surface-2)]"
-                      }`}
-                      style={{ left: `${slot.x}%`, top: `${100 - slot.y}%`, minWidth: 76 }}
-                      aria-label={`Slot ${i + 1} ${slot.detail}${p ? `: ${p.name}` : " (kosong)"}`}
-                    >
-                      <span className="block text-[10px] font-bold uppercase tracking-wide opacity-80">
-                        {slot.detail}{role ? ` · ${role.name}` : ""}
-                      </span>
-                      <span className="block max-w-[110px] truncate text-xs font-bold">
-                        {p ? p.name : "Kosong"}
-                      </span>
-                      {p && (
-                        <span className="block text-[11px] font-semibold tabular-nums opacity-90">
-                          OVR {p.overall}
-                          {(() => {
-                            const dev = career.playerDevelopment[p.id];
-                            const fit = effectiveCondition(p, dev).fitness;
-                            return ` · Fit ${fit}`;
-                          })()}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+        <div className="b2-landscape mt-5">
+          {/* Kolom utama */}
+          <div className="min-w-0">
+            <GameTabs
+              tabs={[
+                { id: "table", label: `Tabel Skuad (${squad.length})` },
+                { id: "xi", label: `Starting XI (${starters.length}/11)` },
+                { id: "bench", label: `Cadangan (${bench.length})` },
+              ]}
+              active={view}
+              onChange={setView}
+              testId="squad-view"
+            />
 
-              {/* Slot terpilih */}
-              {selectedSlot !== null && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
-                  <p className="text-sm text-[var(--cl-text)]">
-                    Slot {selectedSlot + 1} — {slots[selectedSlot].detail} (
-                    {POSITION_LABELS[slots[selectedSlot].position]})
-                    {slotPlayer(selectedSlot)
-                      ? `: ${slotPlayer(selectedSlot)?.name}`
-                      : ": kosong"}
+            {view === "table" && (
+              <section className="b2-card mt-3">
+                <div className="b2-filters">
+                  <div className="b2-search">
+                    <label htmlFor="squad-search" className="mb-1 block text-xs font-bold text-[var(--cl-text-2)]">
+                      Cari nama pemain
+                    </label>
+                    <input
+                      id="squad-search"
+                      type="search"
+                      placeholder="Cari nama pemain…"
+                      value={squadQuery}
+                      onChange={(e) => setSquadQuery(e.target.value)}
+                    />
+                  </div>
+                  <GameSelect
+                    label="Posisi"
+                    options={POSITION_OPTIONS}
+                    value={squadFilter}
+                    onChange={(v) => setSquadFilter(v as PositionCode | "")}
+                  />
+                  <GameSelect
+                    label="Urutkan"
+                    options={SORT_OPTIONS}
+                    value={sortBy}
+                    onChange={setSortBy}
+                  />
+                </div>
+                <div className="mt-3">
+                  <GameTabs
+                    tabs={[
+                      { id: "all", label: "Semua" },
+                      { id: "starter", label: "Starter", badge: starters.length },
+                      { id: "bench", label: "Cadangan", badge: bench.length },
+                      { id: "unused", label: "Tidak main" },
+                      { id: "injured", label: "Cedera", badge: injuredCount },
+                    ]}
+                    active={statusTab}
+                    onChange={setStatusTab}
+                    testId="squad-status"
+                  />
+                </div>
+                <p className="mt-3 text-sm text-[var(--cl-text-2)]">
+                  Menampilkan {filteredSquad.length} dari {squad.length} pemain.
+                  {selectedSlot !== null
+                    ? ` Slot ${selectedSlot + 1} (${slots[selectedSlot].detail}) dipilih — klik pemain untuk memasangnya.`
+                    : " Pilih slot di tab Starting XI, lalu klik pemain di tabel untuk memasangnya."}
+                </p>
+                {filteredSquad.length === 0 ? (
+                  <p className="mt-4 text-sm text-[var(--cl-text-2)]">
+                    Tidak ada pemain yang cocok dengan pencarian/filter ini.
                   </p>
-                  {slotPlayer(selectedSlot) && (
-                    <button type="button" onClick={() => removeFromSlot(selectedSlot)} className={btnSmallGhost}>
-                      Lepas dari Slot
-                    </button>
+                ) : (
+                  <div className="b2-table-scroll mt-2">
+                    <table className="b2-table">
+                      <thead>
+                        <tr>
+                          <th>Pemain</th>
+                          <th>Pos</th>
+                          <th>OVR</th>
+                          <th>Pot</th>
+                          <th>Kon</th>
+                          <th>Tajam</th>
+                          <th>Moral</th>
+                          <th>Lelah</th>
+                          <th>Forma</th>
+                          <th>Nilai</th>
+                          <th>Gaji/thn</th>
+                          <th>Kontrak</th>
+                          <th>Status</th>
+                          <th>Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredSquad.map((p) => {
+                          const cond = effectiveCondition(p, devById[p.id]);
+                          const fatigue = devById[p.id]?.fatigue ?? Math.max(0, 100 - p.fitness);
+                          const form = deriveForm(p, devById[p.id]);
+                          const status = playerStatus(p, devById[p.id]);
+                          const isStarter = starterSet.has(p.id);
+                          const isBench = benchSet.has(p.id);
+                          const slotIndex = Object.entries(lineup).find(([, id]) => id === p.id);
+                          const badge = POSITION_BADGE_COLORS[p.position];
+                          return (
+                            <tr
+                              key={p.id}
+                              data-selected={selectedPlayerId === p.id}
+                              data-injured={status?.code === "Inj"}
+                              onClick={() => setSelectedPlayerId(selectedPlayerId === p.id ? null : p.id)}
+                            >
+                              <td>
+                                <span className="flex items-center gap-2">
+                                  <PlayerAvatar name={p.name} position={p.position} size={36} number={p.number ?? undefined} />
+                                  <span className="min-w-0">
+                                    <span className="flex items-center gap-1.5 font-bold text-white">
+                                      {p.number !== null ? `#${p.number} ` : ""}{p.name}
+                                      {nationalityCode(p.nationality) && (
+                                        <FlagChip code={nationalityCode(p.nationality)!} name={p.nationality} size={18} />
+                                      )}
+                                    </span>
+                                    <span className="block text-xs text-[var(--cl-text-2)]">
+                                      {p.detail} · {p.nationality || "Kewarganegaraan tidak tersedia"}
+                                    </span>
+                                  </span>
+                                </span>
+                              </td>
+                              <td>
+                                <span className="b2-pos" style={{ background: badge.bg, color: badge.fg }}>
+                                  {p.detail}
+                                </span>
+                              </td>
+                              <td><span className="b2-ovr" data-tier={p.overall >= 75 ? "top" : p.overall >= 65 ? "mid" : "low"}>{p.overall}</span></td>
+                              <td className="b2-num">{p.potential}</td>
+                              <td className="b2-num">{cond.fitness}</td>
+                              <td className="b2-num">{cond.sharpness}</td>
+                              <td className="b2-num">{cond.morale}</td>
+                              <td className="b2-num">{fatigue}</td>
+                              <td>
+                                <span className="flex items-center gap-1.5">
+                                  <span className="b2-minibar" data-tone={toneFor(form)}>
+                                    <span style={{ width: `${form}%` }} />
+                                  </span>
+                                  <span className="b2-num">{form}</span>
+                                </span>
+                              </td>
+                              <td className="b2-num">{formatEuro(p.marketValue)}</td>
+                              <td className="b2-num">{formatEuro(p.salary)}</td>
+                              <td title="Durasi kontrak tidak tersedia di data riset musim 2026/27">—</td>
+                              <td>
+                                {status ? (
+                                  <span className="b2-status" data-tone={status.tone} title={status.label}>
+                                    {status.code}
+                                  </span>
+                                ) : (
+                                  <span className="text-[var(--cl-text-3)]">—</span>
+                                )}
+                              </td>
+                              <td>
+                                <span className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                  <button
+                                    type="button"
+                                    className="rounded-md bg-[var(--cl-pitch)] px-2 py-1 text-[11px] font-bold text-white disabled:opacity-40"
+                                    disabled={selectedSlot === null || status?.code === "Inj"}
+                                    onClick={() => selectedSlot !== null && assignToSlot(selectedSlot, p.id)}
+                                    title={status?.code === "Inj" ? "Pemain cedera — tidak bisa dipasang" : selectedSlot === null ? "Pilih dulu slot di tab Starting XI" : `Pasang ke slot ${selectedSlot + 1}`}
+                                  >
+                                    {selectedSlot === null ? "Pilih Slot" : `Slot ${selectedSlot + 1}`}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="rounded-md border border-[var(--cl-line)] px-2 py-1 text-[11px] font-semibold text-[var(--cl-text)] disabled:opacity-40"
+                                    disabled={isStarter}
+                                    onClick={() => toggleBench(p.id)}
+                                  >
+                                    {isBench ? "Lepas" : "Cadangkan"}
+                                  </button>
+                                  <Link
+                                    href={`/players/${encodeURIComponent(p.id)}`}
+                                    className="rounded-md border border-[var(--cl-line)] px-2 py-1 text-[11px] font-semibold text-[var(--cl-text)]"
+                                  >
+                                    Profil
+                                  </Link>
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <p className="mt-3 text-xs text-[var(--cl-text-3)]">
+                  Kon = kebugaran, Tajam = ketajaman, Lelah = kelelahan (mekanik game). Forma = estimasi game dari ketajaman + moral, bukan rating laga nyata. Kontrak: durasi kontrak tidak tersedia di data riset musim 2026/27.
+                </p>
+                <p className="mt-1 text-xs text-[var(--cl-text-3)]">
+                  Status: Inj = cedera (tidak bisa dipasang), Llh = kelelahan tinggi. Suspensi / tidak bahagia / diminati klub lain belum tercatat di karier ini — tidak ditampilkan agar tidak dikarang.
+                </p>
+              </section>
+            )}
+
+            {view === "xi" && (
+              <section className="b2-card mt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2>Starting XI — {formation.name}</h2>
+                  <p className="text-xs text-[var(--cl-text-2)]">
+                    {selectedSlot === null
+                      ? "Klik slot di lapangan untuk memilihnya, lalu pilih pemain dari tabel."
+                      : `Slot ${selectedSlot + 1} (${slots[selectedSlot].detail}) dipilih — pilih pemain dari tabel skuad.`}
+                  </p>
+                </div>
+                <div className="b2-pitch mt-3" role="group" aria-label={`Lapangan formasi ${formation.name}`}>
+                  <div className="pointer-events-none absolute inset-3 rounded-lg border-2 border-white/70" />
+                  <div className="pointer-events-none absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/70" />
+                  <div className="pointer-events-none absolute left-1/2 top-3 h-px w-full -translate-x-1/2 bg-white/70" />
+                  <div className="pointer-events-none absolute bottom-[12%] left-1/2 h-16 w-40 -translate-x-1/2 border-2 border-b-0 border-white/70" />
+                  <div className="pointer-events-none absolute left-1/2 top-[12%] h-16 w-40 -translate-x-1/2 border-2 border-t-0 border-white/70" />
+                  {slots.map((slot, i) => {
+                    const p = slotPlayer(i);
+                    const role = activeTactic?.roles[i] ? getRole(activeTactic.roles[i]) : undefined;
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setSelectedSlot(selectedSlot === i ? null : i)}
+                        className="b2-pitch-slot"
+                        data-active={selectedSlot === i}
+                        data-filled={Boolean(p)}
+                        style={{ left: `${slot.x}%`, top: `${100 - slot.y}%` }}
+                        aria-label={`Slot ${i + 1} ${slot.detail}${p ? `: ${p.name}` : " (kosong)"}`}
+                      >
+                        <span className="b2-slot-detail">{slot.detail}{role ? ` · ${role.name}` : ""}</span>
+                        <span className="b2-slot-name">{p ? p.name : "Kosong"}</span>
+                        {p && (
+                          <span className="b2-slot-meta">
+                            OVR {p.overall} · Fit {effectiveCondition(p, devById[p.id]).fitness}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                {selectedSlot !== null && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
+                    <p className="text-sm text-[var(--cl-text)]">
+                      Slot {selectedSlot + 1} — {slots[selectedSlot].detail} (
+                      {POSITION_LABELS[slots[selectedSlot].position]})
+                      {slotPlayer(selectedSlot) ? `: ${slotPlayer(selectedSlot)?.name}` : ": kosong"}
+                    </p>
+                    {slotPlayer(selectedSlot) && (
+                      <GameButton variant="ghost" size="sm" onClick={() => removeFromSlot(selectedSlot)}>
+                        Lepas dari Slot
+                      </GameButton>
+                    )}
+                    <GameButton variant="ghost" size="sm" onClick={() => { setSelectedSlot(null); setView("table"); }}>
+                      Pilih dari Tabel
+                    </GameButton>
+                  </div>
+                )}
+                {starters.length < 11 && (
+                  <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+                    Lineup belum lengkap ({starters.length}/11 starter). Slot kosong tidak bisa dimainkan — isi dengan pemain dari tabel atau gunakan “Isi Otomatis (XI Saran)”.
+                  </p>
+                )}
+              </section>
+            )}
+
+            {view === "bench" && (
+              <section className="b2-card mt-3">
+                <h2>Bangku Cadangan ({bench.length})</h2>
+                {bench.length === 0 ? (
+                  <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+                    Belum ada pemain cadangan. Cadangan dipilih dari tabel skuad — klik “Cadangkan” pada pemain yang tidak masuk starting XI.
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {bench.map((id) => {
+                      const p = squadById.get(id);
+                      if (!p) return null;
+                      const cond = effectiveCondition(p, devById[id]);
+                      return (
+                        <li key={id} className="flex items-center gap-3 rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
+                          <PlayerAvatar name={p.name} position={p.position} size={36} number={p.number ?? undefined} />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold text-white">
+                              {p.name} · {p.detail}
+                            </p>
+                            <p className="text-xs text-[var(--cl-text-2)]">
+                              OVR {p.overall} · Kebugaran {cond.fitness} · Moral {cond.morale}
+                            </p>
+                          </div>
+                          <GameButton variant="ghost" size="sm" onClick={() => toggleBench(id)}>
+                            Hapus dari Cadangan
+                          </GameButton>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            )}
+          </div>
+
+          {/* Rel kanan */}
+          <aside className="b2-rail">
+            {/* XI Saran */}
+            <section className="b2-card">
+              <h2>XI Saran</h2>
+              <p className="mt-1 text-xs text-[var(--cl-text-2)]">
+                Berdasarkan peran (atribut kunci), kondisi, dan ketersediaan — bukan sekadar overall tertinggi. Pemain cedera tidak masuk.
+              </p>
+              {suggestion && suggestion.picks.length > 0 ? (
+                <>
+                  <ul className="mt-3 space-y-1.5 text-sm">
+                    {suggestion.picks.map((pick) => (
+                      <li key={pick.slotIndex} className="flex items-baseline justify-between gap-2">
+                        <span className="text-[var(--cl-text-2)]">
+                          <span className="inline-block w-10 font-bold text-white">{pick.slotDetail}</span>
+                          {pick.player.name}
+                        </span>
+                        <span className="b2-num shrink-0 text-[var(--cl-pitch-bright)]">{pick.player.overall}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {suggestion.unavailable.length > 0 && (
+                    <p className="mt-2 text-xs text-red-300">
+                      Tidak tersedia (cedera): {suggestion.unavailable.map((p) => p.name).join(", ")}.
+                    </p>
                   )}
-                  <button type="button" onClick={() => setSelectedSlot(null)} className={btnSmallGhost}>
-                    Tutup
-                  </button>
+                  <GameButton variant="accent" size="sm" onClick={applySuggestion} className="mt-3 w-full justify-center">
+                    Terapkan XI Saran
+                  </GameButton>
+                  {suggestionApplied && (
+                    <p className="mt-2 text-xs text-[var(--cl-pitch-bright)]">
+                      XI Saran diterapkan — periksa di tab Starting XI lalu simpan.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="mt-2 text-sm text-[var(--cl-text-2)]">XI Saran belum bisa dihitung — skuad kosong.</p>
+              )}
+            </section>
+
+            {/* Tile swappable: Dinamika / Kapten / Medis / Janji */}
+            <section className="b2-card">
+              <GameTabs
+                tabs={[
+                  { id: "dynamics", label: "Dinamika" },
+                  { id: "captains", label: "Kapten" },
+                  { id: "medical", label: "Medis", badge: injuredCount },
+                  { id: "promises", label: "Janji" },
+                ]}
+                active={railTab}
+                onChange={setRailTab}
+                testId="squad-rail"
+              />
+              {railTab === "dynamics" && (
+                <div className="mt-3">
+                  <StatBar label="Moral rata-rata skuad" value={avgMorale} display={`${avgMorale}/100`} />
+                  <p className="mt-3 text-xs font-bold uppercase tracking-wide text-[var(--cl-text-2)]">Paling bahagia</p>
+                  <ul className="mt-1 space-y-1 text-sm">
+                    {moraleSorted.slice(0, 3).map((p) => (
+                      <li key={p.id} className="flex justify-between gap-2">
+                        <span>{p.name}</span>
+                        <span className="b2-num">{effectiveCondition(p, devById[p.id]).morale}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 text-xs font-bold uppercase tracking-wide text-[var(--cl-text-2)]">Paling tidak bahagia</p>
+                  <ul className="mt-1 space-y-1 text-sm">
+                    {moraleSorted.slice(-3).reverse().map((p) => (
+                      <li key={p.id} className="flex justify-between gap-2">
+                        <span>{p.name}</span>
+                        <span className="b2-num">{effectiveCondition(p, devById[p.id]).morale}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
-              {starters.length < 11 && (
-                <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
-                  Lineup belum lengkap ({starters.length}/11 starter). Slot
-                  kosong tidak bisa dimainkan — isi dengan pemain dari daftar
-                  atau gunakan “Isi Otomatis”.
-                </p>
-              )}
-            </div>
-
-            {/* Bangku cadangan */}
-            <div className="mt-5 cl-card-static p-4">
-              <h2 className="text-lg font-bold text-white">
-                Bangku Cadangan ({bench.length})
-              </h2>
-              {bench.length === 0 ? (
-                <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-                  Belum ada pemain cadangan. Cadangan dipilih dari daftar
-                  skuad di kanan — klik “Cadangkan” pada pemain yang tidak
-                  masuk starting XI.
-                </p>
-              ) : (
-                <ul className="mt-3 space-y-2">
-                  {bench.map((id) => {
-                    const p = squadById.get(id);
-                    if (!p) return null;
-                    const cond = effectiveCondition(p, career.playerDevelopment[id]);
-                    return (
-                      <li key={id} className="flex items-center gap-3 rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
-                        <PlayerAvatar name={p.name} position={p.position} size={36} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-white">
-                            {p.name} · {p.detail}
-                          </p>
-                          <p className="text-xs text-[var(--cl-text-2)]">
-                            OVR {p.overall} · Kebugaran {cond.fitness} · Moral {cond.morale}
-                          </p>
-                        </div>
-                        <button type="button" onClick={() => toggleBench(id)} className={btnSmallGhost}>
-                          Hapus dari Cadangan
-                        </button>
+              {railTab === "captains" && (
+                <div className="mt-3">
+                  <p className="text-xs text-[var(--cl-text-2)]">
+                    Belum ada kapten yang ditunjuk di karier ini. Saran game berdasarkan atribut Kepemimpinan (estimasi game):
+                  </p>
+                  <ul className="mt-2 space-y-1.5 text-sm">
+                    {captains.map((c, i) => (
+                      <li key={c.p.id} className="flex justify-between gap-2">
+                        <span>{i === 0 ? "Kapten (saran): " : i === 1 ? "Wakil (saran): " : ""}{c.p.name}</span>
+                        <span className="b2-num">{c.leadership}</span>
                       </li>
-                    );
-                  })}
-                </ul>
+                    ))}
+                  </ul>
+                </div>
               )}
-            </div>
-          </section>
-
-          {/* Daftar skuad */}
-          <section className="lg:col-span-2">
-            <div className="cl-card-static p-4">
-              <h2 className="text-lg font-bold text-white">
-                Daftar Skuad ({filteredSquad.length} dari {squad.length})
-              </h2>
-              <div className="mt-3 flex gap-2">
-                <input
-                  type="search"
-                  className="cl-input min-w-0 flex-1"
-                  placeholder="Cari nama pemain…"
-                  value={squadQuery}
-                  onChange={(e) => setSquadQuery(e.target.value)}
-                />
-                <select
-                  className="cl-input"
-                  value={squadFilter}
-                  onChange={(e) => setSquadFilter(e.target.value as PositionCode | "")}
-                  aria-label="Filter posisi"
-                >
-                  <option value="">Semua</option>
-                  <option value="GK">GK</option>
-                  <option value="DF">DF</option>
-                  <option value="MF">MF</option>
-                  <option value="FW">FW</option>
-                </select>
-              </div>
-              {filteredSquad.length === 0 ? (
-                <p className="mt-4 text-sm text-[var(--cl-text-2)]">
-                  Tidak ada pemain skuad yang cocok dengan pencarian/filter ini.
-                  Hapus kata kunci atau ubah filter posisi.
-                </p>
-              ) : (
-                <ul className="mt-3 max-h-[560px] space-y-2 overflow-y-auto pr-1">
-                  {filteredSquad.map((p) => {
-                    const cond = effectiveCondition(p, career.playerDevelopment[p.id]);
-                    const isStarter = starterSet.has(p.id);
-                    const isBench = benchSet.has(p.id);
-                    const slotIndex = Object.entries(lineup).find(([, id]) => id === p.id);
-                    return (
-                      <li
-                        key={p.id}
-                        className={`rounded-lg border px-3 py-2 ${
-                          selectedPlayerId === p.id
-                            ? "border-pitch-500 bg-[var(--cl-surface-2)]"
-                            : "border-[var(--cl-line)] bg-[var(--cl-surface-2)]"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          className="flex w-full items-center gap-3 text-left"
-                          onClick={() => setSelectedPlayerId(selectedPlayerId === p.id ? null : p.id)}
-                        >
-                          <PlayerAvatar name={p.name} position={p.position} size={40} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-bold text-white">
-                              {p.name}
-                              {p.number !== null ? ` #${p.number}` : ""}
-                            </span>
-                            <span className="block text-xs text-[var(--cl-text-2)]">
-                              {p.detail} · OVR {p.overall} · Pot {p.potential} · {formatAge(p.age)}
-                            </span>
-                            <span className="block text-xs">
-                              <span className={conditionTone(cond.fitness)}>Fit {cond.fitness}</span>
-                              <span className="text-[var(--cl-text-3)]"> · </span>
-                              <span className={conditionTone(cond.morale)}>Mor {cond.morale}</span>
-                              <span className="text-[var(--cl-text-3)]"> · </span>
-                              <span className={conditionTone(cond.sharpness)}>Tajam {cond.sharpness}</span>
-                            </span>
+              {railTab === "medical" && (
+                <div className="mt-3">
+                  {injuredPlayers.length === 0 ? (
+                    <p className="text-sm text-[var(--cl-pitch-bright)]">Tidak ada pemain cedera saat ini.</p>
+                  ) : (
+                    <ul className="space-y-1.5 text-sm">
+                      {injuredPlayers.map((p) => (
+                        <li key={p.id} className="flex justify-between gap-2">
+                          <span>{p.name}</span>
+                          <span className="font-bold text-red-300">
+                            {devById[p.id]?.injuryWeeksLeft} mgg lagi
                           </span>
-                          <span className="shrink-0 rounded-md bg-[var(--cl-surface-3)] px-2 py-1 text-xs font-bold text-[var(--cl-pitch-bright)]">
-                            {isStarter
-                              ? `Starter S${slotIndex ? Number(slotIndex[0]) + 1 : ""}`
-                              : isBench
-                                ? "Cadangan"
-                                : "Tidak main"}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="mt-3 text-xs font-bold uppercase tracking-wide text-[var(--cl-text-2)]">Kelelahan tinggi (&gt;75)</p>
+                  {tiredPlayers.length === 0 ? (
+                    <p className="mt-1 text-sm text-[var(--cl-text-2)]">Tidak ada.</p>
+                  ) : (
+                    <ul className="mt-1 space-y-1 text-sm">
+                      {tiredPlayers.map((p) => (
+                        <li key={p.id} className="flex justify-between gap-2">
+                          <span>{p.name}</span>
+                          <span className="b2-num text-amber-300">
+                            {devById[p.id]?.fatigue ?? Math.max(0, 100 - p.fitness)}
                           </span>
-                        </button>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            className={btnSmall}
-                            disabled={selectedSlot === null}
-                            onClick={() => selectedSlot !== null && assignToSlot(selectedSlot, p.id)}
-                            title={selectedSlot === null ? "Pilih dulu slot di lapangan" : `Pasang ke slot ${selectedSlot + 1}`}
-                          >
-                            {selectedSlot === null
-                              ? "Pilih Slot Dulu"
-                              : `Pasang ke Slot ${selectedSlot + 1}`}
-                          </button>
-                          <button
-                            type="button"
-                            className={btnSmallGhost}
-                            disabled={isStarter}
-                            onClick={() => toggleBench(p.id)}
-                          >
-                            {isBench ? "Hapus dari Cadangan" : "Cadangkan"}
-                          </button>
-                          <Link
-                            href={`/players/${encodeURIComponent(p.id)}`}
-                            className="rounded-md border border-[var(--cl-line)] px-2.5 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:bg-[var(--cl-surface-2)]"
-                          >
-                            Profil Lengkap
-                          </Link>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
-            </div>
+              {railTab === "promises" && (
+                <div className="mt-3">
+                  <p className="text-sm text-[var(--cl-text-2)]">
+                    Segera Hadir — belum ada janji yang tercatat di karier ini. Janji kepada pemain (waktu bermain, peran, transfer) akan muncul di sini setelah fitur negosiasi tersedia.
+                  </p>
+                </div>
+              )}
+            </section>
 
             {/* Detail pemain terpilih */}
             {selectedPlayer && selectedAttrs && selectedCondition && (
-              <div className="mt-5 cl-card-static p-4">
-                <h3 className="text-base font-bold text-white">
-                  {selectedPlayer.name} — Atribut Efektif
-                </h3>
-                <p className="mt-0.5 text-xs text-[var(--cl-text-2)]">
-                  Atribut efektif = dasar + kenaikan latihan. Nilai adalah
-                  estimasi game; angka +hijau adalah kenaikan dari latihan.
+              <section className="b2-card">
+                <div className="flex items-start gap-3">
+                  <PlayerAvatar name={selectedPlayer.name} position={selectedPlayer.position} size={56} number={selectedPlayer.number ?? undefined} />
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-white">{selectedPlayer.name}</h3>
+                    <p className="text-xs text-[var(--cl-text-2)]">
+                      {joinWithSeparator(" · ", selectedPlayer.detail, POSITION_LABELS[selectedPlayer.position], selectedPlayer.nationality || "—")}
+                    </p>
+                    {selectedStatus && (
+                      <span className="b2-status mt-1" data-tone={selectedStatus.tone} title={selectedStatus.label}>
+                        {selectedStatus.code} — {selectedStatus.label}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-[var(--cl-text-2)]">
+                  Atribut efektif = dasar + kenaikan latihan. Nilai adalah estimasi game; angka +hijau adalah kenaikan dari latihan.
                 </p>
                 <div className="mt-3 space-y-2">
-                  {(
-                    ["passing", "finishing", "tackling", "pace", "stamina", "decisions"] as const
-                  ).map((k) => (
+                  {(["passing", "finishing", "tackling", "pace", "stamina", "decisions"] as const).map((k) => (
                     <div key={k} className="flex items-center gap-3">
-                      <span className="w-36 truncate text-sm text-[var(--cl-text-2)]">{ATTRIBUTE_LABELS[k]}</span>
+                      <span className="w-32 truncate text-sm text-[var(--cl-text-2)]">{ATTRIBUTE_LABELS[k]}</span>
                       <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--cl-surface-3)]">
                         <div className="h-full rounded-full bg-pitch-500" style={{ width: `${selectedAttrs[k]}%` }} />
                       </div>
@@ -638,27 +931,18 @@ function SquadPageInner() {
                   Kebugaran {selectedCondition.fitness} · Moral {selectedCondition.morale} · Ketajaman {selectedCondition.sharpness}
                   {selectedDev?.injuryWeeksLeft ? ` · Cedera ${selectedDev.injuryWeeksLeft} minggu lagi` : " · Fit"}
                 </p>
-                <Link
-                  href={`/players/${encodeURIComponent(selectedPlayer.id)}`}
-                  className="cl-btn-primary mt-3"
-                >
+                <Link href={`/players/${encodeURIComponent(selectedPlayer.id)}`} className="cl-btn-primary mt-3 inline-block">
                   Lihat Profil &amp; Rekomendasi Latihan
                 </Link>
-              </div>
+              </section>
             )}
-          </section>
+          </aside>
         </div>
       )}
     </main>
   );
 }
 
-function formatAge(age: number | null): string {
-  return age === null ? "umur tdk tersedia" : `${age} thn`;
-}
-
-// INTEGRATE-A: bungkus halaman legacy di dalam shell game — tombol
-// "Back to Title" konsisten. Logika halaman TIDAK diubah.
 export default function SquadPage() {
   return (
     <GameLegacyWrapper title="Skuad">
