@@ -1,11 +1,12 @@
 // COACHLINE — Coach Mode: Touchline.
 //
 // Karakter pelatih di technical area memakai CoachAvatar (Three.js
-// prosedural realistis, Phase 1) dengan manajer karier bila ada, atau
-// manajer default bila Quick Match tanpa karier. Reaksi berasal dari
-// kejadian terakhir pertandingan (gol, kartu, peluang, pergantian) dan
-// ditampilkan sebagai keterangan + gerakan wadah (bukan pose 3D baru —
-// CoachAvatar tidak mengekspos pose; itu batas jujur komponen ini).
+// prosedural, Phase 1, Wave B1-C: framing kepala-bahu) dengan manajer
+// karier bila ada, atau manajer default bila Quick Match tanpa karier.
+// Reaksi berasal dari kejadian terakhir pertandingan (gol, kartu, peluang,
+// pergantian) dan ditampilkan sebagai keterangan + gerakan wadah (bukan
+// pose 3D baru — CoachAvatar tidak mengekspos pose; itu batas jujur
+// komponen ini).
 //
 // WebGL diguard: bila perangkat tidak mendukung WebGL, tampil kartu
 // statis (inisial + nama) agar halaman tidak error.
@@ -134,11 +135,13 @@ export default function Touchline({
       <h2 className="font-bold">Touchline — Technical Area</h2>
       {manager && webgl ? (
         <div className="mt-2 h-[232px] overflow-hidden rounded-xl">
-          <div className={REACTION_CLASS[reaction]}>
+          <div className={`${REACTION_CLASS[reaction]} h-full`}>
             <CoachAvatar
               manager={manager}
               quality="medium"
-              className="w-[400px] origin-top-left scale-[0.55]"
+              framing="bust"
+              showCaption={false}
+              className="h-full w-full"
             />
           </div>
         </div>
@@ -158,7 +161,7 @@ export default function Touchline({
       </p>
       <p className="mt-1 text-xs text-zinc-500">
         Reaksi mengikuti kejadian terakhir di lapangan. Avatar 3D prosedural
-        realistis (bukan kartun).
+        (bukan foto asli).
       </p>
     </div>
   );

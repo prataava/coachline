@@ -1,7 +1,7 @@
-// COACHLINE — PlayerCard (Impl-3).
-// Kartu pemain untuk Database Pemain & Skuad. Klik kartu → profil detail.
+// COACHLINE — PlayerCard (Wave B2-E, FM VIDEO REBUILD).
+// Kartu pemain ala FM: avatar + nomor, badge posisi berwarna, pil OVR
+// hijau, bar kondisi, nilai + potensi. Klik kartu → profil detail.
 // Semua rating/nilai adalah estimasi game dan dilabeli demikian.
-
 "use client";
 
 import Link from "next/link";
@@ -13,48 +13,52 @@ import {
   formatDateId,
   formatEuro,
 } from "@/lib/data/player-query";
-
-function overallColor(overall: number): string {
-  if (overall >= 75) return "bg-pitch-500 text-night-900";
-  if (overall >= 65) return "bg-pitch-700 text-white";
-  return "bg-night-600 text-zinc-200";
-}
+import { POSITION_BADGE_COLORS } from "@/lib/game/squad-pick";
+import { FlagChip } from "@/components/game/identity";
+import { nationalityCode } from "@/components/game/identity/nationality";
 
 interface PlayerCardProps {
-  /** Player lengkap maupun ringkasan (PlayerSummary) — kartu hanya memakai field ringkasan. */
   player: PlayerSummary;
   club?: Club;
-  /** Tampilkan kondisi (fitness/moral/sharpness) bila ada. */
   condition?: { fitness: number; morale: number; sharpness: number };
-  /** Aksi tambahan di bawah kartu (mis. tombol pasang ke lineup). */
   actions?: React.ReactNode;
 }
 
 export default function PlayerCard({ player, club, condition, actions }: PlayerCardProps) {
   const simulated = player.provenance.isSimulated;
+  const badge = POSITION_BADGE_COLORS[player.position];
+  const flag = nationalityCode(player.nationality);
   return (
     <article className="rounded-xl border border-night-600 bg-night-800 p-4 transition hover:-translate-y-0.5 hover:border-pitch-500">
       <Link href={`/players/${encodeURIComponent(player.id)}`} className="block">
         <div className="flex items-start gap-3">
-          <PlayerAvatar name={player.name} position={player.position} size={56} />
+          <PlayerAvatar name={player.name} position={player.position} size={56} number={player.number ?? undefined} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <h3 className="truncate text-base font-bold text-white">
-                {player.name}
+                {player.number !== null ? `#${player.number} ` : ""}{player.name}
               </h3>
               <span
-                className={`shrink-0 rounded-lg px-2 py-1 text-sm font-black tabular-nums ${overallColor(player.overall)}`}
+                className="b2-ovr shrink-0"
+                data-tier={player.overall >= 75 ? "top" : player.overall >= 65 ? "mid" : "low"}
                 title="Overall — estimasi game, bukan data resmi"
               >
                 {player.overall}
               </span>
             </div>
-            <p className="mt-0.5 truncate text-sm text-zinc-300">
-              {player.detail} · {POSITION_LABELS[player.position]}
-              {player.number !== null ? ` · #${player.number}` : ""}
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
+              <span className="b2-pos" style={{ background: badge.bg, color: badge.fg }}>
+                {player.detail}
+              </span>
+              <span className="text-zinc-300">{POSITION_LABELS[player.position]}</span>
+              <span className="text-zinc-500">·</span>
+              <span className="inline-flex items-center gap-1 text-zinc-300">
+                {flag && <FlagChip code={flag} name={player.nationality} size={16} />}
+                {player.nationality || "Kewarganegaraan tidak tersedia"}
+              </span>
             </p>
             <p className="truncate text-sm text-zinc-400">
-              {club?.name ?? "Tanpa klub"} · {player.nationality || "Kewarganegaraan tidak tersedia"}
+              {club?.name ?? "Tanpa klub"}
             </p>
             <p className="mt-1 text-xs text-zinc-500">
               {formatAge(player.age)} · Potensi {player.potential} · Nilai{" "}
@@ -79,6 +83,9 @@ export default function PlayerCard({ player, club, condition, actions }: PlayerC
             <div key={label} className="rounded-lg bg-night-700 px-2 py-1.5">
               <p className="text-[11px] text-zinc-400">{label}</p>
               <p className="text-sm font-bold tabular-nums text-white">{value}</p>
+              <div className="b2-minibar mt-1" style={{ width: "100%" }} data-tone={value >= 70 ? "good" : value >= 45 ? "warn" : "bad"}>
+                <span style={{ width: `${value}%` }} />
+              </div>
             </div>
           ))}
         </div>

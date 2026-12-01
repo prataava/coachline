@@ -74,33 +74,35 @@ export function createPlayerFigure(
     return mesh;
   };
   for (const side of [-1, 1]) {
-    const leg = add(new THREE.Mesh(cylinderGeo(THREE, 0.06, 0.05, 0.82, seg), socks), side * 0.09, 0.41, 0, true);
+    // Kaki padat (bukan tongkat): paha/betis tebal seperti pemain asli.
+    const leg = add(new THREE.Mesh(cylinderGeo(THREE, 0.085, 0.07, 0.82, seg), socks), side * 0.1, 0.41, 0, true);
     legs.push(leg);
-    add(new THREE.Mesh(boxGeo(THREE, 0.11, 0.06, 0.27), shoe), side * 0.09, 0.03, 0.05, castAll);
+    add(new THREE.Mesh(boxGeo(THREE, 0.13, 0.07, 0.29), shoe), side * 0.1, 0.035, 0.05, castAll);
   }
-  add(new THREE.Mesh(cylinderGeo(THREE, 0.16, 0.15, 0.3, seg), shorts), 0, 0.95, 0, castAll);
-  const torso = add(new THREE.Mesh(cylinderGeo(THREE, 0.17, 0.15, 0.58, seg), shirt), 0, 1.35, 0, true);
-  torso.scale.z = 0.8;
+  add(new THREE.Mesh(cylinderGeo(THREE, 0.19, 0.18, 0.3, seg), shorts), 0, 0.95, 0, castAll);
+  // Torso padat dengan bahu lebar.
+  const torso = add(new THREE.Mesh(cylinderGeo(THREE, 0.2, 0.18, 0.58, seg), shirt), 0, 1.35, 0, true);
+  torso.scale.z = 0.92;
   // Nomor punggung.
   const numTex = numberTexture(THREE, opts.number, opts.shirt);
   const numPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(0.22, 0.22),
     new THREE.MeshBasicMaterial({ map: numTex, transparent: true }),
   );
-  numPlane.position.set(0, 1.42, -0.145);
+  numPlane.position.set(0, 1.42, -0.185);
   numPlane.rotation.y = Math.PI;
   g.add(numPlane);
   for (const side of [-1, 1]) {
-    const arm = add(new THREE.Mesh(cylinderGeo(THREE, 0.045, 0.04, 0.55, seg), shirt), side * 0.22, 1.32, 0, castAll);
+    const arm = add(new THREE.Mesh(cylinderGeo(THREE, 0.06, 0.05, 0.55, seg), shirt), side * 0.25, 1.32, 0, castAll);
     arm.rotation.z = side * 0.08;
     arms.push(arm);
-    add(new THREE.Mesh(sphereGeo(THREE, 0.045, 8, 8), skin), side * 0.24, 1.02, 0, false);
+    add(new THREE.Mesh(sphereGeo(THREE, 0.055, 8, 8), skin), side * 0.27, 1.02, 0, false);
   }
-  add(new THREE.Mesh(cylinderGeo(THREE, 0.05, 0.06, 0.09, seg), skin), 0, 1.68, 0, false);
-  const head = add(new THREE.Mesh(sphereGeo(THREE, 0.11, seg, seg), skin), 0, 1.82, 0, true);
+  add(new THREE.Mesh(cylinderGeo(THREE, 0.055, 0.065, 0.09, seg), skin), 0, 1.68, 0, false);
+  const head = add(new THREE.Mesh(sphereGeo(THREE, 0.115, seg, seg), skin), 0, 1.82, 0, true);
   head.scale.set(0.92, 1.08, 0.96);
   add(
-    new THREE.Mesh(sphereGeo(THREE, 0.113, seg, 10, Math.PI * 2, Math.PI * 0.5), shoe),
+    new THREE.Mesh(sphereGeo(THREE, 0.118, seg, 10, Math.PI * 2, Math.PI * 0.5), shoe),
     0,
     1.83,
     -0.005,

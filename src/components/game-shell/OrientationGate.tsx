@@ -1,11 +1,19 @@
-// COACHLINE — OrientationGate (Phase 3, game shell).
+// COACHLINE — OrientationGate (Phase 3, game shell; ditegakkan B1-A).
 // Orientasi utama LANDSCAPE. Bila perangkat portrait:
 //   1. Coba Screen Orientation API lock("landscape") bila tersedia.
 //   2. Bila tidak didukung / ditolak: tampilkan instruksi rotasi yang
-//      ELEGAN (overlay game, bukan alert) + tombol:
-//      "Lanjutkan dalam Portrait" (dismiss sesi ini) dan "Coba Lagi".
+//      ELEGAN (overlay game, bukan alert) + tombol "Coba Lagi" (coba
+//      lock ulang).
 // Lock hanya dicoba setelah mount (bukan saat boot) dan gagal secara
 // diam-diam bila browser menolak — tidak pernah memblokir game.
+//
+// TIDAK ADA DISMISS (FM VIDEO REBUILD B1-A): dulu ada tombol
+// "Lanjutkan dalam Portrait" yang diingat per-sesi (sessionStorage)
+// dan membiarkan pengguna bermain dalam portrait yang rusak. Tombol
+// itu DIHAPUS — portrait = instruksi putar, titik. Gate hilang
+// sendiri begitu viewport jadi landscape (listener resize /
+// orientationchange); di desktop, melebarkan jendela sampai landscape
+// juga menutup gate.
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -18,32 +26,20 @@ import {
 } from "@/lib/game/orientation";
 import { playSound } from "@/lib/game/sound";
 
-const DISMISSED_KEY = "coachline:game:orientation-dismissed";
-
-function readDismissed(): boolean {
-  try {
-    return window.sessionStorage.getItem(DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 export default function OrientationGate() {
   // Nilai awal HARUS sama dengan render SSR (server: window undefined →
-  // isLandscapeViewport() true, dismissed false) — kalau tidak, React
-  // hydration mismatch (#418) di portrait: server me-render null,
-  // client me-render dialog. Nilai nyata disinkronkan di effect
-  // setelah mount (re-render biasa, bukan hydration).
+  // isLandscapeViewport() true) — kalau tidak, React hydration
+  // mismatch (#418) di portrait: server me-render null, client
+  // me-render dialog. Nilai nyata disinkronkan di effect setelah mount
+  // (re-render biasa, bukan hydration).
   const [isLandscape, setIsLandscape] = useState<boolean>(true);
   const [lockSupported] = useState<boolean>(() => isOrientationLockSupported());
   const [lockOutcome, setLockOutcome] = useState<OrientationLockOutcome>("not-attempted");
-  const [dismissed, setDismissed] = useState<boolean>(false);
   const [attempts, setAttempts] = useState(0);
 
   // Sinkronisasi nilai nyata setelah mount (sekali).
   useEffect(() => {
     setIsLandscape(isLandscapeViewport());
-    setDismissed(readDismissed());
   }, []);
 
   // Pantau perubahan orientasi / ukuran viewport.
@@ -75,18 +71,7 @@ export default function OrientationGate() {
     isLandscape,
     lockSupported,
     lockOutcome,
-    dismissed,
   });
-
-  const handleDismiss = useCallback(() => {
-    playSound("back");
-    try {
-      window.sessionStorage.setItem(DISMISSED_KEY, "1");
-    } catch {
-      // sessionStorage tak tersedia: dismiss tetap berlaku sesi render ini.
-    }
-    setDismissed(true);
-  }, []);
 
   const handleRetry = useCallback(() => {
     playSound("click");
@@ -126,12 +111,13 @@ export default function OrientationGate() {
           di pinggir lapangan. Putar perangkatmu ke samping untuk pengalaman
           terbaik.
         </p>
+        <p className="cl-orientation-text">
+          Begitu perangkat diputar, game lanjut otomatis — tidak perlu menekan
+          apa pun.
+        </p>
         <div className="cl-orientation-actions">
           <button type="button" className="cl-btn cl-btn-primary" onClick={handleRetry}>
             Coba Lagi
-          </button>
-          <button type="button" className="cl-btn cl-btn-ghost" onClick={handleDismiss}>
-            Lanjutkan dalam Portrait
           </button>
         </div>
       </div>

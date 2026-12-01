@@ -1,28 +1,40 @@
-// COACHLINE — PlayerAvatar (Impl-3).
+// COACHLINE — PlayerAvatar (Impl-3, Wave B1-C rebuild).
 //
-// Avatar pemain REALISTIS (bukan karikatur/emoji): inisial nama di atas
-// gradasi warna kulit netral yang realistis dengan shading lembut,
-// cincin posisi, dan label jelas bahwa ini avatar pengganti — BUKAN foto
-// asli pemain. Foto wajah asli hanya dipakai bila berlisensi; tidak ada
-// yang berlisensi di database saat ini, jadi avatar ini yang dipakai.
+// Potret pemain kepala-bahu (SVG prosedural, BUKAN foto asli pemain):
+// wajah dengan mata/alis/hidung/mulut, rambut sesuai variasi, kit dengan
+// nomor punggung, dan cincin posisi. Variasi (warna kulit, gaya/warna
+// rambut, nomor) diturunkan deterministik dari nama, jadi pemain yang sama
+// selalu tampil sama. Foto wajah asli hanya dipakai bila berlisensi; tidak
+// ada yang berlisensi di database saat ini, jadi potret ini yang dipakai.
+// Label jujur: avatar pengganti, bukan foto asli — tanpa klaim "realistis".
 
 import type { PositionCode } from "@/lib/data/types";
 
-/** Palet warna kulit netral realistis (bukan warna kartun terang). */
+/** Palet warna kulit (bukan warna kartun terang). */
 const SKIN_TONES = [
-  { from: "#8d5524", to: "#5d3a1a" },
-  { from: "#c68642", to: "#8d5524" },
-  { from: "#e0ac69", to: "#b07a3f" },
-  { from: "#f1c27d", to: "#d19a5b" },
-  { from: "#ffdbac", to: "#e0ac69" },
-  { from: "#a67c52", to: "#6f4e2e" },
+  { base: "#8d5524", light: "#a06a32", dark: "#5d3a1a" },
+  { base: "#c68642", light: "#d99a58", dark: "#8d5524" },
+  { base: "#e0ac69", light: "#eec088", dark: "#b07a3f" },
+  { base: "#f1c27d", light: "#f7d09a", dark: "#d19a5b" },
+  { base: "#ffdbac", light: "#ffe6c4", dark: "#e0ac69" },
+  { base: "#a67c52", light: "#bb9168", dark: "#6f4e2e" },
 ];
+
+const HAIR_COLORS = ["#171412", "#3b2a1e", "#6b4a2f", "#8a6d3b", "#6b7280", "#d6d3d1"];
 
 const POSITION_RING: Record<PositionCode, string> = {
   GK: "#fbbf24",
   DF: "#7dd3fc",
   MF: "#4ade80",
   FW: "#f87171",
+};
+
+/** Warna kit per posisi (gelap, senada cincin — bukan neon). */
+const POSITION_KIT: Record<PositionCode, { from: string; to: string }> = {
+  GK: { from: "#b45309", to: "#78350f" },
+  DF: { from: "#0369a1", to: "#0c4a6e" },
+  MF: { from: "#15803d", to: "#14532d" },
+  FW: { from: "#b91c1c", to: "#7f1d1d" },
 };
 
 function hashName(name: string): number {
@@ -46,6 +58,8 @@ interface PlayerAvatarProps {
   /** Diameter dalam px. */
   size?: number;
   showNote?: boolean;
+  /** Nomor punggung di kit; bila tidak diisi, diturunkan dari nama (2–99). */
+  number?: number;
 }
 
 export default function PlayerAvatar({
@@ -53,9 +67,18 @@ export default function PlayerAvatar({
   position,
   size = 56,
   showNote = false,
+  number,
 }: PlayerAvatarProps) {
-  const tone = SKIN_TONES[hashName(name) % SKIN_TONES.length];
+  const h = hashName(name);
+  const tone = SKIN_TONES[h % SKIN_TONES.length];
+  const hairStyle = h % 4; // 0 pendek, 1 buzz, 2 panjang, 3 botak
+  const hairColor = HAIR_COLORS[Math.floor(h / 4) % HAIR_COLORS.length];
+  const shirtNumber = number ?? ((h % 98) + 2);
   const ring = position ? POSITION_RING[position] : "#4ade80";
+  const kit = position ? POSITION_KIT[position] : POSITION_KIT.MF;
+  const uid = `pa-${h % 100000}`;
+  const showNumber = size >= 48;
+
   return (
     <span
       className="inline-flex shrink-0 flex-col items-center gap-1"
@@ -64,18 +87,108 @@ export default function PlayerAvatar({
       <span
         aria-label={`Avatar pengganti untuk ${name} (bukan foto asli)`}
         role="img"
-        className="relative inline-flex items-center justify-center overflow-hidden rounded-full font-bold text-white"
+        className="relative inline-flex items-center justify-center overflow-hidden rounded-full"
         style={{
           width: size,
           height: size,
-          fontSize: Math.max(12, size * 0.34),
-          background: `radial-gradient(circle at 32% 28%, ${tone.from} 0%, ${tone.to} 78%)`,
-          boxShadow: `inset 0 -${Math.max(2, size * 0.06)}px ${Math.max(4, size * 0.14)}px rgba(0,0,0,0.45), inset 0 ${Math.max(1, size * 0.03)}px ${Math.max(2, size * 0.06)}px rgba(255,255,255,0.25), 0 2px 8px rgba(0,0,0,0.5)`,
+          boxShadow: `0 2px 8px rgba(0,0,0,0.5)`,
           border: `2px solid ${ring}`,
-          textShadow: "0 1px 3px rgba(0,0,0,0.6)",
         }}
       >
-        {playerInitials(name)}
+        <svg
+          viewBox="0 0 120 120"
+          width={size}
+          height={size}
+          aria-hidden="true"
+          style={{ display: "block" }}
+        >
+          <defs>
+            <radialGradient id={`${uid}-bg`} cx="50%" cy="32%" r="75%">
+              <stop offset="0%" stopColor="#2b3833" />
+              <stop offset="100%" stopColor="#121a17" />
+            </radialGradient>
+            <linearGradient id={`${uid}-skin`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={tone.light} />
+              <stop offset="55%" stopColor={tone.base} />
+              <stop offset="100%" stopColor={tone.dark} />
+            </linearGradient>
+            <linearGradient id={`${uid}-kit`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={kit.from} />
+              <stop offset="100%" stopColor={kit.to} />
+            </linearGradient>
+          </defs>
+
+          {/* Latar studio */}
+          <rect x="0" y="0" width="120" height="120" fill={`url(#${uid}-bg)`} />
+
+          {/* Bahu + kit */}
+          <path
+            d="M18 120 C22 92 38 82 60 82 C82 82 98 92 102 120 Z"
+            fill={`url(#${uid}-kit)`}
+          />
+          {/* Kerah kit */}
+          <path d="M52 84 L60 94 L68 84 L64 81 L56 81 Z" fill="#f5f5f4" opacity="0.9" />
+          {/* Nomor punggung di dada */}
+          {showNumber && (
+            <text
+              x="60"
+              y="114"
+              textAnchor="middle"
+              fontSize="17"
+              fontWeight="800"
+              fill="#ffffff"
+              opacity="0.92"
+              fontFamily="system-ui, sans-serif"
+            >
+              {shirtNumber}
+            </text>
+          )}
+
+          {/* Leher */}
+          <rect x="52" y="66" width="16" height="20" rx="4" fill={tone.dark} />
+          <rect x="52" y="66" width="16" height="8" rx="4" fill={tone.base} />
+
+          {/* Telinga */}
+          <ellipse cx="38" cy="50" rx="4" ry="7" fill={tone.base} />
+          <ellipse cx="82" cy="50" rx="4" ry="7" fill={tone.base} />
+
+          {/* Kepala */}
+          <ellipse cx="60" cy="48" rx="22" ry="26" fill={`url(#${uid}-skin)`} />
+
+          {/* Rambut (variasi deterministik) */}
+          {hairStyle === 0 && (
+            <path
+              d="M38 48 C38 26 48 20 60 20 C72 20 82 26 82 48 C82 40 78 32 72 30 C74 36 72 38 70 36 C66 28 54 28 50 36 C48 38 46 36 48 30 C42 32 38 40 38 48 Z"
+              fill={hairColor}
+            />
+          )}
+          {hairStyle === 1 && (
+            <path
+              d="M39 44 C40 27 49 21 60 21 C71 21 80 27 81 44 C78 32 70 28 60 28 C50 28 42 32 39 44 Z"
+              fill={hairColor}
+            />
+          )}
+          {hairStyle === 2 && (
+            <path
+              d="M37 52 C36 26 47 19 60 19 C73 19 84 26 83 52 L83 72 L78 72 L78 46 C76 34 68 30 60 30 C52 30 44 34 42 46 L42 72 L37 72 Z"
+              fill={hairColor}
+            />
+          )}
+          {/* hairStyle 3 = botak: tanpa rambut. */}
+
+          {/* Alis */}
+          <path d="M46 42 Q51 39 56 42" stroke={hairColor} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <path d="M64 42 Q69 39 74 42" stroke={hairColor} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          {/* Mata */}
+          <ellipse cx="51" cy="48" rx="2.6" ry="3.2" fill="#1c1917" />
+          <ellipse cx="69" cy="48" rx="2.6" ry="3.2" fill="#1c1917" />
+          <circle cx="52" cy="47" r="0.9" fill="#ffffff" opacity="0.85" />
+          <circle cx="70" cy="47" r="0.9" fill="#ffffff" opacity="0.85" />
+          {/* Hidung */}
+          <path d="M60 50 L58 59 Q60 61 62 59" stroke={tone.dark} strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          {/* Mulut */}
+          <path d="M53 67 Q60 71 67 67" stroke="#7c3f2a" strokeWidth="2" fill="none" strokeLinecap="round" />
+        </svg>
       </span>
       {showNote && (
         <span className="max-w-[120px] text-center text-[10px] leading-tight text-zinc-500">

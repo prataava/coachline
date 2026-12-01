@@ -152,8 +152,7 @@ export default function LineupPanel({
               {instructionFor === p.id && (
                 <div className="mt-2 space-y-1 border-t border-night-600 pt-2">
                   <p className="text-xs text-zinc-500">
-                    Instruksi individu (engine v1: efek berlaku sesuai label
-                    cakupan).
+                    Instruksi individu — efek berlaku sesuai label cakupan.
                   </p>
                   {instructions.length === 0 && (
                     <p className="text-xs text-zinc-500">

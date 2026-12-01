@@ -1,8 +1,26 @@
 // COACHLINE — Matchday 3D: Stands (tribun + atap + tangga).
 // Tribun prosedural: 4 sisi, warna kursi dari preset stadion, tinggi
 // mengikuti kapasitas. Bukan aset berlisensi.
+//
+// PERBAIKAN Wave B2-D (audit #1): tribun lama adalah SATU kotak miring
+// (BoxGeometry + rotation.x = -0.42) yang lerengnya TERBALIK — tinggi di
+// sisi lapangan, rendah di belakang — sehingga dari kamera broadcast
+// terbaca sebagai dinding segitiga biru polos, dan penonton (yang
+// ditempatkan pada ketinggian 2–14 m) terkubur DI DALAM kotak padat itu.
+// Sekarang tribun dibangun sebagai anak tangga nyata (10 baris per sisi,
+// depan rendah → belakang setinggi standHeight), dan Crowd menempatkan
+// penonton di permukaan yang SAMA lewat standSurfaceY (coords.ts) —
+// satu rumus, dua pemakai, tidak bisa meleset lagi.
 import type * as THREE from "three";
-import { PITCH_LENGTH, PITCH_WIDTH, type ThreeModule } from "./coords";
+import {
+  PITCH_LENGTH,
+  PITCH_WIDTH,
+  STAND_FRONT_Y,
+  STAND_GAP,
+  STAND_ROWS,
+  standDepth,
+  type ThreeModule,
+} from "./coords";
 import type { StadiumParams } from "@/lib/graphics/stadiums";
 
 export function buildStands(THREE: ThreeModule, stadium: StadiumParams): THREE.Group {
@@ -23,16 +41,30 @@ export function buildStands(THREE: ThreeModule, stadium: StadiumParams): THREE.G
     const stand = new THREE.Group();
     stand.position.set(x, 0, z);
     stand.rotation.y = rotY;
-    // Badan tribun miring (seperti anak tangga raksasa).
-    const body = new THREE.Mesh(new THREE.BoxGeometry(width, h, depth), seatMat);
-    body.position.set(0, h / 2, 0);
-    body.rotation.x = -0.42;
-    body.position.y = h / 2 + 1.2;
-    body.position.z = -depth * 0.18;
-    stand.add(body);
+    const rowDepth = depth / STAND_ROWS;
+    // Anak tangga: baris 0 (depan, dekat lapangan) paling rendah,
+    // baris terakhir setinggi tribun. Tiap kotak naik dari tanah sampai
+    // permukaan barisnya — profil tangga, bukan lereng miring.
+    for (let i = 0; i < STAND_ROWS; i++) {
+      const topY =
+        STAND_FRONT_Y + ((i + 1) / STAND_ROWS) * (h - STAND_FRONT_Y);
+      const step = new THREE.Mesh(
+        new THREE.BoxGeometry(width, topY, rowDepth + 0.06),
+        seatMat,
+      );
+      step.position.set(0, topY / 2, depth / 2 - (i + 0.5) * rowDepth);
+      stand.add(step);
+    }
+    // Dinding depan (fascia) setinggi baris pertama.
+    const fascia = new THREE.Mesh(
+      new THREE.BoxGeometry(width, STAND_FRONT_Y, 0.35),
+      accentMat,
+    );
+    fascia.position.set(0, STAND_FRONT_Y / 2, depth / 2 - 0.1);
+    stand.add(fascia);
     // Dinding belakang.
     const back = new THREE.Mesh(new THREE.BoxGeometry(width, h + 3, 0.8), concreteMat);
-    back.position.set(0, (h + 3) / 2, -depth / 2 - 1.2);
+    back.position.set(0, (h + 3) / 2, -depth / 2 - 0.4);
     stand.add(back);
     // Atap (bila preset punya atap).
     if (stadium.roof) {
@@ -43,14 +75,14 @@ export function buildStands(THREE: ThreeModule, stadium: StadiumParams): THREE.G
     }
     // Pagar pembatas depan.
     const fence = new THREE.Mesh(new THREE.BoxGeometry(width, 1.1, 0.15), accentMat);
-    fence.position.set(0, 1.6, depth / 2 - 0.4);
+    fence.position.set(0, STAND_FRONT_Y + 0.55, depth / 2 - 0.5);
     stand.add(fence);
     group.add(stand);
   };
 
-  const gap = 6; // jarak tribun dari garis lapangan
-  const longDepth = 14 + h * 0.55;
-  const shortDepth = 12 + h * 0.5;
+  const gap = STAND_GAP; // jarak tribun dari garis lapangan
+  const longDepth = standDepth(h, true);
+  const shortDepth = standDepth(h, false);
   // Tribun panjang (sisi utara/selatan).
   addStand(PITCH_LENGTH + 24, longDepth, 0, -(PITCH_WIDTH / 2 + gap + longDepth / 2), 0);
   addStand(PITCH_LENGTH + 24, longDepth, 0, PITCH_WIDTH / 2 + gap + longDepth / 2, Math.PI);

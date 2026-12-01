@@ -56,6 +56,16 @@ function drawPitch(
     ctx.arc(toX(gx + dir * 11), toY(34), 2.5, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(255,255,255,0.85)";
     ctx.fill();
+    // Busur penalti (r 9,15 m dari titik penalti).
+    ctx.beginPath();
+    ctx.arc(
+      toX(gx + dir * 11),
+      toY(34),
+      9.15 * scale,
+      side === 0 ? -0.93 : Math.PI - 0.93,
+      side === 0 ? 0.93 : Math.PI + 0.93,
+    );
+    ctx.stroke();
     // Gawang (mulut 7,32 m).
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.fillRect(
@@ -64,6 +74,22 @@ function drawPitch(
       2,
       7.32 * scale,
     );
+  }
+  // Titik tengah.
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.beginPath();
+  ctx.arc(toX(52.5), toY(34), 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Busur sudut (r 1 m).
+  for (const [cx, cy, a0, a1] of [
+    [0, 0, 0, Math.PI / 2],
+    [105, 0, Math.PI / 2, Math.PI],
+    [0, 68, -Math.PI / 2, 0],
+    [105, 68, Math.PI, (Math.PI * 3) / 2],
+  ] as const) {
+    ctx.beginPath();
+    ctx.arc(toX(cx), toY(cy), Math.max(scale, 4), a0, a1);
+    ctx.stroke();
   }
   // Titik sudut.
   ctx.fillStyle = "rgba(255,255,255,0.85)";
@@ -139,6 +165,10 @@ export default function DirectPitchCanvas({
 
     if (!state) return;
 
+    // Kotak label OFFSIDE (bila digambar) — dipakai sebagai rintangan
+    // saat menempatkan label pemain aktif di bawah.
+    let offsideRect: { x0: number; y0: number; x1: number; y1: number } | null = null;
+
     // Garis offside: hanya bila tim yang menguasai bola berada di paruh lawan.
     const owner = state.ball.ownerId
       ? state.players.find((p) => p.id === state.ball.ownerId)
@@ -162,7 +192,12 @@ export default function DirectPitchCanvas({
           ctx.fillStyle = "#fbbf24";
           ctx.font = "bold 12px sans-serif";
           ctx.textAlign = "left";
-          ctx.fillText("OFFSIDE", toX(line) + 6, toY(2));
+          // Label OFFSIDE dijepit agar tak pernah keluar kanvas.
+          const offX = Math.min(toX(line) + 6, W - 70);
+          const offLX = Math.max(4, offX);
+          const offW = ctx.measureText("OFFSIDE").width;
+          offsideRect = { x0: offLX, y0: toY(2) - 12, x1: offLX + offW, y1: toY(2) + 3 };
+          ctx.fillText("OFFSIDE", offLX, toY(2));
           ctx.restore();
         }
       }
@@ -219,15 +254,89 @@ export default function DirectPitchCanvas({
         ctx.closePath();
         ctx.fillStyle = "#facc15";
         ctx.fill();
-        // Nama pemain aktif.
+        // Nama pemain aktif — dijepit di dalam kanvas (tidak pernah
+        // terpotong di tepi); bila dekat tepi atas, pindah ke bawah token.
+        // Declutter v2 (Polish-1): 12 kandidat (dekat/jauh/sangat jauh +
+        // diagonal + sisi, diskalakan radius token yang ikut zoom
+        // kamera), garis penghubung bila label jauh, dan bila TIDAK ADA
+        // kandidat yang bersih, pilih kandidat dengan luas tumpukan
+        // TERKECIL — v1 hanya punya 6 kandidat dan fallback-nya
+        // menumpuk buta di posisi atas (bertindih token/lawan saat duel).
         ctx.font = "bold 13px sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "#fff";
         ctx.strokeStyle = "rgba(0,0,0,0.7)";
         ctx.lineWidth = 3;
         const label = `${p.name} · ${p.position}`;
-        ctx.strokeText(label, px, py - r - 14);
-        ctx.fillText(label, px, py - r - 14);
+        const lw = ctx.measureText(label).width;
+        const obstacles: Array<{ x0: number; y0: number; x1: number; y1: number }> = [];
+        for (const q of state.players) {
+          if (q.id === p.id) continue;
+          const qx = toX(q.x);
+          const qy = toY(q.y);
+          const qr = Math.max(8, scale * 0.85);
+          obstacles.push({ x0: qx - qr - 2, y0: qy - qr - 2, x1: qx + qr + 2, y1: qy + qr + 2 });
+        }
+        if (offsideRect) obstacles.push(offsideRect);
+        const labelOverlap = (x0: number, y0: number, x1: number, y1: number) => {
+          let area = 0;
+          for (const o of obstacles) {
+            const ix = Math.min(x1, o.x1) - Math.max(x0, o.x0);
+            const iy = Math.min(y1, o.y1) - Math.max(y0, o.y0);
+            if (ix > 0 && iy > 0) area += ix * iy;
+          }
+          return area;
+        };
+        const aboveDy = -(r + 14);
+        const belowDy = r + 20;
+        const farAboveDy = -(r + 28);
+        const farBelowDy = r + 34;
+        const sideDx = lw / 2 + r + 8;
+        const candidates: Array<[number, number]> = [
+          [0, aboveDy],
+          [0, belowDy],
+          [0, farAboveDy],
+          [0, farBelowDy],
+          [-sideDx, aboveDy],
+          [sideDx, aboveDy],
+          [-sideDx, belowDy],
+          [sideDx, belowDy],
+          [-sideDx, farAboveDy],
+          [sideDx, farAboveDy],
+          [-sideDx, farBelowDy],
+          [sideDx, farBelowDy],
+        ];
+        let bestLabel: { x: number; y: number; dx: number; dy: number; area: number } | null = null;
+        for (const [dx, dy] of candidates) {
+          const lx = Math.min(W - lw / 2 - 6, Math.max(lw / 2 + 6, px + dx));
+          const ly = Math.min(H - 8, Math.max(12, py + dy));
+          const area = labelOverlap(lx - lw / 2, ly - 8, lx + lw / 2, ly + 8);
+          if (area === 0) {
+            bestLabel = { x: lx, y: ly, dx, dy, area };
+            break;
+          }
+          if (!bestLabel || area < bestLabel.area) bestLabel = { x: lx, y: ly, dx, dy, area };
+        }
+        // Kandidat tidak kosong, jadi bestLabel selalu terisi.
+        const picked = bestLabel as NonNullable<typeof bestLabel>;
+        const labelX = picked.x;
+        const labelY = picked.y;
+        // Garis penghubung bila label jauh dari tokennya.
+        if (Math.abs(picked.dx) > lw / 2 || Math.abs(picked.dy) > r + 20) {
+          const edgeY = py + (labelY < py ? -(r + 2) : r + 2);
+          const edgeX =
+            px + (Math.abs(picked.dx) > lw / 2 ? (labelX < px ? -(r + 2) : r + 2) : 0);
+          ctx.beginPath();
+          ctx.moveTo(edgeX, edgeY);
+          ctx.lineTo(labelX, labelY + (labelY < py ? 9 : -9));
+          ctx.strokeStyle = "rgba(255,255,255,0.6)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(0,0,0,0.7)";
+          ctx.lineWidth = 3;
+        }
+        ctx.strokeText(label, labelX, labelY);
+        ctx.fillText(label, labelX, labelY);
       }
       // Cincin kuning kecil pada pembawa bola (bila bukan pemain aktif).
       if (p.hasBall && !isActive) {

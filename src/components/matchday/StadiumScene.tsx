@@ -36,7 +36,14 @@ import { buildWeatherFX } from "./WeatherFX";
 import { buildJumbotron } from "./Jumbotron";
 import { buildTechnicalArea } from "./TechnicalArea";
 import { createBall, createPlayerFigure, type PlayerFigure } from "./PlayerFigure";
-import { PITCH_LENGTH, PITCH_WIDTH, worldX, worldZ } from "./coords";
+import {
+  PITCH_LENGTH,
+  broadcastCamera,
+  dynamicCameraHeight,
+  teleCameraHeight,
+  worldX,
+  worldZ,
+} from "./coords";
 
 export type CameraMode = "broadcast" | "tele" | "tactical" | "follow" | "dynamic";
 
@@ -106,6 +113,7 @@ export default function MatchdayScene({
   className,
 }: MatchdaySceneProps) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const didScrollIntoViewRef = useRef(false);
   const stateRef = useRef<MatchState | null>(state);
   const cameraModeRef = useRef<CameraMode>(cameraMode);
   const settingsRef = useRef<GraphicsSettings>(
@@ -119,6 +127,13 @@ export default function MatchdayScene({
   const onErrorRef = useRef(onError);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [resolved, setResolved] = useState<ResolvedGraphics | null>(null);
+  // Jumlah penonton yang BENAR-BENAR dirender (resolved.crowdCount tidak
+  // dikali crowdFactor stadion — caption harus memakai angka ini agar
+  // jujur: stadion live "Emirates Stadium" merender 1.500, bukan 2.500).
+  const [actualCrowd, setActualCrowd] = useState<number | null>(null);
+  // Polish-1: gulung-ke-kanvas hanya sekali per pemasangan komponen
+  // (lihat efek build di bawah) — rebuild karena ganti kualitas/stadion
+  // tidak boleh menggulung ulang pengguna.
 
   stateRef.current = state;
   cameraModeRef.current = cameraMode;
@@ -156,6 +171,32 @@ export default function MatchdayScene({
     if (typeof window === "undefined") return;
     const mount = mountRef.current;
     if (!mount) return;
+    // Polish-1 — GULUNG KE KANVAS saat tampilan 3D pertama kali dipasang.
+    // Diagnosis terukur (probe 844x390, lihat VIDEO-REBUILD): kanvas
+    // BUKAN strip tipis — mount 812x520 px (computed height 520px,
+    // aspect 1,56), top dokumen 246, bottom 766. Yang rusak adalah
+    // LANDING: halaman tetap di posisi tombol "3D Stadion" (scrollY 638)
+    // sehingga viewport 390 px hanya menampilkan potongan bawah bingkai
+    // (y 638..766 = 14% bawah frame: rumput dekat saja, tanpa tribun /
+    // pemain). Di scrollY=0 pun hanya 28% atas frame yang terlihat
+    // (tribun jauh + langit, tanpa lapangan). Kamera gantry F2 TIDAK
+    // diubah: fraksi vertikal frame tidak bergantung aspek (VFOV tetap),
+    // jadi kamera bukan penyebabnya — yang diperbaiki adalah posisi
+    // gulung + tinggi wadah (di bawah). Gulung hanya bila kanvas belum
+    // terlihat dengan baik (top di bawah nav lengket atau di bawah
+    // separuh viewport); rebuild karena ganti kualitas/stadion tidak
+    // menggulung ulang (ref guard; ganti tampilan 2D->3D memasang ulang
+    // komponen sehingga guard reset dan gulung terjadi lagi).
+    if (!didScrollIntoViewRef.current) {
+      didScrollIntoViewRef.current = true;
+      const rect = mount.getBoundingClientRect();
+      if (rect.top < 56 || rect.top > window.innerHeight * 0.5) {
+        window.scrollTo({
+          top: Math.max(0, window.scrollY + rect.top - 64),
+          behavior: "auto",
+        });
+      }
+    }
     let disposed = false;
     let raf = 0;
     let renderer: import("three").WebGLRenderer | null = null;
@@ -179,7 +220,18 @@ export default function MatchdayScene({
       );
 
       const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, effectiveSettings.viewDistance * 2);
-      camera.position.set(0, 26, 48);
+      // Kamera siaran = GANTRY di dalam tribun dekat (broadcastCamera(),
+      // coords.ts) — BUKAN (0, 34, 72) di belakang tribun. Kamera lama
+      // duduk tepat di belakang + di atas tribun dekat: atap tribun
+      // (kotak datar z 40–70, y ≈ h+1,8 s.d. h+5,25) memenuhi ~60%
+      // bawah frame DAN menutupi garis pandang ke 60–85% lapangan dekat
+      // — stadion live (h=20, atap biru muda) hanya menampilkan
+      // sepotong tipis ujung jauh lapangan + "void biru". Kamera gantry
+      // duduk di atas penonton tapi di bawah atap: seluruh lapangan +
+      // tribun jauh terlihat di SEMUA stadion (terbukti angka di
+      // VIDEO-REBUILD/verify-fix2-geometry.ts).
+      const bc = broadcastCamera(stadium.standHeight, stadium.roof);
+      camera.position.set(bc.x, bc.y, bc.z);
 
       try {
         renderer = new THREE.WebGLRenderer({ antialias: res.antialias, powerPreference: "high-performance" });
@@ -204,6 +256,18 @@ export default function MatchdayScene({
       const pitch = buildPitch3D(THREE, { wet, segments: res.figureSegments });
       scene.add(pitch.group);
 
+      // Tanah gelap di sekeliling stadion: celah apa pun di luar
+      // lapangan/tribun menampilkan rumput gelap, bukan langit biru
+      // kosong (cacat audit: "40% bidang biru kosong di bawah").
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(520, 360),
+        new THREE.MeshStandardMaterial({ color: 0x0e2f1d, roughness: 1 }),
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.15;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
       const stands = buildStands(THREE, stadium);
       scene.add(stands);
 
@@ -215,6 +279,7 @@ export default function MatchdayScene({
         standHeight: stadium.standHeight,
       });
       scene.add(crowd.group);
+      setActualCrowd(crowd.count);
 
       const led = buildLEDBoards(THREE, { color: stadium.ledColor });
       scene.add(led);
@@ -277,7 +342,7 @@ export default function MatchdayScene({
       // Vektor sementara dipakai ulang — sebelumnya updateCamera membuat
       // 2 Vector3 BARU tiap frame (GC churn 120/detik di 60 FPS).
       const camTarget = new THREE.Vector3(0, 0, 0);
-      const camPos = new THREE.Vector3(0, 26, 48);
+      const camPos = new THREE.Vector3(bc.x, bc.y, bc.z);
       const tmpTarget = new THREE.Vector3();
       const tmpPos = new THREE.Vector3();
       const updateCamera = (dt: number, time: number) => {
@@ -289,19 +354,28 @@ export default function MatchdayScene({
         let ty = 0;
         let tz = 0;
         let px = 0;
-        let py = 26;
-        let pz = 48;
+        let py = bc.y;
+        let pz = bc.z;
         if (mode === "broadcast") {
+          // Kamera TV dari tribun utama (gantry): di dalam mangkuk
+          // stadion, di atas penonton tapi di bawah atap — seluruh
+          // lapangan memenuhi frame dan tribun dekat berada DI BELAKANG
+          // kamera (bukan menutupi lapangan). Posisi diparametrikan dari
+          // stadion (coords.broadcastCamera) agar berlaku untuk semua
+          // tinggi tribun + ada/tidaknya atap. Lihat verifikasi geometri
+          // di VIDEO-REBUILD/verify-fix2-geometry.ts.
           px = bx * 0.55;
-          py = 26;
-          pz = 48;
+          py = bc.y;
+          pz = bc.z;
           tx = bx * 0.7;
           ty = 0;
           tz = 0;
         } else if (mode === "tele") {
           px = bx * 0.7;
-          py = 13;
-          pz = 34;
+          // Di bawah atap bila stadion beratap (teleCameraHeight) agar
+          // atap tak masuk frame di stadion pendek.
+          py = teleCameraHeight(stadium.standHeight, stadium.roof);
+          pz = 42;
           tx = bx;
           ty = 0.5;
           tz = bz * 0.5;
@@ -323,11 +397,13 @@ export default function MatchdayScene({
           ty = 1;
           tz = cz;
         } else {
-          // dynamic: orbit perlahan di sekitar bola
+          // dynamic: orbit di ATAS atap tribun (dynamicCameraHeight:
+          // atap maks + margin) agar tidak menembus atap saat mengorbit
+          // — atap stadion h=20 mencapai 25,4 m, di atas y=24 lama.
           const a = time * 0.12;
-          px = bx + Math.cos(a) * 42;
-          py = 18;
-          pz = bz + Math.sin(a) * 42;
+          px = bx + Math.cos(a) * 46;
+          py = dynamicCameraHeight(stadium.standHeight);
+          pz = bz + Math.sin(a) * 46;
           tx = bx;
           ty = 0;
           tz = bz;
@@ -515,7 +591,18 @@ export default function MatchdayScene({
       <div
         ref={mountRef}
         data-testid="matchday-scene"
-        className="relative h-[420px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0a1220] md:h-[520px]"
+        // Polish-1 — TINGGI WADAH dibatasi tinggi viewport: di viewport
+        // pendek (844x390) wadah 520 px lebih tinggi dari layar, jadi
+        // bingkai siaran TIDAK PERNAH terlihat utuh sekaligus (hanya
+        // 335 px teratas di bawah nav lengket — garis sentuh dekat +
+        // pemain dekat terpotong). min(520px, 100dvh-150px) membuat
+        // seluruh bingkai muat di layar pendek (390 -> 240 px: tribun +
+        // lapangan + pemain sekaligus) dan TIDAK mengubah apa pun di
+        // 1280x720 (min(520, 570) = 520) maupun 1920x1080 (520).
+        // min-h 180 px menjaga kanvas tidak ambruk di viewport
+        // super-pendek. Kamera tidak diubah: dengan wadah ini seluruh
+        // frame terlihat, jadi framing gantry F2 sudah benar.
+        className="relative h-[min(420px,calc(100dvh-150px))] min-h-[180px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0a1220] md:h-[min(520px,calc(100dvh-150px))]"
         role="img"
         aria-label="Stadion 3D — pertandingan"
       >
@@ -532,11 +619,9 @@ export default function MatchdayScene({
           </div>
         )}
       </div>
-      {resolved && (
+      {actualCrowd !== null && (
         <p className="mt-2 text-center text-xs text-zinc-500" data-testid="matchday-scene-meta">
-          {resolved.crowdCount.toLocaleString("id-ID")} penonton ·{" "}
-          {resolved.shadowsEnabled ? `bayangan ${resolved.shadowMapSize}px` : "tanpa bayangan"} ·{" "}
-          pixel ratio {resolved.pixelRatio} · {PITCH_WIDTH}×{PITCH_LENGTH} m
+          {stadiumName ?? "Stadion Utama"} · {actualCrowd.toLocaleString("id-ID")} penonton
         </p>
       )}
     </div>

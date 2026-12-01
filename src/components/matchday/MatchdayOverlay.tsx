@@ -9,6 +9,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MatchEvent, MatchState } from "@/lib/engine/live/types";
+import { formatFixture, formatPossession, joinWithSeparator } from "@/lib/game/format";
 import MatchdayScene from "./StadiumScene";
 
 export interface MatchdayOverlayProps {
@@ -24,6 +25,13 @@ export interface MatchdayOverlayProps {
   replayHistory?: MatchState[];
   /** Kompetisi memakai VAR? (engine belum meng-emit VAR — overlay hanya tampil bila event penalti/merah tiba). */
   varEnabled?: boolean;
+  /**
+   * Bila true, kartu gol + VAR diposisikan sebagai OVERLAY di atas
+   * lapangan (induk harus relative) — bentuk siaran FM (V07: kartu gol
+   * "powered by AWS" di tengah bawah). Bila false (default, dipakai
+   * halaman demo stadion), kartu dirender dalam alur normal.
+   */
+  asPitchOverlay?: boolean;
   className?: string;
 }
 
@@ -45,6 +53,7 @@ export default function MatchdayOverlay({
   awayLineup = [],
   replayHistory = [],
   varEnabled = true,
+  asPitchOverlay = false,
   className,
 }: MatchdayOverlayProps) {
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -55,22 +64,66 @@ export default function MatchdayOverlay({
   const phase = state?.phase ?? "prematch";
   const clock = state?.clockSeconds ?? 0;
 
+  // Selebrasi gol: 8 detik — diukur JAM DINDING, bukan jam laga.
+  // Jam laga (clockSeconds) bisa macet di perangkat lambat (demo di
+  // SwiftShader: ~2 detik demo per 10 detik nyata) sehingga kartu gol
+  // yang hanya mengandalkan jam laga tak pernah hilang sendiri (V2:
+  // masih terlihat setelah 120 detik dinding). Di laga live pun jendela
+  // jam laga terlalu pendek (8 detik laga = 0,8 detik nyata pada 1x).
+  // Karena itu kartu tampil selama jendela jam dinding 8 detik (ATAU
+  // jendela jam laga, mana yang lebih lama) dan PASTI tertutup oleh
+  // timer di bawah — plus tombol "Tutup" manual tetap ada.
+  const [goalWallUntil, setGoalWallUntil] = useState(0);
+  const [varWallUntil, setVarWallUntil] = useState(0);
+
   // Selebrasi gol: 8 detik setelah event goal terakhir.
   const goalEvent = useMemo(() => {
     if (!state) return null;
     const goals = state.events.filter((e) => e.type === "goal");
     return goals.length ? goals[goals.length - 1] : null;
   }, [state]);
-  const celebrating = goalEvent ? clock - clockOf(goalEvent) < 8 : false;
+  // Jendela jam dinding dimulai saat event gol baru muncul.
+  useEffect(() => {
+    if (!goalEvent) return;
+    setGoalWallUntil(Date.now() + 8000);
+  }, [goalEvent?.id]);
+  // Penutup deterministik berbasis jam dinding: kartu PASTI hilang 8
+  // detik setelah gol, walau jam laga macet / tidak ada re-render.
+  useEffect(() => {
+    if (!goalEvent) return;
+    const id = window.setTimeout(() => setDismissed(`goal-${goalEvent.id}`), 8000);
+    return () => window.clearTimeout(id);
+  }, [goalEvent?.id]);
+  // Selebrasi gol: 8 detik JAM DINDING saja (bukan jam laga).
+  // Cabang jam laga (`clock - clockOf(goalEvent) < 8`) DIHAPUS: jam laga bisa
+  // macet total di perangkat lambat (demo di SwiftShader: ~2 detik demo per
+  // 100 detik nyata — terukur V3), sehingga `celebrating` tetap true selamanya
+  // dan kartu VAR (yang digerbangi `!celebrating`) tidak pernah tampil setelah
+  // gol — padahal kartu gol sendiri sudah hilang lewat timer dinding 8 detik.
+  // Di laga live, 8 detik jam laga < 8 detik dinding pada 1x, jadi jendela
+  // dinding selalu yang lebih lama; tidak ada perilaku yang hilang.
+  const celebrating = goalEvent ? Date.now() < goalWallUntil : false;
 
-  // VAR: event penalti / kartu merah dalam 10 detik terakhir.
-  const varEvent = useMemo(() => {
+  // VAR: event penalti / kartu merah terakhir (mentah — jendela tampil
+  // dihitung di bawah dari jam laga ATAU jam dinding).
+  const varEventRaw = useMemo(() => {
     if (!state || !varEnabled) return null;
     const candidates = state.events.filter((e) => e.type === "penalty" || e.type === "red");
-    if (!candidates.length) return null;
-    const last = candidates[candidates.length - 1];
-    return clock - clockOf(last) < 10 ? last : null;
-  }, [state, clock, varEnabled]);
+    return candidates.length ? candidates[candidates.length - 1] : null;
+  }, [state, varEnabled]);
+  useEffect(() => {
+    if (!varEventRaw) return;
+    setVarWallUntil(Date.now() + 10000);
+  }, [varEventRaw?.id]);
+  useEffect(() => {
+    if (!varEventRaw) return;
+    const id = window.setTimeout(() => setDismissed(`var-${varEventRaw.id}`), 10000);
+    return () => window.clearTimeout(id);
+  }, [varEventRaw?.id]);
+  const varEvent =
+    varEventRaw && (clock - clockOf(varEventRaw) < 10 || Date.now() < varWallUntil)
+      ? varEventRaw
+      : null;
 
   // Replay: buka otomatis sekali per gol (bisa di-skip).
   const autoOpenedGoalRef = useRef<string | null>(null);
@@ -120,8 +173,70 @@ export default function MatchdayOverlay({
             : null;
   const hidden = dismissed === overlayKey;
 
+  // --- Kartu GOL gaya siaran (V07: kartu gol tengah bawah + ticker) ---
+  const goalCard =
+    celebrating && goalEvent && !hidden ? (
+      <div
+        data-testid="overlay-goal"
+        className="pointer-events-auto w-full max-w-xl overflow-hidden rounded-2xl border border-[#e8b93e]/50 bg-[#0b120c]/95 text-center shadow-[0_16px_48px_rgba(0,0,0,0.6)]"
+      >
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#e8b93e] via-[#facc15] to-[#e8b93e]" />
+        <div className="px-5 pb-4 pt-3">
+          <p className="text-xs font-black tracking-[0.3em] text-[#e8b93e]">
+            GOOOL! · {formatMinute(goalEvent)}
+          </p>
+          <p className="mt-1 text-xl font-black leading-tight text-white md:text-2xl">
+            {goalEvent.description}
+          </p>
+          <p className="mt-2 text-2xl font-black tabular-nums text-white">
+            {homeName} {state?.score[0]} – {state?.score[1]} {awayName}
+          </p>
+          <button
+            type="button"
+            onClick={() => setDismissed(overlayKey)}
+            className="mt-3 rounded-full border border-white/20 px-3 py-1 text-xs text-zinc-200 hover:bg-white/10"
+          >
+            Tutup
+          </button>
+        </div>
+      </div>
+    ) : null;
+
+  const varCard =
+    varEvent && !celebrating && !hidden ? (
+      <div
+        data-testid="overlay-var"
+        className="pointer-events-auto w-full max-w-xl rounded-2xl border border-red-500/40 bg-[#1a0d0d]/95 p-5 text-center shadow-[0_16px_48px_rgba(0,0,0,0.6)]"
+      >
+        <p className="text-xs font-semibold tracking-widest text-red-400">VAR CHECK</p>
+        <p className="mt-1 text-lg font-bold text-white">{varEvent.description}</p>
+        <p className="mt-1 text-sm text-zinc-400">
+          Wasit meninjau insiden di layar · {formatMinute(varEvent)} — keputusan menunggu hasil peninjauan.
+        </p>
+        <button
+          type="button"
+          onClick={() => setDismissed(overlayKey)}
+          className="mt-3 rounded-full border border-white/20 px-3 py-1 text-xs text-zinc-200 hover:bg-white/10"
+        >
+          Tutup
+        </button>
+      </div>
+    ) : null;
+
   return (
     <div className={className}>
+      {asPitchOverlay ? (
+        <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-2 px-3">
+          {goalCard}
+          {varCard}
+        </div>
+      ) : (
+        <>
+          {goalCard}
+          {varCard}
+        </>
+      )}
+
       {/* --- Line-up presentation (prematch) --- */}
       {phase === "prematch" && !hidden && (
         <div data-testid="overlay-lineup" className="rounded-2xl border border-white/10 bg-[#0e1512] p-5">
@@ -136,7 +251,7 @@ export default function MatchdayOverlay({
             </button>
           </div>
           <p className="mt-1 text-sm text-zinc-400">
-            {homeName} vs {awayName} — pertandingan segera dimulai.
+            {formatFixture(homeName, awayName)} — pertandingan segera dimulai.
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             {[
@@ -166,43 +281,6 @@ export default function MatchdayOverlay({
         </div>
       )}
 
-      {/* --- Goal celebration --- */}
-      {celebrating && goalEvent && !hidden && (
-        <div data-testid="overlay-goal" className="rounded-2xl border border-[#e8b93e]/40 bg-gradient-to-r from-[#14532d] to-[#0e1512] p-5 text-center">
-          <p className="text-xs font-semibold tracking-widest text-[#e8b93e]">GOOOL! · {formatMinute(goalEvent)}</p>
-          <p className="mt-1 text-2xl font-black text-white">{goalEvent.description}</p>
-          <p className="mt-1 text-sm text-zinc-300">
-            {homeName} {state?.score[0]} – {state?.score[1]} {awayName} · Penonton bersorak
-          </p>
-          <button
-            type="button"
-            onClick={() => setDismissed(overlayKey)}
-            className="mt-3 rounded-full border border-white/20 px-3 py-1 text-xs text-zinc-200 hover:bg-white/10"
-          >
-            Tutup
-          </button>
-        </div>
-      )}
-
-      {/* --- VAR check --- */}
-      {varEvent && !celebrating && !hidden && (
-        <div data-testid="overlay-var" className="rounded-2xl border border-red-500/40 bg-[#1a0d0d] p-5 text-center">
-          <p className="text-xs font-semibold tracking-widest text-red-400">VAR CHECK</p>
-          <p className="mt-1 text-lg font-bold text-white">{varEvent.description}</p>
-          <p className="mt-1 text-sm text-zinc-400">
-            Wasit meninjau insiden di layar · {formatMinute(varEvent)} — keputusan menunggu hasil peninjauan.
-            (Engine belum meng-emit keputusan VAR; overlay ini tampil karena event penalti/kartu merah nyata.)
-          </p>
-          <button
-            type="button"
-            onClick={() => setDismissed(overlayKey)}
-            className="mt-3 rounded-full border border-white/20 px-3 py-1 text-xs text-zinc-200 hover:bg-white/10"
-          >
-            Tutup
-          </button>
-        </div>
-      )}
-
       {/* --- Half-time --- */}
       {phase === "halftime" && !hidden && (
         <div data-testid="overlay-halftime" className="rounded-2xl border border-white/10 bg-[#0e1512] p-5 text-center">
@@ -211,9 +289,12 @@ export default function MatchdayOverlay({
             {homeName} {state?.score[0]} – {state?.score[1]} {awayName}
           </p>
           <p className="mt-1 text-sm text-zinc-400">
-            Tembakan {state?.stats.shots[0]}–{state?.stats.shots[1]} · xG{" "}
-            {state?.stats.xG[0].toFixed(2)}–{state?.stats.xG[1].toFixed(2)} · Penguasaan{" "}
-            {state?.stats.possession[0]}%–{state?.stats.possession[1]}%
+            {joinWithSeparator(
+              " · ",
+              `Tembakan ${state?.stats.shots[0] ?? 0}–${state?.stats.shots[1] ?? 0}`,
+              `xG ${(state?.stats.xG[0] ?? 0).toFixed(2)}–${(state?.stats.xG[1] ?? 0).toFixed(2)}`,
+              `Penguasaan ${formatPossession(state?.stats.possession, { clockSeconds: clock })}`,
+            )}
           </p>
           <button
             type="button"
@@ -263,7 +344,7 @@ export default function MatchdayOverlay({
             </button>
           </div>
           <p className="mt-1 text-xs text-zinc-400">
-            Tayangan ulang posisi 10 detik terakhir dari state pertandingan — bukan video.
+            Tayangan ulang 10 detik terakhir.
           </p>
           <div className="mt-3">
             <MatchdayScene

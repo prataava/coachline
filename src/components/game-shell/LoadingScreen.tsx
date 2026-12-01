@@ -26,21 +26,21 @@ export function CoachlineMark({ size = 72 }: { size?: number }) {
     >
       <defs>
         <linearGradient id="clm-bg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#101e17" />
-          <stop offset="0.55" stop-color="#0d1411" />
-          <stop offset="1" stop-color="#060a08" />
+          <stop offset="0" stopColor="#101e17" />
+          <stop offset="0.55" stopColor="#0d1411" />
+          <stop offset="1" stopColor="#060a08" />
         </linearGradient>
         <pattern id="clm-stripes" width="172" height="512" patternUnits="userSpaceOnUse">
           <rect width="86" height="512" fill="#ffffff" fillOpacity="0.035" />
         </pattern>
         <radialGradient id="clm-glow" cx="0.06" cy="-0.04" r="0.32">
-          <stop offset="0" stop-color="#fff8d6" stopOpacity="0.16" />
-          <stop offset="1" stop-color="#fff8d6" stopOpacity="0" />
+          <stop offset="0" stopColor="#fff8d6" stopOpacity="0.16" />
+          <stop offset="1" stopColor="#fff8d6" stopOpacity="0" />
         </radialGradient>
         <radialGradient id="clm-ball" cx="0.38" cy="0.32" r="0.85">
-          <stop offset="0" stop-color="#ffffff" />
-          <stop offset="0.55" stop-color="#eef4ee" />
-          <stop offset="1" stop-color="#b9cdbd" />
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.55" stopColor="#eef4ee" />
+          <stop offset="1" stopColor="#b9cdbd" />
         </radialGradient>
         <filter id="clm-soft" x="-40%" y="-40%" width="180%" height="180%">
           <feGaussianBlur stdDeviation="10" />
