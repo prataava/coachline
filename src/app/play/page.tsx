@@ -1,6 +1,8 @@
 // COACHLINE — Play Center (spec §10): pintu masuk semua pertandingan
-// yang bisa dimainkan. Mode yang belum ada implementasinya ditandai
-// jelas "Segera Hadir" / "Dalam Pengembangan" — tidak diklaim berfungsi.
+// yang bisa dimainkan. Kartu yang bisa dimainkan berlabel
+// "Bisa dimainkan" + "Mainkan →"; yang belum siap berlabel
+// "Belum tersedia" atau "Segera Hadir — Butuh Server" dan TIDAK
+// berupa tautan — tidak ada klaim palsu soal mode yang belum ada.
 
 import Link from "next/link";
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
@@ -12,74 +14,77 @@ interface ModeCard {
   href?: string;
   badge?: string;
   accent?: boolean;
+  /** Teks penjelas untuk kartu tanpa tautan (bukan klaim "Phase 2"). */
+  closedNote?: string;
+  /** Rute alternatif yang benar-benar bisa dimainkan, bila ada. */
+  altHref?: string;
+  altLabel?: string;
 }
 
 const MODES: ModeCard[] = [
   {
-    title: "Play Now",
+    title: "Quick Match",
     description:
-      "Langsung main: pilih dua klub, atur line-up, dan mulai pertandingan. Tanpa halaman manajemen panjang.",
+      "Langsung main: pilih dua klub, atur line-up, dan mulai pertandingan. Pertandingan kilat 9 langkah: tim, stadion, cuaca, durasi, kesulitan, mode, line-up, lalu START MATCH.",
     href: "/play/quick",
     accent: true,
   },
   {
-    title: "Quick Match",
-    description:
-      "Pertandingan kilat 9 langkah: tim, stadion, cuaca, durasi, kesulitan, mode, line-up, lalu START MATCH.",
-    href: "/play/quick",
-  },
-  {
     title: "Career Match",
     description:
-      "Mainkan fixture kariermu yang sedang berjalan — lewat Coach Mode atau Direct Play. Hasil masuk karier.",
+      "Mainkan fixture kariermu yang sedang berjalan lewat Coach Mode. Hasil tercatat di karier yang sama.",
     href: "/play/career",
   },
   {
     title: "Online Versus",
     description:
-      "1 vs 1 real-time melawan pemain lain, dengan ranking dan riwayat pertandingan.",
-    href: "/play/online/matchmaking",
-    badge: "Segera Hadir",
+      "Rencana: 1 vs 1 melawan pemain lain, dengan ranking dan riwayat. Belum tersedia — butuh server.",
+    badge: "Segera Hadir — Butuh Server",
+    closedNote: "Segera Hadir — Butuh Server.",
   },
   {
     title: "Online Friendly",
     description:
-      "Undang teman lewat room code, pilih klub dan susunan pemain, lalu bertanding langsung.",
-    href: "/play/online/room",
-    badge: "Segera Hadir",
+      "Rencana: undang teman lewat room code, pilih klub dan susunan pemain, lalu bertanding langsung. Belum tersedia — butuh server.",
+    badge: "Segera Hadir — Butuh Server",
+    closedNote: "Segera Hadir — Butuh Server.",
   },
   {
     title: "Online Career",
     description:
-      "Beberapa manajer dalam satu dunia karier: klub berbeda, kompetisi bersama, transfer antarklub.",
-    href: "/play/online",
-    badge: "Segera Hadir",
+      "Rencana: beberapa manajer dalam satu dunia karier — klub berbeda, kompetisi bersama, transfer antarklub. Belum tersedia — butuh server.",
+    badge: "Segera Hadir — Butuh Server",
+    closedNote: "Segera Hadir — Butuh Server.",
   },
   {
     title: "Draft Arena",
     description:
-      "Draft pemain bergiliran dari player pool, bangun tim, lalu bertanding di turnamen draft.",
-    href: "/play/online",
-    badge: "Segera Hadir",
+      "Draft pemain bergiliran dari player pool dan bangun tim — bisa dimainkan lokal di perangkat ini (lawan AI). Turnamen antar pemain tetap butuh server.",
+    href: "/game/online",
+    badge: "Bisa dimainkan (Lokal)",
   },
   {
     title: "Tournament",
     description:
-      "Turnamen knockout dan liga — dari fase grup sampai final. Termasuk Draft Tournament.",
-    href: "/play/online",
-    badge: "Segera Hadir",
+      "Rencana: turnamen knockout dan liga — dari fase grup sampai final, termasuk Draft Tournament. Belum tersedia — butuh server.",
+    badge: "Segera Hadir — Butuh Server",
+    closedNote: "Segera Hadir — Butuh Server.",
   },
   {
     title: "Training Match",
     description:
       "Laga latihan internal: uji taktik dan formasi baru melawan skuad sendiri tanpa tekanan hasil.",
-    badge: "Dalam Pengembangan",
+    badge: "Belum tersedia",
+    closedNote: "Belum dibuka di menu ini.",
   },
   {
     title: "Penalty Shootout",
     description:
       "Adu penalti: eksekusi dan tebak arah tendangan kiper dalam duel lima tendangan.",
-    badge: "Dalam Pengembangan",
+    badge: "Belum tersedia",
+    closedNote: "Belum dibuka di menu ini.",
+    altHref: "/play/quick",
+    altLabel: "Mainkan lewat Quick Play (mode adu penalti)",
   },
 ];
 
@@ -105,12 +110,18 @@ export default function PlayCenterPage() {
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-lg font-bold">{mode.title}</h2>
                 {mode.badge ? (
-                  <span className="shrink-0 rounded-full bg-night-700 px-2.5 py-1 text-xs font-semibold text-amber-300">
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold text-white ${
+                      mode.badge.startsWith("Bisa dimainkan")
+                        ? "bg-pitch-600"
+                        : "bg-night-700 text-amber-300"
+                    }`}
+                  >
                     {mode.badge}
                   </span>
                 ) : (
                   <span className="shrink-0 rounded-full bg-pitch-600 px-2.5 py-1 text-xs font-semibold text-white">
-                    Mainkan
+                    Bisa dimainkan
                   </span>
                 )}
               </div>
@@ -119,11 +130,22 @@ export default function PlayCenterPage() {
               </p>
               {mode.href ? (
                 <span className="mt-4 inline-block text-sm font-semibold text-pitch-400">
-                  Buka →
+                  Mainkan →
                 </span>
               ) : (
                 <span className="mt-4 inline-block text-sm text-zinc-500">
-                  Belum tersedia di Phase 2 Gelombang 1.
+                  {mode.closedNote ?? "Belum dibuka di menu ini."}
+                  {mode.altHref ? (
+                    <>
+                      {" "}
+                      <Link
+                        href={mode.altHref}
+                        className="font-semibold text-pitch-400 underline"
+                      >
+                        {mode.altLabel ?? "Coba lewat rute lain"}
+                      </Link>
+                    </>
+                  ) : null}
                 </span>
               )}
             </>
@@ -152,9 +174,17 @@ export default function PlayCenterPage() {
       <RecentResults />
 
       <p className="mt-8 text-xs text-zinc-500">
-        Mode online, draft, turnamen, training match, dan adu penalti masih
-        dalam pengembangan — kartu di atas tidak diklaim berfungsi sebelum
-        pengujian berhasil.
+        Online Versus, turnamen online, dan Training Match masih dalam
+        pengembangan. Draft Arena lokal sudah bisa dimainkan — buka lewat{" "}
+        <Link href="/game/online" className="font-semibold text-pitch-400 underline">
+          layar Online di game
+        </Link>
+        . Adu penalti sudah ada di mesin game dan akan dibuka di menu setelah
+        pengujian selesai; sementara itu bisa dimainkan lewat{" "}
+        <Link href="/play/quick" className="font-semibold text-pitch-400 underline">
+          Quick Play (mode adu penalti)
+        </Link>
+        .
       </p>
     </main>
     </GameLegacyWrapper>

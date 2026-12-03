@@ -1,7 +1,9 @@
 // Komponen + util bersama untuk skeleton Online Play.
 // ATURAN: file ini hanya berisi UI penanda status — tidak ada koneksi server,
-// tidak ada pertandingan nyata. Semua tombol yang belum berfungsi HARUS
-// memakai <SoonBadge /> dan berlabel "Segera Hadir" / "Butuh server".
+// tidak ada pertandingan nyata. Semua yang belum berfungsi HARUS
+// memakai <SoonBadge /> dan berlabel "Segera Hadir — Butuh Server".
+// Pengecualian: Draft Arena lokal BISA dimainkan (lihat layar Online di
+// game, /game/online) — jadi penanda server harus menyebutkannya.
 
 export function SoonBadge({ label = "Segera Hadir" }: { label?: string }) {
   return (
@@ -16,10 +18,8 @@ export function ServerNotice() {
     <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
       <p className="font-semibold">Multiplayer online belum tersedia.</p>
       <p className="mt-1 text-amber-200/80">
-        Pertandingan online membutuhkan server — saat ini belum ada server
-        multiplayer COACHLINE. Halaman ini hanya kerangka (skeleton): tombol
-        yang berlabel &ldquo;Segera Hadir&rdquo; belum berfungsi dan tidak
-        memulai pertandingan apa pun.
+        Mode berlabel &ldquo;Segera Hadir — Butuh Server&rdquo; belum bisa
+        dimainkan. Draft Arena lokal bisa dimainkan.
       </p>
     </div>
   );

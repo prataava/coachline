@@ -40,6 +40,9 @@ export interface GameMode {
   target: GameScreen;
   /** true = bisa dimainkan sekarang; false = "Segera Hadir". */
   available: boolean;
+  /** Label badge khusus bila mode hanya sebagian bisa dimainkan
+   *  (mis. Online: Draft Arena lokal bisa, vs pemain nyata belum). */
+  badge?: string;
 }
 
 export const GAME_MODES: readonly GameMode[] = [
@@ -92,6 +95,12 @@ export const GAME_MODES: readonly GameMode[] = [
     info: "Draft Arena lokal bisa dimainkan · Vs pemain nyata: Segera Hadir (butuh server)",
     target: "online",
     available: true,
+    // JUJUR: kartu ini membuka hub Online — di dalamnya hanya Draft Arena
+    // lokal yang bisa dimainkan; semua mode vs pemain nyata berlabel
+    // "Segera Hadir — Butuh Server" dan tidak bisa diklik. Karena itu
+    // badge-nya BUKAN "Main Sekarang": mode ini hanya sebagian bisa
+    // dimainkan, dan klik tidak pernah mengaktifkan laga vs nyata.
+    badge: "Sebagian bisa dimainkan",
   },
   {
     id: "challenge",
@@ -266,7 +275,17 @@ export default function ModeSelector({
               <span className="cl-mode-card-title">{m.title}</span>
               <span className="cl-mode-card-tagline">{m.tagline}</span>
               {!m.available ? (
-                <span className="cl-mode-card-badge">Segera Hadir</span>
+                <>
+                  <span className="cl-mode-card-badge">Segera Hadir</span>
+                  <span
+                    className="cl-mode-card-note"
+                    style={{ fontSize: 12, lineHeight: 1.5, color: "#a1a1aa" }}
+                  >
+                    Belum dibangun — pilih untuk lihat penjelasan
+                  </span>
+                </>
+              ) : m.badge ? (
+                <span className="cl-mode-card-badge">{m.badge}</span>
               ) : (
                 <span className="cl-mode-card-badge cl-mode-card-badge-live">
                   Main Sekarang

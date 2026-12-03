@@ -123,7 +123,7 @@ export default function MainMenu({
     { id: "new", testId: "menu-new-game", label: "New Game", sub: "Mulai karier pelatih baru", icon: "new", screen: "career-wizard" },
     { id: "load", testId: "menu-load", label: "Load Game", sub: "Buka save yang tersimpan", icon: "load", screen: "load" },
     { id: "quick", testId: "menu-quickplay", label: "Quick Play", sub: "Langsung main lawan AI", icon: "quick", screen: "quickplay" },
-    { id: "online", testId: "menu-online", label: "Online", sub: "Draft Arena & Private Room", icon: "online", screen: "online", badge: "Segera Hadir" },
+    { id: "online", testId: "menu-online", label: "Online", sub: "Draft Arena lokal bisa dimainkan · Lawan pemain nyata belum tersedia (butuh server)", icon: "online", screen: "online", badge: "Sebagian bisa dimainkan" },
     { id: "settings", testId: "menu-settings", label: "Settings", sub: "Grafis, suara & bahasa", icon: "settings", screen: "settings" },
     { id: "profile", testId: "menu-profile", label: "Profile", sub: "Profil & statistik pelatih", icon: "profile", screen: "profile" },
   ];
@@ -147,7 +147,7 @@ export default function MainMenu({
         <div className="cl-menu-main">
           {/* Kolom kiri: brand + PLAY + Continue */}
           <div className="cl-menu-brand">
-            <p className="cl-menu-eyebrow">Real Football Manager</p>
+            <p className="cl-menu-eyebrow">Simulasi Manajer Sepak Bola</p>
             <h1 className="cl-menu-logo">
               Coach<span>line</span>
             </h1>

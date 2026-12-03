@@ -4,7 +4,10 @@
 // Tambahan (preferensi tersimpan di perangkat ini, bukan klaim palsu):
 // bahasa (UI saat ini Bahasa Indonesia), mata uang tampilan, autosave
 // mingguan, Match Settings, dan aksesibilitas terpisah — semuanya disimpan
-// di localStorage dan dilabeli apa adanya bila belum diterapkan layar lain.
+// di localStorage dan JUJUR dilabeli "disimpan, belum berpengaruh" karena
+// tidak ada pembaca key-nya di seluruh src: memilihnya tidak mengubah game.
+// Satu pengecualian yang benar-benar bekerja: tombol "Suara mati"
+// aksesibilitas langsung mematikan/menghidupkan suara (dua arah).
 "use client";
 
 import { useEffect, useState } from "react";
@@ -55,6 +58,33 @@ const CURRENCY_KEY = "coachline:game:currency";
 const MATCH_KEY = "coachline:game:match-settings";
 const A11Y_KEY = "coachline:game:accessibility";
 const AUTOSAVE_KEY = "coachline:game:autosave";
+
+/** Label jujur untuk preferensi yang hanya tersimpan tanpa pembaca di
+ *  seluruh src: memilihnya tidak mengubah game apa pun. Dipakai di
+ *  Bahasa, Mata uang, Pengaturan Laga, Aksesibilitas, dan Autosave. */
+function StoredBadge() {
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        borderRadius: 999,
+        border: "1px solid rgba(245, 158, 11, 0.4)",
+        background: "rgba(245, 158, 11, 0.1)",
+        color: "#fcd34d",
+        fontSize: 11,
+        fontWeight: 700,
+        letterSpacing: "0.02em",
+        padding: "2px 8px",
+        marginLeft: 8,
+        verticalAlign: "middle",
+        whiteSpace: "nowrap",
+      }}
+    >
+      Disimpan, belum berpengaruh
+    </span>
+  );
+}
 
 function readPref(key: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
@@ -173,7 +203,9 @@ export default function SettingsScreen({
         <p className="cl-settings-eyebrow">COACHLINE</p>
         <h1 className="cl-settings-title">Settings</h1>
         <p className="cl-settings-sub">
-          Semua pengaturan tersimpan di perangkat ini dan langsung berlaku.
+          Pengaturan tersimpan di perangkat ini. Suara, grafis, dan tampilan
+          langsung berlaku; yang berlabel &ldquo;disimpan, belum
+          berpengaruh&rdquo; baru tersimpan dan belum mengubah game.
           {savedNote ? " — tersimpan." : ""}
         </p>
 
@@ -221,7 +253,10 @@ export default function SettingsScreen({
               <section aria-label="Bahasa dan mata uang">
                 <h2>Bahasa &amp; Mata Uang</h2>
                 <div className="cl-settings-row">
-                  <span>Bahasa antarmuka</span>
+                  <span>
+                    Bahasa antarmuka
+                    <StoredBadge />
+                  </span>
                   <GameSelect
                     label="Bahasa"
                     value={language}
@@ -238,12 +273,16 @@ export default function SettingsScreen({
                   />
                 </div>
                 <p className="cl-settings-note">
-                  UI COACHLINE saat ini berbahasa Indonesia. Pilihan bahasa
-                  tersimpan untuk pembaruan bahasa mendatang — memilih English
-                  belum mengubah teks yang sudah ada.
+                  <strong>Disimpan, belum berpengaruh:</strong> UI COACHLINE
+                  saat ini berbahasa Indonesia. Pilihan bahasa tersimpan untuk
+                  pembaruan bahasa mendatang — memilih English belum mengubah
+                  teks yang sudah ada.
                 </p>
                 <div className="cl-settings-row">
-                  <span>Mata uang tampilan</span>
+                  <span>
+                    Mata uang tampilan
+                    <StoredBadge />
+                  </span>
                   <GameSelect
                     label="Mata uang"
                     value={currency}
@@ -262,9 +301,9 @@ export default function SettingsScreen({
                   />
                 </div>
                 <p className="cl-settings-note">
-                  Pilihan mata uang tersimpan di perangkat ini. Angka keuangan
-                  di layar game saat ini masih ditampilkan dalam Euro (estimasi
-                  game).
+                  <strong>Disimpan, belum berpengaruh:</strong> pilihan mata
+                  uang tersimpan di perangkat ini. Angka keuangan di layar game
+                  saat ini masih ditampilkan dalam Euro (estimasi game).
                 </p>
               </section>
             )}
@@ -380,7 +419,10 @@ export default function SettingsScreen({
 
             {category === "laga" && (
               <section aria-label="Pengaturan laga">
-                <h2>Pengaturan Laga</h2>
+                <h2>
+                  Pengaturan Laga
+                  <StoredBadge />
+                </h2>
                 <div className="cl-settings-row">
                   <span>Kamera laga</span>
                   <GameSelect
@@ -427,15 +469,20 @@ export default function SettingsScreen({
                   />
                 </div>
                 <p className="cl-settings-note">
-                  Pengaturan ini tersimpan di perangkat ini dan dibaca oleh
-                  layar laga yang mendukungnya.
+                  <strong>Disimpan, belum berpengaruh:</strong> pengaturan ini
+                  tersimpan di perangkat ini, tetapi belum ada layar laga yang
+                  membacanya — kamera, replay, dan kecepatan laga saat ini
+                  memakai bawaan game.
                 </p>
               </section>
             )}
 
             {category === "aksesibilitas" && (
               <section aria-label="Aksesibilitas">
-                <h2>Aksesibilitas</h2>
+                <h2>
+                  Aksesibilitas
+                  <StoredBadge />
+                </h2>
                 <div className="cl-settings-row">
                   <span>Mode buta warna</span>
                   <GameToggle
@@ -458,11 +505,12 @@ export default function SettingsScreen({
                     checked={a11y.soundsOff}
                     testId="settings-a11y-sounds"
                     onChange={(v) => {
+                      // Dua arah: ON mematikan suara, OFF menghidupkan
+                      // kembali (sebelumnya OFF tidak menghidupkan lagi).
                       setA11yPref({ soundsOff: v });
-                      if (v) {
-                        gameSound.setEnabled(false);
-                        setSoundOn(false);
-                      }
+                      gameSound.setEnabled(!v);
+                      setSoundOn(!v);
+                      if (!v) gameSound.playClick();
                     }}
                   />
                 </div>
@@ -483,9 +531,12 @@ export default function SettingsScreen({
                   />
                 </div>
                 <p className="cl-settings-note">
-                  Pengaturan aksesibilitas tersimpan di perangkat ini. Mode
-                  buta warna dan haptik diterapkan bertahap di pembaruan
-                  aksesibilitas — pilihanmu sudah tersimpan.
+                  <strong>Disimpan, belum berpengaruh:</strong> pengaturan
+                  aksesibilitas tersimpan di perangkat ini, tetapi belum ada
+                  layar yang menerapkannya. Pengecualian: tombol
+                  &ldquo;Suara mati&rdquo; di atas langsung mematikan dan
+                  menghidupkan suara. Mode buta warna dan haptik diterapkan
+                  bertahap di pembaruan aksesibilitas.
                 </p>
               </section>
             )}
@@ -494,7 +545,10 @@ export default function SettingsScreen({
               <section aria-label="Penyimpanan">
                 <h2>Penyimpanan</h2>
                 <div className="cl-settings-row">
-                  <span>Autosave mingguan</span>
+                  <span>
+                    Autosave mingguan
+                    <StoredBadge />
+                  </span>
                   <GameToggle
                     checked={autosave}
                     testId="settings-autosave"
@@ -506,10 +560,11 @@ export default function SettingsScreen({
                   />
                 </div>
                 <p className="cl-settings-note">
-                  Autosave menyimpan progres karier tiap minggu game (1 file
-                  autosave bergilir). Save manual tersedia lewat layar Load
-                  Game — 3 slot manual per karier game, plus save lama yang
-                  tetap tersimpan dan tidak dihapus.
+                  <strong>Disimpan, belum berpengaruh:</strong> saat ini belum
+                  ada kode yang menjalankan autosave mingguan — progres karier
+                  hanya tersimpan lewat save manual. Save manual tersedia lewat
+                  layar Load Game — 3 slot manual per karier game, plus save
+                  lama yang tetap tersimpan dan tidak dihapus.
                 </p>
                 <p className="cl-settings-note">
                   Pengaturan bahasa, kontrol keyboard, dan aksesibilitas

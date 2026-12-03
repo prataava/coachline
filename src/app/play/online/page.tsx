@@ -1,30 +1,28 @@
 import Link from "next/link";
 import { ServerNotice, SoonBadge } from "./_shared";
 
+// Menu online: semuanya "Segera Hadir — Butuh Server" dan BUKAN tautan.
+// Tidak ada satu pun yang boleh diklik menuju pertandingan online palsu.
 const MENU = [
   {
-    href: "/play/online/room",
     label: "Room — Friendly",
     desc: "Buat room (kode lokal) atau masuk dengan kode room.",
-    status: "Segera Hadir",
+    status: "Segera Hadir — Butuh Server",
   },
   {
-    href: "/play/online/matchmaking",
     label: "Matchmaking — Online Versus 1v1",
     desc: "Cari lawan seimbang berdasarkan rating. Mode ranking.",
-    status: "Butuh server",
+    status: "Segera Hadir — Butuh Server",
   },
   {
-    href: "/play/online/friends",
     label: "Teman",
     desc: "Daftar teman, undang bertanding, lihat siapa yang online.",
-    status: "Segera Hadir",
+    status: "Segera Hadir — Butuh Server",
   },
   {
-    href: "/play/online/leaderboard",
     label: "Leaderboard",
     desc: "Peringkat pemain Online Versus berdasarkan rating.",
-    status: "Segera Hadir",
+    status: "Segera Hadir — Butuh Server",
   },
 ];
 
@@ -50,17 +48,20 @@ export default function OnlineLobbyPage() {
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         {MENU.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="rounded-xl border border-zinc-800 bg-night-800 p-5 transition hover:border-pitch-500/60"
+          <article
+            key={item.label}
+            className="rounded-xl border border-zinc-800 bg-night-800 p-5"
+            aria-label={`${item.label} — ${item.status}`}
           >
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-lg font-bold">{item.label}</h2>
               <SoonBadge label={item.status} />
             </div>
             <p className="mt-2 text-sm text-zinc-400">{item.desc}</p>
-          </Link>
+            <p className="mt-3 text-sm text-zinc-500">
+              Belum bisa dimainkan — butuh server.
+            </p>
+          </article>
         ))}
       </div>
 
