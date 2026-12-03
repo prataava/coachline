@@ -29,12 +29,15 @@ import {
   canProceed,
   createCareerGame,
   defaultDraft,
+  formatGameDate,
   listGameCareerSlots,
   loadActiveGameCareer,
   saveGameCareer,
   validateDraft,
   type CareerDraft,
+  type CareerGame,
   type DifficultyId,
+  type GameCareerSlotSummary,
   type GameCareerType,
   type JobOffer,
 } from "@/lib/game/career-store";
@@ -72,6 +75,50 @@ const DB_DATE_OPTIONS = [
   { value: "2026-08-01", label: "1 Agu 2026 — awal musim" },
   { value: "2026-09-01", label: "1 Sep 2026 — bursa ditutup" },
 ];
+
+/** Peta label Indonesia — jangan tampilkan id mentah / bahasa Inggris di ringkasan & panel. */
+const PHILOSOPHY_LABELS_ID: Record<string, string> = {
+  possession: "Penguasaan Bola",
+  "tiki-taka": "Tiki-Taka",
+  gegenpressing: "Gegenpressing",
+  "high-press": "Tekanan Tinggi",
+  "counter-attack": "Serangan Balik",
+  direct: "Sepak Bola Langsung",
+  "positional-play": "Permainan Posisi",
+  "low-block": "Blok Rendah",
+  "mid-block": "Blok Menengah",
+  "vertical-tiki-taka": "Tiki-Taka Vertikal",
+  custom: "Kustom",
+};
+const FFP_LABELS: Record<string, string> = {
+  strict: "Ketat",
+  standard: "Standar",
+  off: "Mati",
+};
+const TRANSFER_MODE_LABELS: Record<string, string> = {
+  realistic: "Realistis",
+  generous: "Longgar",
+  tight: "Ketat",
+};
+const TRANSFER_SETTINGS_LABELS: Record<string, string> = {
+  realistic: "Realistis",
+  relaxed: "Longgar",
+  strict: "Ketat",
+};
+
+function philosophyLabel(id: string | undefined): string {
+  if (!id) return "—";
+  return PHILOSOPHY_LABELS_ID[id] ?? id;
+}
+
+/** EUR (estimasi game) — rumus sama dengan createCareerGame. */
+function formatEur(value: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  }).format(Math.round(value));
+}
 
 /** Panel pratinjau kanan (kolom kedua landscape) — langkah tidak pernah kosong. */
 function SidePanel({
@@ -128,11 +175,18 @@ export function GameCareerWizard({
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [occupiedSlots, setOccupiedSlots] = useState<number[]>([]);
+  const [slotSummaries, setSlotSummaries] = useState<GameCareerSlotSummary[]>([]);
+  /** Slot terisi yang sudah dikonfirmasi untuk ditimpa (konfirmasi dua-tahap). */
+  const [overwriteConfirmed, setOverwriteConfirmed] = useState<number | null>(null);
+  /** Karier yang baru saja tersimpan — layar sukses pasca-wizard. */
+  const [finished, setFinished] = useState<CareerGame | null>(null);
 
   useEffect(() => {
     setActive(loadActiveGameCareer());
-    setOccupiedSlots(listGameCareerSlots().map((s) => s.slot));
-    const firstFree = listGameCareerSlots().map((s) => s.slot);
+    const slots = listGameCareerSlots();
+    setOccupiedSlots(slots.map((s) => s.slot));
+    setSlotSummaries(slots);
+    const firstFree = slots.map((s) => s.slot);
     setSlot([1, 2, 3, 4, 5].find((n) => !firstFree.includes(n)) ?? 1);
     let cancelled = false;
     Promise.all([getLeagues(), getClubs()])
@@ -151,9 +205,17 @@ export function GameCareerWizard({
     };
   }, []);
 
-  const errors = useMemo(() => validateDraft(draft), [draft]);
-  const stepError = errors.find((e) => e.step === step)?.message ?? null;
-  const canNext = canProceed(draft, step);
+  const storeErrors = useMemo(() => validateDraft(draft), [draft]);
+
+  // F-W8: slot bisa berubah sejak mount (karier lain tersimpan) — hitung
+  // ulang setiap kali layar slot (langkah 13) tampil.
+  useEffect(() => {
+    if (step === WIZARD_STEPS.length - 1) {
+      const slots = listGameCareerSlots();
+      setOccupiedSlots(slots.map((s) => s.slot));
+      setSlotSummaries(slots);
+    }
+  }, [step]);
 
   const nationsInData = useMemo(
     () => [...new Set(leagues.map((l) => l.country))].sort(),
@@ -184,6 +246,69 @@ export function GameCareerWizard({
   );
   const difficulty = draft.difficulty ?? "normal";
   const difficultyMeta = DIFFICULTY_META[difficulty as DifficultyId];
+  const world = draft.worldConfig ?? {};
+
+  // Pemeriksaan silang lokal — validateDraft tinggal di career-store.ts
+  // (file Batch 1, tidak boleh diedit dari sini), jadi celah yang tidak
+  // ditangkap di sana ditangkap di sini dan ikut memblokir Lanjut/Mulai.
+  const localErrors = useMemo(() => {
+    const errs: { step: number; message: string }[] = [];
+    // F-W1 (jaring pengaman): klub harus benar-benar ada di liga terpilih.
+    if (
+      draft.clubId &&
+      clubs.length > 0 &&
+      !filteredClubs.some((c) => c.id === draft.clubId)
+    ) {
+      errs.push({
+        step: 4,
+        message: "Klub yang dipilih tidak ada di liga terpilih. Pilih ulang klubmu.",
+      });
+    }
+    // F-W8: umur NaN / bukan angka tidak boleh lolos (NaN < 25 || NaN > 70 = false).
+    const age = draft.manager?.age;
+    if (age !== undefined && !Number.isFinite(age)) {
+      errs.push({ step: 6, message: "Umur pelatih harus diisi angka 25–70 tahun." });
+    }
+    // F-W5: kedua toggle pemain tidak boleh sama-sama OFF (dunia tanpa pemain).
+    if ((world.useRealPlayers ?? true) === false && (world.useGeneratedPlayers ?? false) === false) {
+      errs.push({
+        step: 5,
+        message:
+          "Pilih minimal satu jenis pemain — pemain asli atau pemain generated. Dunia tanpa pemain tidak bisa dimainkan.",
+      });
+    }
+    return errs;
+  }, [draft, clubs, filteredClubs, world]);
+
+  const errors = useMemo(
+    () => [...storeErrors, ...localErrors],
+    [storeErrors, localErrors],
+  );
+  const stepError = errors.find((e) => e.step === step)?.message ?? null;
+  const canNext =
+    canProceed(draft, step) && !localErrors.some((e) => e.step === step);
+
+  // F-W7 (langkah 10): angka anggaran hasil hitungan — rumus sama dengan
+  // createCareerGame: (2.000.000 + reputasi × 120.000) × pengali kesulitan.
+  const estimatedBudget = useMemo(() => {
+    const reputation = selectedClub?.reputation ?? draft.clubReputation ?? 50;
+    return Math.round((2000000 + reputation * 120000) * difficultyMeta.budgetMult);
+  }, [selectedClub, draft.clubReputation, difficultyMeta]);
+
+  // F-W3: status konfirmasi timpa untuk slot yang dipilih.
+  const slotOccupied = occupiedSlots.includes(slot);
+  const occupiedSummary = slotSummaries.find((s) => s.slot === slot);
+  const needsOverwriteConfirm = slotOccupied && overwriteConfirmed !== slot;
+  const firstFreeSlot = [1, 2, 3, 4, 5].find((n) => !occupiedSlots.includes(n));
+  // negara itu bisa dipilih tapi langkah liga kosong selamanya.
+  // F-W6: bila data liga gagal dimuat, jangan tampilkan 16 negara fallback —
+  // negara itu bisa dipilih tapi langkah liga kosong selamanya.
+  const nationOptions =
+    loadError || leagues.length === 0
+      ? nationsInData
+      : nationsInData.length > 0
+        ? nationsInData
+        : COUNTRIES;
 
   function patch(p: Partial<CareerDraft>) {
     setDraft((d) => ({ ...d, ...p }));
@@ -197,6 +322,29 @@ export function GameCareerWizard({
   function toggle<T>(list: T[] | undefined, value: T): T[] {
     const arr = list ?? [];
     return arr.includes(value) ? arr.filter((v) => v !== value) : [...arr, value];
+  }
+
+  // F-W1: ubah negara → kosongkan liga + klub; ubah liga → kosongkan klub.
+  function toggleNation(n: string) {
+    setDraft((d) => ({
+      ...d,
+      nations: toggle(d.nations, n),
+      leagueIds: [],
+      clubId: null,
+      clubName: null,
+      leagueName: null,
+      clubReputation: undefined,
+    }));
+  }
+  function toggleLeague(id: string) {
+    setDraft((d) => ({
+      ...d,
+      leagueIds: toggle(d.leagueIds, id),
+      clubId: null,
+      clubName: null,
+      leagueName: null,
+      clubReputation: undefined,
+    }));
   }
 
   function goTo(s: number) {
@@ -236,13 +384,16 @@ export function GameCareerWizard({
         squadNames,
         jobOffers,
         boardTarget,
+        // F-W1 (Batch 1): teruskan daftar klub valid per liga agar jaring
+        // pengaman silang di store aktif — tanpa ini validateDraft di
+        // store tidak bisa menolak clubId dari liga lain.
+        validClubIds: filteredClubs.map((c) => c.id),
       });
       saveGameCareer(game);
-      if (onStarted) {
-        onStarted();
-      } else {
-        router.push("/game/career/hub");
-      }
+      // F-W2: SIMPAN dulu, baru tampilkan layar sukses (jangan langsung loncat ke hub).
+      setFinished(game);
+      setOccupiedSlots(listGameCareerSlots().map((s) => s.slot));
+      setSlotSummaries(listGameCareerSlots());
     } catch (err) {
       setStartError(err instanceof Error ? err.message : "Gagal memulai karier.");
     } finally {
@@ -287,7 +438,7 @@ export function GameCareerWizard({
               </div>
               <dl className="mt-5 grid gap-2 sm:grid-cols-2">
                 {[
-                  ["Tanggal", active.currentDate],
+                  ["Tanggal", formatGameDate(active.currentDate)],
                   ["Laga dimainkan", String(active.matchesPlayed)],
                   ["Moral skuad", `${active.squadMorale}/100`],
                   ["Kepercayaan dewan", `${active.boardConfidence}/100`],
@@ -326,6 +477,10 @@ export function GameCareerWizard({
                   Buat Karier Baru
                 </button>
               </div>
+              <p className="mt-3 text-sm text-[var(--cl-text-2)]">
+                Karier lamamu tidak dihapus — hanya menjadi tidak aktif. Kamu
+                tetap bisa membukanya lagi dari slot penyimpanannya.
+              </p>
             </div>
             <SidePanel
               title="Lanjutkan dari Terakhir Main"
@@ -353,8 +508,114 @@ export function GameCareerWizard({
     );
   }
 
+  // F-W2: layar sukses pasca-wizard — tampil hanya setelah karier tersimpan.
+  if (finished) {
+    const finishCrest = finished.clubName
+      ? crestColorsForClub(finished.clubName)
+      : null;
+    const openHub = () => {
+      if (onStarted) {
+        onStarted();
+      } else {
+        router.push("/game/career/hub");
+      }
+    };
+    const makeAnother = () => {
+      setFinished(null);
+      setActive(null);
+      setDraft(defaultDraft());
+      setStep(0);
+      setVisited([0]);
+      setOverwriteConfirmed(null);
+      const slots = listGameCareerSlots();
+      setOccupiedSlots(slots.map((s) => s.slot));
+      setSlotSummaries(slots);
+      setSlot([1, 2, 3, 4, 5].find((n) => !slots.map((s) => s.slot).includes(n)) ?? 1);
+    };
+    return (
+      <main className="cl-career">
+        <div className="cl-career-shell">
+          <p className="cl-eyebrow">Manager Career · Game</p>
+          <h1 className="cl-display mt-2 text-4xl">Kariermu Siap!</h1>
+          <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+            Kariermu sudah tersimpan di perangkat ini. Lanjutkan dari Career Hub
+            untuk melihat jadwal, skuad, dan inbox awalmu.
+          </p>
+          <div className="cl-wizard-step mt-6">
+            <div className="cl-career-panel">
+              <div className="flex items-center gap-4">
+                {finishCrest && (
+                  <ClubCrest
+                    name={finished.clubName ?? "Klub"}
+                    primary={finishCrest.primary}
+                    secondary={finishCrest.secondary}
+                    shape={finishCrest.shape}
+                    pattern={finishCrest.pattern}
+                    size={72}
+                  />
+                )}
+                <div>
+                  <p className="text-xl font-black">{finished.manager.name}</p>
+                  <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+                    {joinWithSpaces(
+                      finished.clubName ?? "Tanpa Klub",
+                      "·",
+                      finished.leagueName ?? "—",
+                      "· Musim",
+                      finished.season,
+                    )}
+                  </p>
+                </div>
+              </div>
+              <dl className="mt-5 grid gap-2 sm:grid-cols-2">
+                {[
+                  ["Slot", `Slot ${finished.slot}`],
+                  ["Tanggal mulai", formatGameDate(finished.currentDate)],
+                  ["Anggaran transfer", `${formatEur(finished.transferBudget)} (estimasi game)`],
+                  ["Target dewan", finished.objectives[0]?.text ?? "—"],
+                ].map(([k, v]) => (
+                  <div key={k} className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
+                    <dt className="text-xs text-[var(--cl-text-3)]">{k}</dt>
+                    <dd className="text-sm font-semibold">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className="cl-btn-primary"
+                  data-testid="open-career-hub"
+                  onClick={openHub}
+                >
+                  Buka Career Hub
+                </button>
+                <button
+                  type="button"
+                  className="cl-btn-ghost"
+                  data-testid="make-another-career"
+                  onClick={makeAnother}
+                >
+                  Buat Karier Lain
+                </button>
+              </div>
+            </div>
+            <SidePanel title="Yang Tersimpan">
+              <SideRow label="Manajer" value={finished.manager.name} />
+              <SideRow label="Klub" value={finished.clubName ?? "Tanpa klub"} />
+              <SideRow label="Liga" value={finished.leagueName ?? "—"} />
+              <SideRow label="Kesulitan" value={DIFFICULTY_META[finished.difficulty].label} />
+              <p className="mt-3 text-sm text-[var(--cl-text-2)]">
+                Semua pilihan wizard — negara, liga, klub, gaya melatih, keuangan,
+                dan dunia game — sudah tersimpan bersama karier ini.
+              </p>
+            </SidePanel>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   const labelCls = "mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--cl-text-2)]";
-  const world = draft.worldConfig ?? {};
 
   return (
     <main className="cl-career">
@@ -368,7 +629,18 @@ export function GameCareerWizard({
 
         {loadError && (
           <div className="cl-career-notice mt-4" role="alert">
-            Data liga gagal dimuat: {loadError} Jalankan &quot;npm run data:split&quot; lalu muat ulang.
+            <p>
+              Data liga gagal dimuat. Periksa koneksimu, lalu coba muat ulang
+              halaman ini.
+            </p>
+            <button
+              type="button"
+              className="cl-btn-primary mt-3"
+              data-testid="reload-after-load-error"
+              onClick={() => window.location.reload()}
+            >
+              Muat Ulang
+            </button>
           </div>
         )}
         {stepError && (
@@ -415,9 +687,9 @@ export function GameCareerWizard({
                 }
               >
                 <SideRow label="Tipe dipilih" value={selectedType?.label ?? "—"} />
-                <SideRow label="Negara tersedia" value={`${nationsInData.length || 16} negara`} />
-                <SideRow label="Liga tersedia" value={`${leagues.length || 13} liga`} />
-                <SideRow label="Klub tersedia" value={`${clubs.length || 250} klub`} />
+                <SideRow label="Negara tersedia" value={loadError ? "Belum termuat" : `${nationsInData.length || 16} negara`} />
+                <SideRow label="Liga tersedia" value={loadError ? "Belum termuat" : `${leagues.length || 13} liga`} />
+                <SideRow label="Klub tersedia" value={loadError ? "Belum termuat" : `${clubs.length || 250} klub`} />
                 <p className="mt-3 text-sm text-[var(--cl-text-2)]">
                   Seperti Football Manager, game merekomendasikan setup dari
                   pilihanmu: pilih tipe karier dulu, lalu negara, liga, dan klub
@@ -524,7 +796,7 @@ export function GameCareerWizard({
                   pilihanmu. Data dari database riset 2026/27 (13 liga).
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {(nationsInData.length > 0 ? nationsInData : COUNTRIES).map((n) => (
+                  {nationOptions.map((n) => (
                     <button
                       key={n}
                       type="button"
@@ -533,7 +805,7 @@ export function GameCareerWizard({
                       data-selected={draft.nations?.includes(n)}
                       aria-pressed={draft.nations?.includes(n)}
                       data-testid={`nation-${n}`}
-                      onClick={() => patch({ nations: toggle(draft.nations, n) })}
+                      onClick={() => toggleNation(n)}
                     >
                       <span className="flex items-center gap-2">
                         <FlagChip code={countryCodeFor(n)} name={n} />
@@ -542,6 +814,12 @@ export function GameCareerWizard({
                     </button>
                   ))}
                 </div>
+                {loadError && (
+                  <p className="mt-3 text-sm text-[var(--cl-text-2)]">
+                    Daftar negara belum bisa ditampilkan karena data liga gagal
+                    dimuat. Muat ulang halaman untuk mencoba lagi.
+                  </p>
+                )}
                 {leagues.length === 0 && !loadError && (
                   <p className="mt-3 text-sm text-[var(--cl-text-2)]">Memuat database liga…</p>
                 )}
@@ -580,8 +858,9 @@ export function GameCareerWizard({
             <div className="cl-wizard-step">
               <div>
                 <p className="text-sm text-[var(--cl-text-2)]">
-                  Pilih liga aktif musim ini. Bisa lebih dari satu bila perangkatmu
-                  memungkinkan.
+                  Pilih liga aktif musim ini. Kamu boleh memilih lebih dari
+                  satu liga, tetapi hanya liga pertama yang dipakai sebagai
+                  liga utama kariermu.
                 </p>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   {filteredLeagues.map((l) => (
@@ -592,7 +871,7 @@ export function GameCareerWizard({
                       data-selected={draft.leagueIds?.includes(l.id)}
                       aria-pressed={draft.leagueIds?.includes(l.id)}
                       data-testid={`league-${l.id}`}
-                      onClick={() => patch({ leagueIds: toggle(draft.leagueIds, l.id) })}
+                      onClick={() => toggleLeague(l.id)}
                     >
                       <span className="flex items-center gap-2 font-bold">
                         <FlagChip code={countryCodeFor(l.country)} name={l.country} />
@@ -748,7 +1027,13 @@ export function GameCareerWizard({
           {/* 6 — Dunia Game */}
           {step === 5 && (
             <div className="cl-wizard-step">
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <p className="cl-career-notice">
+                  Pengaturan di langkah ini disimpan bersama kariermu untuk
+                  pembaruan simulasi mendatang. Aturan finansial (FFP) diatur
+                  di langkah Keuangan.
+                </p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <div className="cl-toggle-card">
                   <GameToggle
                     label="Gunakan pemain asli (database 2026/27)"
@@ -785,16 +1070,6 @@ export function GameCareerWizard({
                   ]}
                   value={world.transferSettings ?? "realistic"}
                   onChange={(v) => patch({ worldConfig: { ...world, transferSettings: v as "realistic" | "relaxed" | "strict" } })}
-                />
-                <GameSelect
-                  label="Regulasi finansial"
-                  options={[
-                    { value: "strict", label: "Ketat (FFP)" },
-                    { value: "standard", label: "Standar" },
-                    { value: "off", label: "Mati" },
-                  ]}
-                  value={world.financialRegulation ?? "standard"}
-                  onChange={(v) => patch({ worldConfig: { ...world, financialRegulation: v as "strict" | "standard" | "off" } })}
                 />
                 <GameSelect
                   label="Aktivitas liga"
@@ -835,14 +1110,14 @@ export function GameCareerWizard({
                   value={world.seasonLength ?? "full"}
                   onChange={(v) => patch({ worldConfig: { ...world, seasonLength: v as "full" | "short" } })}
                 />
+                </div>
               </div>
               <SidePanel title="Dunia Gamemu">
                 <SideRow label="Pemain asli" value={world.useRealPlayers ?? true ? "Ya" : "Tidak"} />
                 <SideRow label="Pemain generated" value={world.useGeneratedPlayers ? "Ya (SIMULASI)" : "Tidak"} />
                 <SideRow label="Attribute masking" value={world.attributeMasking ?? true ? "Aktif" : "Mati"} />
-                <SideRow label="Tanggal database" value={world.databaseDate ?? "2026-07-01"} />
-                <SideRow label="Transfer" value={world.transferSettings ?? "realistic"} />
-                <SideRow label="Regulasi finansial" value={world.financialRegulation ?? "standard"} />
+                <SideRow label="Tanggal database" value={formatGameDate(world.databaseDate ?? "2026-07-01")} />
+                <SideRow label="Transfer" value={TRANSFER_SETTINGS_LABELS[world.transferSettings ?? "realistic"] ?? "Realistis"} />
                 <p className="mt-3 text-sm text-[var(--cl-text-2)]">
                   Pengaturan ini menentukan seberapa dalam simulasi berjalan.
                   Pemain asli memakai database riset 2026/27; pemain generated
@@ -1075,7 +1350,7 @@ export function GameCareerWizard({
                 }
               >
                 <SideRow label="Kepemimpinan" value={draft.coachingStyle?.leadership ?? "—"} />
-                <SideRow label="Filosofi" value={PHILOSOPHIES.find((p) => p.id === draft.coachingStyle?.philosophy)?.label ?? "—"} />
+                <SideRow label="Filosofi" value={philosophyLabel(draft.coachingStyle?.philosophy)} />
                 <SideRow label="Mentalitas" value={draft.coachingStyle?.mentality ?? "Seimbang"} />
                 <SideRow label="Pressing" value={draft.coachingStyle?.pressing ?? "Sedang"} />
                 <p className="mt-3 text-sm text-[var(--cl-text-2)]">
@@ -1083,7 +1358,7 @@ export function GameCareerWizard({
                     "Gaya melatih:",
                     draft.coachingStyle?.leadership ?? "—",
                     "·",
-                    PHILOSOPHIES.find((p) => p.id === draft.coachingStyle?.philosophy)?.label ?? "—",
+                    philosophyLabel(draft.coachingStyle?.philosophy),
                     "· Mentalitas",
                     (draft.coachingStyle?.mentality ?? "Seimbang").toLowerCase(),
                     "· Pressing",
@@ -1143,6 +1418,7 @@ export function GameCareerWizard({
           {/* 10 — Keuangan */}
           {step === 9 && (
             <div className="cl-wizard-step">
+              <div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <GameSelect
                   label="Aturan Financial Fair Play"
@@ -1179,9 +1455,20 @@ export function GameCareerWizard({
                   />
                 </div>
               </div>
+              <div className="mt-4 rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-4 py-3">
+                <p className="text-xs text-[var(--cl-text-3)]">Perkiraan anggaran transfer awal</p>
+                <p className="mt-1 text-xl font-black">{formatEur(estimatedBudget)}</p>
+                <p className="mt-1 text-xs text-[var(--cl-text-2)]">
+                  Dihitung dari reputasi klub{draft.careerType === "unemployed" ? " (tanpa klub: reputasi 50)" : ""} dikali
+                  pengali kesulitan ({difficultyMeta.label}, ×{difficultyMeta.budgetMult}).
+                  Angka ini estimasi game, bukan data resmi klub.
+                </p>
+              </div>
+              </div>
               <SidePanel title="Anggaranmu">
-                <SideRow label="FFP" value={draft.financialRules?.ffp ?? "standard"} />
-                <SideRow label="Mode anggaran" value={draft.financialRules?.transferBudgetMode ?? "realistic"} />
+                <SideRow label="FFP" value={FFP_LABELS[draft.financialRules?.ffp ?? "standard"] ?? "Standar"} />
+                <SideRow label="Mode anggaran" value={TRANSFER_MODE_LABELS[draft.financialRules?.transferBudgetMode ?? "realistic"] ?? "Realistis"} />
+                <SideRow label="Perkiraan anggaran" value={formatEur(estimatedBudget)} />
                 <SideRow label="Batas gaji" value={draft.financialRules?.wageCap ? "Aktif" : "Mati"} />
                 <SideRow label="Berutang" value={draft.financialRules?.allowDebt ? "Diizinkan" : "Tidak diizinkan"} />
                 <p className="mt-3 text-sm text-[var(--cl-text-2)]">
@@ -1236,21 +1523,31 @@ export function GameCareerWizard({
             <div className="cl-wizard-step">
               <div>
                 <dl className="grid gap-2 sm:grid-cols-2">
-                  {[
-                    ["Tipe karier", CAREER_TYPE_META.find((m) => m.id === draft.careerType)?.label ?? "—"],
-                    ["Tim", draft.teamType === "mens" ? "Tim Pria" : "Tim Wanita"],
-                    ["Negara", (draft.nations ?? []).join(", ") || "—"],
-                    ["Liga", filteredLeagues.filter((l) => draft.leagueIds?.includes(l.id)).map((l) => l.name).join(", ") || "—"],
-                    ["Klub", draft.clubName ?? (draft.careerType === "unemployed" ? "Tanpa klub (tawaran via inbox)" : "—")],
-                    ["Manajer", `${draft.manager?.name ?? "—"} · ${draft.manager?.age ?? "—"} th · ${draft.manager?.nationality ?? "—"}`],
-                    ["Lisensi / Pengalaman", `${draft.manager?.license ?? "—"} · ${draft.manager?.experience ?? "—"}`],
-                    ["Gaya", joinWithSpaces(draft.coachingStyle?.leadership ?? "—", "·", draft.coachingStyle?.philosophy ?? "—")],
-                    ["Kesulitan", DIFFICULTY_META[draft.difficulty ?? "normal"].label],
-                    ["Keuangan", `FFP ${draft.financialRules?.ffp ?? "standard"} · anggaran ${draft.financialRules?.transferBudgetMode ?? "realistic"}`],
-                    ["Dunia game", `Pemain asli: ${draft.worldConfig?.useRealPlayers ? "ya" : "tidak"} · tanggal DB ${draft.worldConfig?.databaseDate ?? "—"}`],
-                  ].map(([k, v]) => (
+                  {([
+                    ["Tipe karier", CAREER_TYPE_META.find((m) => m.id === draft.careerType)?.label ?? "—", 0],
+                    ["Tim", draft.teamType === "mens" ? "Tim Pria" : "Tim Wanita", 1],
+                    ["Negara", (draft.nations ?? []).join(", ") || "—", 2],
+                    ["Liga", filteredLeagues.filter((l) => draft.leagueIds?.includes(l.id)).map((l) => l.name).join(", ") || "—", 3],
+                    ["Klub", draft.clubName ?? (draft.careerType === "unemployed" ? "Tanpa klub (tawaran via inbox)" : "—"), 4],
+                    ["Manajer", `${draft.manager?.name ?? "—"} · ${Number.isFinite(draft.manager?.age) ? `${draft.manager?.age} th` : "—"} · ${draft.manager?.nationality ?? "—"}`, 6],
+                    ["Lisensi / Pengalaman", `${draft.manager?.license ?? "—"} · ${draft.manager?.experience ?? "—"}`, 6],
+                    ["Gaya", joinWithSpaces(draft.coachingStyle?.leadership ?? "—", "·", philosophyLabel(draft.coachingStyle?.philosophy)), 7],
+                    ["Kesulitan", DIFFICULTY_META[draft.difficulty ?? "normal"].label, 8],
+                    ["Keuangan", `FFP ${FFP_LABELS[draft.financialRules?.ffp ?? "standard"] ?? "Standar"} · anggaran ${TRANSFER_MODE_LABELS[draft.financialRules?.transferBudgetMode ?? "realistic"] ?? "Realistis"}`, 9],
+                    ["Dunia game", `Pemain asli: ${(draft.worldConfig?.useRealPlayers ?? true) ? "ya" : "tidak"} · tanggal DB ${formatGameDate(draft.worldConfig?.databaseDate ?? "2026-07-01")}`, 5],
+                  ] as [string, string, number][]).map(([k, v, s]) => (
                     <div key={k} className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
-                      <dt className="text-xs text-[var(--cl-text-3)]">{k}</dt>
+                      <dt className="flex items-center justify-between text-xs text-[var(--cl-text-3)]">
+                        <span>{k}</span>
+                        <button
+                          type="button"
+                          className="font-bold text-[var(--cl-pitch-bright)] underline"
+                          onClick={() => goTo(s)}
+                          data-testid={`summary-edit-${s}`}
+                        >
+                          Ubah
+                        </button>
+                      </dt>
                       <dd className="text-sm font-semibold">{v}</dd>
                     </div>
                   ))}
@@ -1307,8 +1604,8 @@ export function GameCareerWizard({
             <div className="cl-wizard-step">
               <div>
                 <p className="text-sm text-[var(--cl-text-2)]">
-                  Pilih slot penyimpanan (5 slot, seperti Phase 1). Karier
-                  tersimpan di perangkat ini — karier lama tidak terganggu.
+                  Pilih satu dari 5 slot penyimpanan. Karier tersimpan di
+                  perangkat ini.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Slot penyimpanan">
                   {[1, 2, 3, 4, 5].map((n) => (
@@ -1320,13 +1617,46 @@ export function GameCareerWizard({
                       data-selected={slot === n}
                       aria-pressed={slot === n}
                       data-testid={`slot-${n}`}
-                      onClick={() => setSlot(n)}
+                      onClick={() => {
+                        setSlot(n);
+                        setOverwriteConfirmed(null);
+                      }}
                     >
                       Slot {n}
-                      {occupiedSlots.includes(n) ? " (terisi — akan ditimpa)" : " (kosong)"}
+                      {occupiedSlots.includes(n) ? " (terisi)" : " (kosong)"}
                     </button>
                   ))}
                 </div>
+                {needsOverwriteConfirm && (
+                  <div className="cl-career-notice mt-4" role="alert">
+                    <p>
+                      Slot {slot} sudah berisi &ldquo;{occupiedSummary?.label ?? "karier lama"}&rdquo;.
+                      Menimpa akan menghapus karier lama di slot ini secara permanen.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="cl-btn-primary"
+                        data-testid="confirm-overwrite-slot"
+                        onClick={() => setOverwriteConfirmed(slot)}
+                      >
+                        Ya, timpa slot ini
+                      </button>
+                      {firstFreeSlot !== undefined && (
+                        <button
+                          type="button"
+                          className="cl-btn-ghost"
+                          onClick={() => {
+                            setSlot(firstFreeSlot);
+                            setOverwriteConfirmed(null);
+                          }}
+                        >
+                          Pakai slot kosong (Slot {firstFreeSlot})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {startError && (
                   <p role="alert" className="mt-4 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm text-red-300">
                     {startError}
@@ -1336,11 +1666,16 @@ export function GameCareerWizard({
                   type="button"
                   className="cl-btn-primary mt-5 w-full justify-center"
                   onClick={startCareer}
-                  disabled={starting || errors.length > 0}
+                  disabled={starting || errors.length > 0 || needsOverwriteConfirm}
                   data-testid="start-career"
                 >
                   {starting ? "Memulai karier…" : "Mulai Karier"}
                 </button>
+                {needsOverwriteConfirm && (
+                  <p className="mt-2 text-sm text-amber-300">
+                    Konfirmasi dulu penimpaan slot di atas sebelum memulai karier.
+                  </p>
+                )}
                 {errors.length > 0 && (
                   <p className="mt-2 text-sm text-red-300">
                     Perbaiki dulu: {errors.map((e) => e.message).join(" ")}
@@ -1351,10 +1686,10 @@ export function GameCareerWizard({
                 <p className="text-sm text-[var(--cl-text-2)]">
                   Karier dibuat dengan jadwal musim dari klub-klub liga,
                   anggaran dari reputasi klub, dan inbox awal dari dewan dan
-                  staf. Laga pertamamu sudah menunggu di Career Hub.
+                  staf.
                 </p>
                 <div className="mt-3">
-                  <SideRow label="Slot" value={`Slot ${slot}${occupiedSlots.includes(slot) ? " (timpa)" : " (kosong)"}`} />
+                  <SideRow label="Slot" value={`Slot ${slot}${slotOccupied ? (overwriteConfirmed === slot ? " (timpa — sudah dikonfirmasi)" : " (timpa — belum dikonfirmasi)") : " (kosong)"}`} />
                   <SideRow label="Klub" value={draft.clubName ?? "Tanpa klub"} />
                   <SideRow label="Kesulitan" value={difficultyMeta.label} />
                 </div>
@@ -1365,15 +1700,27 @@ export function GameCareerWizard({
 
         {/* Navigasi wizard — tombol Kembali internal langkah (dipertahankan). */}
         <div className="cl-career-nav">
-          <button
-            type="button"
-            onClick={() => goTo(step - 1)}
-            disabled={step === 0}
-            className="cl-btn-ghost disabled:cursor-not-allowed disabled:opacity-40"
-            data-testid="wizard-back"
-          >
-            ← Kembali
-          </button>
+          <div className="flex gap-2">
+            {/* <a> biasa (bukan Next Link): wizard hidup di dalam shell game
+                di URL "/" — Link ke URL yang sama tidak me-remount shell
+                sehingga klik tidak terlihat hasilnya. */}
+            <a
+              href="/"
+              className="cl-btn-ghost"
+              data-testid="wizard-main-menu"
+            >
+              ← Menu Utama
+            </a>
+            <button
+              type="button"
+              onClick={() => goTo(step - 1)}
+              disabled={step === 0}
+              className="cl-btn-ghost disabled:cursor-not-allowed disabled:opacity-40"
+              data-testid="wizard-back"
+            >
+              ← Kembali
+            </button>
+          </div>
           {step < WIZARD_STEPS.length - 1 && (
             <button
               type="button"
