@@ -11,8 +11,8 @@
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { loadCareer } from "@/lib/store/career-store";
-import { loadActiveGameCareer } from "@/lib/game/career-store";
+import { loadUnifiedCareer } from "@/lib/game/career-store";
+import { upcomingFixtures } from "@/lib/game/fixtures";
 import { getClubs, getLeagues, getPlayersByClub } from "@/lib/data/loader";
 import { deriveFixtures } from "@/lib/play/fixtures";
 import type { CareerFixture } from "@/lib/play/fixtures";
@@ -91,20 +91,18 @@ function AnalysisCompetitionsPageInner() {
       }
     })();
 
-    const gameCareer = (() => {
+    // Batch 7: game-first — karier game dulu (loadUnifiedCareer),
+    // fallback legacy. Dulu blok legacy di bawah selalu berjalan dan
+    // MENIMPA tabel game dengan tabel legacy bila keduanya ada.
+    const unified = (() => {
       try {
-        return loadActiveGameCareer();
+        return loadUnifiedCareer();
       } catch {
-        return null;
+        return { game: null, source: "none" as const, legacy: null, corruptSlots: [] };
       }
     })();
-    const legacy = (() => {
-      try {
-        return loadCareer();
-      } catch {
-        return null;
-      }
-    })();
+    const gameCareer = unified.game;
+    const legacy = unified.legacy;
 
     if (gameCareer) {
       setLeagueName(gameCareer.leagueName);
@@ -140,6 +138,47 @@ function AnalysisCompetitionsPageInner() {
             mine: true,
           },
         ]);
+      }
+      // Batch 7: fixture berikutnya dari jadwal musim karier game
+      // (game.fixtures) — dulu game-only tampil "Belum ada fixture
+      // berikutnya yang diketahui." karena fixture hanya diturunkan dari
+      // legacy. Laga yang sudah dimainkan dikeluarkan.
+      if ((gameCareer.fixtures ?? []).length > 0 && gameCareer.clubId) {
+        const clubId = gameCareer.clubId;
+        const currentDate = gameCareer.currentDate;
+        const playedIds = new Set(
+          (gameCareer.results ?? []).map((r) => r.fixtureId),
+        );
+        const upcoming = upcomingFixtures(
+          gameCareer.fixtures ?? [],
+          clubId,
+          currentDate,
+          3,
+        ).filter((f) => !playedIds.has(f.id));
+        if (upcoming.length > 0) {
+          (async () => {
+            try {
+              const clubs = await getClubs();
+              setFixtures(
+                upcoming.map((f) => {
+                  const home = clubs.find((c) => c.id === f.homeClubId);
+                  return {
+                    id: f.id,
+                    week: f.round,
+                    homeClubId: f.homeClubId,
+                    awayClubId: f.awayClubId,
+                    homeName: f.homeName,
+                    awayName: f.awayName,
+                    stadium: home?.stadium ?? "—",
+                    isCurrentWeek: f.date === currentDate,
+                  };
+                }),
+              );
+            } catch {
+              // Fixture tetap kosong — label jujur di bawah.
+            }
+          })();
+        }
       }
     }
 

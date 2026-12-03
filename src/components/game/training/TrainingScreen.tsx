@@ -24,8 +24,11 @@ import {
 } from "@/lib/engine/training-engine";
 import {
   buildSimTeamSetup,
+  toMatchInput,
 } from "@/lib/game/challenge-store";
-import { hashString } from "@/lib/game/career-store";
+import { hashString, loadActiveGameCareer } from "@/lib/game/career-store";
+import { loadCareer } from "@/lib/store/career-store";
+import type { MatchPlayerInput, TeamSetup } from "@/lib/engine/match-engine";
 import {
   applySingleSessionToState,
   applyWeekReportToState,
@@ -94,6 +97,30 @@ const PRACTICE: Record<
   },
 };
 
+/** Kapten yang ditunjuk (kontrak kunci sama dengan Skuad/Profil —
+ * CareerState/CareerGame tidak punya field kapten). */
+const CAPTAIN_KEY = "coachline:captain";
+
+function loadAppointedCaptainId(clubId: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(CAPTAIN_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      (parsed as { clubId?: unknown }).clubId === clubId &&
+      typeof (parsed as { playerId?: unknown }).playerId === "string"
+    ) {
+      return (parsed as { playerId: string }).playerId;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function formatAttrKey(key: string): string {
   return key
     .replace(/([A-Z])/g, " $1")
@@ -111,6 +138,16 @@ interface LeagueData {
 }
 
 export default function TrainingScreen() {
+  // Batch 7: karier AKTIF dihormati — bila ada karier game aktif, liga +
+  // klub default mengikuti karier itu (dulu selalu default ke Arsenal /
+  // klub pertama, walau ada karier aktif).
+  const activeGame = useMemo(() => {
+    try {
+      return loadActiveGameCareer();
+    } catch {
+      return null;
+    }
+  }, []);
   const [leagues, setLeagues] = useState<League[]>([]);
   const [leagueId, setLeagueId] = useState("premier-league");
   const [leagueData, setLeagueData] = useState<LeagueData | null>(null);
@@ -143,12 +180,21 @@ export default function TrainingScreen() {
     getLeagues()
       .then((list) => {
         setLeagues(list);
-        if (!list.some((l) => l.id === "premier-league") && list.length > 0) {
+        // Karier aktif dulu: liga dari karier (leagueIds, lalu nama liga).
+        const preferred =
+          (activeGame?.leagueIds?.[0] &&
+            list.some((l) => l.id === activeGame.leagueIds[0])
+            ? activeGame.leagueIds[0]
+            : list.find((l) => l.name === activeGame?.leagueName)?.id) ??
+          null;
+        if (preferred) {
+          setLeagueId(preferred);
+        } else if (!list.some((l) => l.id === "premier-league") && list.length > 0) {
           setLeagueId(list[0].id);
         }
       })
       .catch(() => setDataError("Gagal memuat daftar liga."));
-  }, []);
+  }, [activeGame]);
 
   useEffect(() => {
     let cancelled = false;
@@ -167,7 +213,9 @@ export default function TrainingScreen() {
           );
         }
         setLeagueData({ league: file.league, clubs, squads });
+        // Karier aktif dulu: klub dari karier, baru Arsenal / klub pertama.
         const def =
+          clubs.find((c) => c.id === activeGame?.clubId) ??
           clubs.find((c) => c.name === "Arsenal") ?? clubs[0] ?? null;
         setClubId(def ? def.id : null);
         setOpponentId(clubs[1]?.id ?? null);
@@ -178,7 +226,7 @@ export default function TrainingScreen() {
     return () => {
       cancelled = true;
     };
-  }, [leagueId]);
+  }, [leagueId, activeGame]);
 
   const club = useMemo(
     () => leagueData?.clubs.find((c) => c.id === clubId) ?? null,
@@ -193,8 +241,31 @@ export default function TrainingScreen() {
   useEffect(() => {
     if (!club || !leagueData) return;
     const existing = loadTrainingState(club.id);
-    const state = existing ?? newTrainingState(club, leagueData.league);
-    if (!existing) saveTrainingState(state);
+    let state = existing ?? newTrainingState(club, leagueData.league);
+    // Batch 7: satukan dua sistem latihan — gain dari halaman Latihan
+    // legacy (/training, career.playerDevelopment) ikut terlihat di sini:
+    // pemain yang belum punya dev game di-seed dari dev legacy.
+    let shouldSave = !existing;
+    try {
+      const legacy = loadCareer();
+      const legacyDev =
+        legacy?.contract.clubId === club.id
+          ? (legacy.playerDevelopment ?? {})
+          : {};
+      const missing = Object.entries(legacyDev).filter(
+        ([pid]) => !state.dev[pid],
+      );
+      if (missing.length > 0) {
+        state = {
+          ...state,
+          dev: { ...state.dev, ...Object.fromEntries(missing) },
+        };
+        shouldSave = true;
+      }
+    } catch {
+      // Abaikan — state game tetap dipakai.
+    }
+    if (shouldSave) saveTrainingState(state);
     setTstate(state);
     setPlayerId((prev) =>
       squad.some((p) => p.id === prev) ? prev : squad[0]?.id ?? null,
@@ -216,6 +287,69 @@ export default function TrainingScreen() {
     if (tab === "goalkeeper") return squad.filter((p) => p.position === "GK");
     return squad;
   }, [squad, tab]);
+
+  // Batch 7: laga persahabatan latihan memakai lineup + taktik TERSIMPAN
+  // dari karier aktif (formasi, customSlots, instruksi, kapten) — bukan
+  // susunan otomatis. Atribut efektif ikut gain latihan (tstate.dev).
+  // status: "saved" (dipakai), "incomplete" (lineup tersimpan belum 11),
+  // "none" (tidak ada karier aktif untuk klub ini).
+  const savedHomeSetup = useMemo((): {
+    status: "saved" | "incomplete" | "none";
+    setup: TeamSetup | null;
+  } => {
+    if (!club || !leagueData || !activeGame || activeGame.clubId !== club.id) {
+      return { status: "none", setup: null };
+    }
+    const lineup = activeGame.lineup ?? {};
+    const ids: (string | null)[] = [];
+    for (let i = 0; i < 11; i++) ids.push(lineup[i] ?? null);
+    if (ids.some((id) => !id)) return { status: "incomplete", setup: null };
+    const squadById = new Map(
+      (leagueData.squads[club.id] ?? []).map((p) => [p.id, p]),
+    );
+    const toInput = (p: Player): MatchPlayerInput => {
+      const dev = tstate?.dev[p.id];
+      return toMatchInput({
+        ...p,
+        attributes: effectiveAttributes(p, dev),
+        fitness: dev?.fitness ?? p.fitness,
+        morale: dev?.morale ?? p.morale,
+        sharpness: dev?.sharpness ?? p.sharpness,
+      });
+    };
+    const xi: MatchPlayerInput[] = [];
+    for (const id of ids) {
+      const p = id ? squadById.get(id) : undefined;
+      if (!p) return { status: "incomplete", setup: null };
+      xi.push(toInput(p));
+    }
+    const tactic =
+      activeGame.tactics?.find((t) => t.id === activeGame.activeTacticId) ??
+      activeGame.tactics?.[0];
+    const bench: MatchPlayerInput[] = (activeGame.bench ?? [])
+      .slice(0, 7)
+      .map((id) => squadById.get(id))
+      .filter((p): p is Player => !!p)
+      .map(toInput);
+    const captainId = loadAppointedCaptainId(club.id);
+    return {
+      status: "saved",
+      setup: {
+        id: club.id,
+        name: club.name,
+        xi,
+        bench,
+        philosophy: activeGame.manager.philosophy,
+        formationId: tactic?.formationId,
+        customSlots: tactic?.customSlots,
+        instructions: tactic?.teamInstructions,
+        captainId:
+          captainId && xi.some((p) => p.id === captainId)
+            ? captainId
+            : undefined,
+      },
+    };
+  }, [club, leagueData, activeGame, tstate]);
 
   // Bila tab kiper aktif dan pemain terpilih bukan GK, pilih GK pertama.
   useEffect(() => {
@@ -349,7 +483,11 @@ export default function TrainingScreen() {
     if (!opp) return;
     setBusy(true);
     try {
-      const home = buildSimTeamSetup(club, leagueData.squads[club.id] ?? []);
+      // Batch 7: tim sendiri memakai lineup/taktik tersimpan bila ada;
+      // bila belum lengkap, jatuh ke susunan otomatis (dijelaskan di UI).
+      const home =
+        savedHomeSetup.setup ??
+        buildSimTeamSetup(club, leagueData.squads[club.id] ?? []);
       const away = buildSimTeamSetup(opp, leagueData.squads[opp.id] ?? []);
       const seed = hashString(
         `${club.id}|friendly|${opp.id}|${tstate.matches.length}`,
@@ -387,7 +525,7 @@ export default function TrainingScreen() {
     } finally {
       setBusy(false);
     }
-  }, [club, leagueData, opponentId, tstate, busy]);
+  }, [club, leagueData, opponentId, tstate, busy, savedHomeSetup]);
 
   const dev = player && tstate ? tstate.dev[player.id] : undefined;
   const effAttrs = player ? effectiveAttributes(player, dev) : null;
@@ -459,6 +597,12 @@ export default function TrainingScreen() {
             klub ini
           </p>
         )}
+        {activeGame && clubId === activeGame.clubId && (
+          <p className="cl-training-fact">
+            Karier aktif: {activeGame.clubName} — latihan di sini memakai skuad
+            kariermu; gain latihan terlihat di Skuad &amp; Profil pemain.
+          </p>
+        )}
 
         <GameTabs
           tabs={TABS.map((t) => ({ id: t.id, label: t.label }))}
@@ -483,6 +627,13 @@ export default function TrainingScreen() {
                 : "Pilih pemain, drill, dan intensitas — satu sesi latihan dijalankan lewat training engine dan kenaikan atributnya langsung tercatat."}
             </p>
             <div className="cl-training-controls">
+              {practice && practicePlayers.length === 0 && (
+                <p className="cl-training-error">
+                  Tidak ada kiper (GK) di skuad {club?.name ?? "klub ini"} —
+                  Goalkeeper Practice butuh minimal 1 pemain GK. Pilih klub
+                  lain atau tambah kiper ke skuad dulu.
+                </p>
+              )}
               <label className="cl-training-field">
                 <span>Pemain</span>
                 <select
@@ -729,7 +880,9 @@ export default function TrainingScreen() {
             <h2>Tactical Training</h2>
             <p className="cl-training-desc">
               Latihan taktik untuk seluruh skuad — satu drill taktis per sesi,
-              diterapkan ke semua pemain lewat training engine.
+              diterapkan ke semua pemain lewat training engine. Drill taktik
+              juga menaikkan gauge Pemahaman Taktik di editor Taktik (+2 per
+              drill, maks. +20).
             </p>
             <label className="cl-training-field">
               <span>Drill taktis</span>
@@ -785,6 +938,25 @@ export default function TrainingScreen() {
               match engine Phase 1. Hasilnya hanya latihan — tidak memengaruhi
               klasemen liga mana pun.
             </p>
+            {savedHomeSetup.status === "saved" ? (
+              <p className="cl-training-fact">
+                Memakai lineup &amp; taktik tersimpan dari karier aktif
+                {savedHomeSetup.setup?.formationId
+                  ? ` (formasi ${savedHomeSetup.setup.formationId}${savedHomeSetup.setup.customSlots ? ", posisi kustom" : ""})`
+                  : ""}
+                — bukan susunan otomatis.
+              </p>
+            ) : savedHomeSetup.status === "incomplete" ? (
+              <p className="cl-training-fact">
+                Lineup tersimpan belum lengkap (butuh 11 starter) — laga
+                latihan memakai susunan otomatis. Lengkapi XI di Skuad/Taktik.
+              </p>
+            ) : (
+              <p className="cl-training-fact">
+                Tidak ada karier aktif untuk klub ini — laga latihan memakai
+                susunan otomatis.
+              </p>
+            )}
             <label className="cl-training-field">
               <span>Lawan (satu liga)</span>
               <select

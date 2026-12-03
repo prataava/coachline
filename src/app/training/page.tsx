@@ -13,7 +13,9 @@ import "@/components/game/b2/b2.css";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { loadCareer, saveCareer } from "@/lib/store/career-store";
-import { getPlayersByClub } from "@/lib/data/loader";
+import { getClubs, getPlayersByClub } from "@/lib/data/loader";
+import { deriveFixtures } from "@/lib/play/fixtures";
+import { loadMatchResults } from "@/lib/play/match-store";
 import {
   CATEGORY_LABELS,
   DAY_NOTES,
@@ -110,6 +112,37 @@ function newSessionId(): string {
 
 const CLIPBOARD_KEY = "coachline:training:week-clipboard";
 
+/**
+ * Batch 7 — pekan latihan dicatat TERPISAH dari pekan karier
+ * ("Pekan 49, laga 0": dulu tiap runWeek menaikkan career.week+1 tanpa
+ * settlement, jadi pekan karier melompat melewati fixture yang belum
+ * dimainkan). Counter ini dipakai sebagai seed + label minggu latihan;
+ * pekan karier hanya maju lewat gate settlement di runWeek.
+ */
+function trainingWeekKey(clubId: string): string {
+  return `coachline:training:week:${clubId}`;
+}
+
+function loadTrainingWeek(clubId: string): number {
+  if (typeof window === "undefined") return 1;
+  try {
+    const raw = localStorage.getItem(trainingWeekKey(clubId));
+    const n = raw ? Number.parseInt(raw, 10) : NaN;
+    return Number.isInteger(n) && n >= 1 ? n : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function saveTrainingWeek(clubId: string, week: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(trainingWeekKey(clubId), String(week));
+  } catch {
+    // Abaikan — counter hanya untuk seed/label.
+  }
+}
+
 /** Warna tile sesi ala FM V01 (dari nama drill + kategori). */
 function sessionKind(s: TrainingSession): string {
   const f = s.focus.toLowerCase();
@@ -161,6 +194,8 @@ function TrainingPageInner() {
   const [selected, setSelected] = useState<{ day: WeekDay; id: string } | null>(null);
   const [matchPrep, setMatchPrep] = useState("");
   const [clipboardNote, setClipboardNote] = useState<string | null>(null);
+  /** Batch 7: minggu latihan ke-N untuk klub ini (terpisah dari pekan karier). */
+  const [trainingWeek, setTrainingWeek] = useState(1);
 
   useEffect(() => {
     (async () => {
@@ -169,6 +204,7 @@ function TrainingPageInner() {
         setCareer(c ?? null);
         if (c) {
           setSchedule(c.trainingSchedule ?? defaultSchedule());
+          setTrainingWeek(loadTrainingWeek(c.contract.clubId));
           try {
             const squad = await getPlayersByClub(c.contract.clubId);
             if (Array.isArray(squad) && squad.length > 0) {
@@ -320,7 +356,10 @@ function TrainingPageInner() {
     setRunning(true);
     setMessage(null);
     try {
-      const seed = career.week * 7919 + 17;
+      // Seed dari minggu LATIHAN (counter terpisah), bukan pekan karier —
+      // supaya dua minggu latihan di pekan karier yang sama tidak
+      // menghasilkan laporan yang identik.
+      const seed = trainingWeek * 7919 + 17;
       const result = applyTrainingWeek(
         schedule,
         players,
@@ -367,7 +406,46 @@ function TrainingPageInner() {
           });
         }
       }
-      const nextWeek = Math.min(career.week + 1, 52);
+      // Batch 7 — GATE SETTLEMENT: pekan karier HANYA maju bila laga
+      // pekan berjalan sudah dimainkan (hasil tersimpan dengan fixtureId
+      // pekan itu, turunan yang sama dengan /play/career). Dulu runWeek
+      // menaikkan week+1 tanpa syarat — sumber "Pekan 49, laga 0".
+      // Bila pekan ini tidak punya fixture (di luar jadwal liga), tidak
+      // ada laga yang terlewat sehingga pekan boleh maju.
+      let mayAdvanceWeek = false;
+      let weekBlockLabel: string | null = null;
+      try {
+        const clubs = await getClubs();
+        const mine = clubs.find((c) => c.id === career.contract.clubId);
+        if (!mine) {
+          mayAdvanceWeek = true;
+        } else {
+          const sameLeague = clubs.filter(
+            (x) => x.leagueId === mine.leagueId,
+          );
+          const fixtures = deriveFixtures(mine, sameLeague, career.week);
+          const current = fixtures.find((f) => f.week === career.week);
+          if (!current) {
+            mayAdvanceWeek = true;
+          } else {
+            const played = new Set(
+              loadMatchResults()
+                .filter((r) => r.fixtureId)
+                .map((r) => r.fixtureId as string),
+            );
+            mayAdvanceWeek = played.has(current.id);
+            if (!mayAdvanceWeek) {
+              weekBlockLabel = `${current.homeName} vs ${current.awayName}`;
+            }
+          }
+        }
+      } catch {
+        // Gagal memeriksa settlement — jangan majukan pekan tanpa bukti.
+        mayAdvanceWeek = false;
+      }
+      const nextWeek = mayAdvanceWeek
+        ? Math.min(career.week + 1, 52)
+        : career.week;
       const next: CareerState = {
         ...career,
         trainingSchedule: schedule,
@@ -377,9 +455,14 @@ function TrainingPageInner() {
       };
       saveCareer(next);
       setCareer(next);
+      const nextTrainingWeek = trainingWeek + 1;
+      saveTrainingWeek(career.contract.clubId, nextTrainingWeek);
+      setTrainingWeek(nextTrainingWeek);
       setReport(result);
       setMessage(
-        `Minggu latihan ${career.week} selesai dan tersimpan. Karier kini di minggu ${nextWeek}.`,
+        mayAdvanceWeek
+          ? `Minggu latihan ${trainingWeek} selesai dan tersimpan. Pekan karier maju ke ${nextWeek} (laga pekan ${career.week} sudah dimainkan).`
+          : `Minggu latihan ${trainingWeek} selesai dan tersimpan. Pekan karier tetap ${career.week} — mainkan dulu laga pekan ${career.week}${weekBlockLabel ? ` (${weekBlockLabel})` : ""} sebelum pekan maju; latihan tidak lagi memajukan pekan tanpa laga.`,
       );
     } finally {
       setRunning(false);
@@ -419,11 +502,14 @@ function TrainingPageInner() {
     <main className="b2-wrap">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="b2-eyebrow">Latihan Mingguan · Minggu {career.week}</p>
+          <p className="b2-eyebrow">Latihan Mingguan · Minggu latihan ke-{trainingWeek} · Pekan karier {career.week}</p>
           <h1 className="b2-title">Latihan</h1>
           <p className="b2-sub">
-            {career.manager.name} · Minggu {career.week} · {players.length}{" "}
+            {career.manager.name} · Minggu latihan ke-{trainingWeek} (pekan karier {career.week}) · {players.length}{" "}
             pemain di skuad · Semua angka latihan adalah mekanik game, bukan data medis.
+          </p>
+          <p className="mt-1 text-xs text-[var(--cl-text-3)]">
+            Pekan karier hanya maju bila laga pekan berjalan sudah dimainkan — latihan tidak lagi memajukan pekan tanpa laga.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -503,7 +589,7 @@ function TrainingPageInner() {
       <div className="b2-landscape mt-5">
         <section className="b2-card min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2>Jadwal Latihan — Minggu {career.week}</h2>
+            <h2>Jadwal Latihan — Minggu latihan ke-{trainingWeek} (pekan karier {career.week})</h2>
             <p className="text-xs text-[var(--cl-text-2)]">Klik sesi untuk mengedit · Sabtu = Matchday</p>
           </div>
           <div className="b2-cal-scroll mt-3">

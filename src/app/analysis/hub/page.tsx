@@ -13,7 +13,8 @@ import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { loadCareer } from "@/lib/store/career-store";
+import { loadUnifiedCareer } from "@/lib/game/career-store";
+import { nextFixture as nextGameFixture } from "@/lib/game/fixtures";
 import { getClubs } from "@/lib/data/loader";
 import { deriveFixtures } from "@/lib/play/fixtures";
 import type { CareerFixture } from "@/lib/play/fixtures";
@@ -48,7 +49,54 @@ function DataHubPageInner() {
       if (d) map.set(r.matchId, d);
     }
     setDetails(map);
-    const career = loadCareer();
+    // Batch 7: game-first — karier game dulu (loadUnifiedCareer),
+    // fallback legacy. Dulu fixture berikutnya hanya diturunkan dari
+    // legacy, jadi karier game-only tidak pernah punya fixture berikut.
+    const unified = (() => {
+      try {
+        return loadUnifiedCareer();
+      } catch {
+        return { game: null, source: "none" as const, legacy: null, corruptSlots: [] };
+      }
+    })();
+    const game = unified.game;
+    if (game) {
+      setCareerClubName(game.clubName);
+      if (game.clubId && (game.fixtures ?? []).length > 0) {
+        const playedIds = new Set(
+          (game.results ?? []).map((r) => r.fixtureId),
+        );
+        const mine = (game.fixtures ?? []).filter(
+          (f) => !playedIds.has(f.id),
+        );
+        const next = nextGameFixture(mine, game.clubId, game.currentDate);
+        if (next) {
+          const currentDate = game.currentDate;
+          (async () => {
+            let stadium = "—";
+            try {
+              const clubs = await getClubs();
+              stadium =
+                clubs.find((c) => c.id === next.homeClubId)?.stadium ?? "—";
+            } catch {
+              // Stadion tetap "—" — bukan data karangan.
+            }
+            setNextFixture({
+              id: next.id,
+              week: next.round,
+              homeClubId: next.homeClubId,
+              awayClubId: next.awayClubId,
+              homeName: next.homeName,
+              awayName: next.awayName,
+              stadium,
+              isCurrentWeek: next.date === currentDate,
+            });
+          })();
+        }
+      }
+      return;
+    }
+    const career = unified.legacy;
     if (career) {
       (async () => {
         try {

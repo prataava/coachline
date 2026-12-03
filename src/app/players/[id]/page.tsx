@@ -13,7 +13,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { getClub, getLeagues, getPlayerById } from "@/lib/data/loader";
 import { loadCareer } from "@/lib/store/career-store";
-import type { Club, League, Player, PlayerAttributes, PositionCode } from "@/lib/data/types";
+import { loadActiveGameCareer } from "@/lib/game/career-store";
+import { gameCareerToLegacyCareer } from "@/lib/game/game-career-legacy";
+import { loadTrainingState } from "@/lib/game/training-store";
+import type { Club, League, Player, PlayerAttributes, PlayerDevelopmentState, PositionCode } from "@/lib/data/types";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import {
   ATTRIBUTE_GROUPS,
@@ -32,6 +35,64 @@ import { clubPalette } from "@/components/game/identity/club-palette";
 import { nationalityCode } from "@/components/game/identity/nationality";
 import { deriveForm, playerStatus } from "@/lib/game/squad-pick";
 import { joinWithSeparator } from "@/lib/game/format";
+
+/** Kapten yang ditunjuk — key sama dengan Skuad (Batch 7). */
+const CAPTAIN_KEY = "coachline:captain";
+
+interface AppointedCaptain {
+  clubId: string;
+  playerId: string;
+  playerName: string;
+  appointedAt: string;
+}
+
+function loadAppointedCaptain(): AppointedCaptain | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(CAPTAIN_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      typeof (parsed as AppointedCaptain).clubId === "string" &&
+      typeof (parsed as AppointedCaptain).playerId === "string"
+    ) {
+      return parsed as AppointedCaptain;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Satukan perkembangan dari dua sistem latihan (Batch 7) — cermin
+ * mergePlayerDev di Skuad: gain dijumlahkan, kondisi memakai sistem
+ * game bila ada, cedera memakai yang terlama. */
+function mergePlayerDev(
+  legacyDev: PlayerDevelopmentState | undefined,
+  gameDev: PlayerDevelopmentState | undefined,
+): PlayerDevelopmentState | undefined {
+  if (!legacyDev) return gameDev;
+  if (!gameDev) return legacyDev;
+  const attributeGains = { ...(legacyDev.attributeGains ?? {}) };
+  for (const [key, gain] of Object.entries(gameDev.attributeGains ?? {})) {
+    const attr = key as keyof typeof attributeGains;
+    attributeGains[attr] =
+      Math.round(((attributeGains[attr] ?? 0) + (gain ?? 0)) * 100) / 100;
+  }
+  return {
+    fitness: gameDev.fitness,
+    morale: gameDev.morale,
+    sharpness: gameDev.sharpness,
+    fatigue: gameDev.fatigue ?? legacyDev.fatigue,
+    injuryWeeksLeft: Math.max(
+      legacyDev.injuryWeeksLeft ?? 0,
+      gameDev.injuryWeeksLeft ?? 0,
+    ),
+    attributeGains,
+  };
+}
 
 function AttributeRow({ label, value, gain }: { label: string; value: number; gain?: number }) {
   return (
@@ -148,7 +209,33 @@ export default function PlayerDetailPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState("profile");
   const [possession, setPossession] = useState("in");
-  const career = useMemo(() => loadCareer(), []);
+  // Batch 7: profil game-first — karier game aktif dulu (via konversi
+  // game→legacy), fallback karier klasik. Dulu hanya loadCareer() sehingga
+  // karier game-only tidak dikenali (badge Starter/Reserve + data latihan
+  // tidak muncul).
+  const { career, legacy } = useMemo(() => {
+    let game = null;
+    let legacyCareer = null;
+    try {
+      game = loadActiveGameCareer();
+    } catch {
+      game = null;
+    }
+    try {
+      legacyCareer = loadCareer();
+    } catch {
+      legacyCareer = null;
+    }
+    return {
+      career: gameCareerToLegacyCareer(game) ?? legacyCareer,
+      legacy: legacyCareer,
+    };
+  }, []);
+  const [captain, setCaptain] = useState<AppointedCaptain | null>(null);
+
+  useEffect(() => {
+    setCaptain(loadAppointedCaptain());
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -242,13 +329,56 @@ export default function PlayerDetailPage() {
     );
   }
 
-  const dev = career?.playerDevelopment[player.id];
+  // Batch 7: data latihan dari DUA sistem — legacy playerDevelopment
+  // (/training) + game training states (TrainingScreen /game/training).
+  // Dev legacy hanya dipakai bila karier klasiknya seklub dengan pemain.
+  const legacyDev =
+    legacy?.contract.clubId === player.clubId
+      ? legacy.playerDevelopment?.[player.id]
+      : undefined;
+  let gameDev: PlayerDevelopmentState | undefined;
+  try {
+    gameDev = loadTrainingState(player.clubId ?? "")?.dev[player.id];
+  } catch {
+    gameDev = undefined;
+  }
+  const dev = mergePlayerDev(legacyDev, gameDev);
   const attrs = effectiveAttributes(player, dev);
   const condition = effectiveCondition(player, dev);
   const drills = recommendedDrills(player, dev);
   const inMySquad = career?.contract.clubId === player.clubId;
   const isStarter = inMySquad && Object.values(career?.lineup ?? {}).includes(player.id);
   const isBench = inMySquad && (career?.bench ?? []).includes(player.id);
+  const isCaptain =
+    inMySquad &&
+    captain?.clubId === player.clubId &&
+    captain.playerId === player.id;
+
+  function toggleCaptain() {
+    if (!inMySquad || !player || typeof window === "undefined") return;
+    if (isCaptain) {
+      try {
+        localStorage.removeItem(CAPTAIN_KEY);
+      } catch {
+        // Abaikan — state tetap dihapus di layar.
+      }
+      setCaptain(null);
+      return;
+    }
+    const next: AppointedCaptain = {
+      clubId: player.clubId ?? "",
+      playerId: player.id,
+      playerName: player.name,
+      appointedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(CAPTAIN_KEY, JSON.stringify(next));
+    } catch {
+      // Penyimpanan gagal — jangan klaim sukses; state tidak diubah.
+      return;
+    }
+    setCaptain(next);
+  }
   const gains = dev?.attributeGains ?? {};
   const simulated = player.provenance.isSimulated;
   const form = deriveForm(player, dev);
@@ -286,12 +416,35 @@ export default function PlayerDetailPage() {
             Cadangan di skuad saya
           </span>
         )}
+        {isCaptain && (
+          <span className="rounded-md bg-amber-500/15 px-2 py-1 text-xs font-bold text-amber-300">
+            Kapten
+          </span>
+        )}
         {status && (
           <span className="b2-status" data-tone={status.tone} title={status.label}>
             {status.code} — {status.label}
           </span>
         )}
       </div>
+      {simulated && (
+        <p className="mt-2 max-w-2xl text-xs leading-relaxed text-amber-300">
+          {player.name === player.id
+            ? "Profil placeholder — ID ini tidak ditemukan di database musim 2026/27; OVR 60 adalah nilai awal game, bukan rating resmi."
+            : "Data pemain ini belum terverifikasi — rating dan atribut adalah estimasi game (SIMULASI), bukan data resmi."}
+        </p>
+      )}
+      {inMySquad && (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={toggleCaptain}
+            className="rounded-lg border border-amber-400/50 px-3 py-1.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500/10"
+          >
+            {isCaptain ? "Lepas Jabatan Kapten" : "Tunjuk sebagai Kapten"}
+          </button>
+        </div>
+      )}
       <p className="b2-sub">
         {joinWithSeparator(
           " · ",
@@ -548,7 +701,7 @@ export default function PlayerDetailPage() {
             Intensitas dan gerakan pilihan (preferred move) belum tercatat untuk pemain ini — akan tampil di sini setelah ada sesi latihan individual yang tersimpan.
           </p>
           <div className="mt-4">
-            <Link href="/training" className="cl-btn-primary">
+            <Link href="/game/training" className="cl-btn-primary">
               Buka Jadwal Latihan
             </Link>
           </div>
