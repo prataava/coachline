@@ -1673,7 +1673,17 @@ function checkOutOfBounds(m: LiveMatch): void {
   if (out.kind === "none") return;
 
   if (out.kind === "goal") {
-    onGoal(m, m.lastTouchTeam);
+    // Tim pencetak = tim yang menyerang ke arah garis gawang yang
+    // dilewati, BUKAN tim lastTouch. Sebelumnya onGoal memakai
+    // lastTouchTeam: tepisan kiper ke gawang sendiri (save 25% ke
+    // belakang, simulation.ts ~1615) tercatat sebagai gol UNTUK tim
+    // kiper dengan pencetak kiper itu sendiri — skor dan pencetak
+    // sama-sama salah (kasus live: Slonina, Schmeichel).
+    const crossedLeft = cx <= 0;
+    const scoringTeam = (m.attackDir[0] === (crossedLeft ? -1 : 1)
+      ? 0
+      : 1) as TeamIndex;
+    onGoal(m, scoringTeam);
     return;
   }
   if (out.kind === "corner" && out.team !== null) {
@@ -1720,14 +1730,67 @@ function setupDeadBall(
   };
 }
 
+/**
+ * Jendela atribusi gol ke penembak (detik sim): tembakan tepat sasaran
+ * yang berujung gol — langsung atau lewat tepisan/defleksi kiper/bek —
+ * dikreditkan ke penembak. Di luar jendela, gol dianggap fase baru.
+ */
+const GOAL_SHOT_WINDOW_SECONDS = 4;
+
+/**
+ * Pilih pencetak gol permainan terbuka — kiper TIDAK PERNAH dicatat
+ * sebagai pencetak gol:
+ * 1. Tembakan tepat sasaran tim pencetak yang masih segar -> penembak
+ *    (termasuk bila bola masuk lewat tepisan kiper — di sepak bola
+ *    nyata itu gol penembak, bukan gol kiper).
+ * 2. Sentuhan terakhir pemain lapangan tim pencetak -> pemain itu.
+ * 3. Tidak terlacak -> undefined (gol tim tanpa nama) — jangan mengarang
+ *    nama, khususnya bukan kiper.
+ * `viaShot` = gol dikreditkan ke penembak (bukan gol bunuh diri).
+ */
+function pickGoalScorer(
+  m: LiveMatch,
+  scoringTeam: TeamIndex,
+): { scorer?: SimPlayer; viaShot: boolean } {
+  const shot = m.lastShot;
+  if (
+    shot &&
+    shot.team === scoringTeam &&
+    shot.onTarget &&
+    m.simTime - shot.at <= GOAL_SHOT_WINDOW_SECONDS
+  ) {
+    const shooter = playerById(m, shot.shooterId);
+    if (shooter && shooter.position !== "GK") {
+      return { scorer: shooter, viaShot: true };
+    }
+  }
+  const lastTouch = playerById(m, m.lastTouchId);
+  if (
+    lastTouch &&
+    lastTouch.team === scoringTeam &&
+    lastTouch.position !== "GK"
+  ) {
+    return { scorer: lastTouch, viaShot: false };
+  }
+  return { scorer: undefined, viaShot: false };
+}
+
 function onGoal(m: LiveMatch, scoringTeam: TeamIndex | null): void {
   if (scoringTeam === null) return;
   m.score[scoringTeam] += 1;
   if (m.lastShot) m.lastShot.resolved = true;
-  const scorer = playerById(m, m.lastTouchId);
+  const { scorer, viaShot } = pickGoalScorer(m, scoringTeam);
+  const lastTouch = playerById(m, m.lastTouchId);
+  // Gol bunuh diri: sentuhan terakhir dari tim yang kebobolan dan gol
+  // tidak dikreditkan ke penembak (tanpa tembakan tepat sasaran yang
+  // segar). Nama pelaku tetap ditulis di teks agar jelas, tapi TANPA
+  // playerId — tidak masuk statistik gol pemain mana pun, dan kiper
+  // tidak tercatat mencetak gol.
+  const ownGoal =
+    lastTouch !== undefined && lastTouch.team !== scoringTeam && !viaShot;
   pushEvent(
     m, "goal",
-    `GOL ${teamName(m, scoringTeam)}${scorer ? ` — ${scorer.name}` : ""} (${m.score[0]}-${m.score[1]})`,
+    `GOL ${teamName(m, scoringTeam)}${scorer ? ` — ${scorer.name}` : ""}${ownGoal ? ` (gol bunuh diri ${lastTouch.name})` : ""} (${m.score[0]}-${m.score[1]})`,
     { team: scoringTeam, playerId: scorer?.id, x: m.ball.x, y: m.ball.y },
   );
   // Kickoff untuk tim yang kebobolan.
@@ -2698,6 +2761,19 @@ export const __debug = {
   /** Beri penalti ke tim (untuk uji eksekusi penalti — eksekusinya tetap fisik). */
   awardPenalty(m: LiveMatch, team: TeamIndex): void {
     awardPenalty(m, team);
+  },
+  /** Pasang catatan tembakan terakhir (untuk uji atribusi pencetak gol).
+   *  Hanya menaruh state skenario — hasil gol tetap lewat fisika +
+   *  aturan setelah penempatan. Sengaja TIDAK menyentuh lastTouchId /
+   *  lastTouchTeam agar skenario "tembakan ditepis kiper masuk gawang"
+   *  bisa dipasang (lastTouch = kiper, lastShot = penembak). */
+  setShot(m: LiveMatch, shooterId: string, onTarget: boolean): void {
+    const shooter = playerById(m, shooterId);
+    if (!shooter) return;
+    m.lastShot = {
+      shooterId: shooter.id, team: shooter.team,
+      xg: 0.5, onTarget, resolved: false, at: m.simTime, penalty: false,
+    };
   },
   /** Ambil pemain internal (untuk assert test). */
   player(m: LiveMatch, id: string): SimPlayer | undefined {
