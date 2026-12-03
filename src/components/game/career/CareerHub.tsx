@@ -3,7 +3,9 @@
 // (Messages / News + Fixtures / League Table + Player Stats /
 // Next Opposition + Data Hub + Budget + Training). SATU Continue di bar
 // atas (duplikasi Continue/Go To Match di bar bawah DIHAPUS — bar bawah
-// kini hanya "← Home" + aksi kontekstual seksi). Pesan yang butuh respons
+// kini hanya "← Home" + aksi kontekstual seksi; "← Home" HANYA dirender
+// bila seksi saat ini bukan Home, supaya tidak ada tombol yang diklik
+// tapi diam — di Home, keluar hub lewat "← Kembali" shell di atas). Pesan yang butuh respons
 // ditandai "Perlu respons" (badge di bel Inbox + banner di Home).
 // CATATAN KEJUJURAN (kontrak E2E): game-career.spec.ts + game-integration.
 // spec.ts mengharuskan hub-continue DAN hub-go-to-match ADA bersamaan —
@@ -23,7 +25,8 @@ import { formatFixture, formatLeaguePosition, joinWithSpaces } from "@/lib/game/
 import {
   buildSeasonFixtures,
   computeLeagueTable,
-  isMatchDay as isFixtureMatchDay,
+  fixtureIdsFromResults,
+  fixtureOnDate,
   opponentOf,
   upcomingFixtures,
   type SeasonFixture,
@@ -220,20 +223,41 @@ export default function CareerHub({
         : []),
     [fixtures, leagueClubs, game.season],
   );
+  // ID fixture yang sudah dimainkan (audit live #13, 3 Des 2026):
+  // "laga berikut" TIDAK BOLEH menampilkan laga yang sudah dimainkan —
+  // walau tanggalnya masih hari ini (tanggal karier belum maju melewati
+  // hari pertandingan). Dulu set ini tidak pernah diteruskan ke
+  // upcomingFixtures, jadi pekan 1 (Celta Vigo) tetap tampil sebagai
+  // "Pertandingan Berikutnya" setelah dimainkan.
+  const playedFixtureIds = useMemo(
+    () => fixtureIdsFromResults(game.results ?? []),
+    [game.results],
+  );
   const upcoming = useMemo(
     () =>
       game.clubId
-        ? upcomingFixtures(seasonFixtures, game.clubId, game.currentDate, 5)
+        ? upcomingFixtures(
+            seasonFixtures,
+            game.clubId,
+            game.currentDate,
+            5,
+            playedFixtureIds,
+          )
         : [],
-    [seasonFixtures, game.clubId, game.currentDate],
+    [seasonFixtures, game.clubId, game.currentDate, playedFixtureIds],
   );
   const next = upcoming[0] ?? null;
   const matchDate = next?.date ?? null;
-  // F0: hari pertandingan = ada fixture karier HARI INI (dari kalender),
-  // bukan "tanggal Sabtu berikutnya yang selalu bergeser".
-  const isMatchDay = game.clubId
-    ? isFixtureMatchDay(seasonFixtures, game.clubId, game.currentDate)
-    : false;
+  // F0: hari pertandingan = ada fixture karier HARI INI yang BELUM
+  // dimainkan. Laga hari ini yang sudah dimainkan bukan lagi hari
+  // pertandingan — kalau tidak, tombol Go To Match tetap aktif dan panel
+  // "Pertandingan Berikutnya" tetap mengajak memainkan laga yang sudah
+  // selesai, padahal "lawan berikutnya" sudah pekan depan.
+  const todaysFixture = game.clubId
+    ? fixtureOnDate(seasonFixtures, game.clubId, game.currentDate)
+    : null;
+  const isMatchDay =
+    todaysFixture !== null && !playedFixtureIds.has(todaysFixture.id);
   const opponent = next && game.clubId ? opponentOf(next, game.clubId) : null;
   const table = useMemo(
     () =>
@@ -259,6 +283,12 @@ export default function CareerHub({
   const position = game.clubId
     ? table.findIndex((r) => r.clubId === game.clubId) + 1
     : 0;
+  // Laga terbanyak yang sudah dimainkan klub mana pun di liga (dari
+  // klasemen yang sama yang ditampilkan di hub) — penentu "musim sudah
+  // dimulai". Dulu status "Belum ada laga dimainkan" hanya melihat laga
+  // klub sendiri, jadi muncul padahal klasemen sudah menampilkan hasil
+  // pekan 1 klub lain.
+  const leaguePlayed = table.reduce((m, r) => Math.max(m, r.played), 0);
 
   const rec = getRecruitment(game);
   // Skuad efektif (Batch 4): skuad klub + rekrutan musim ini — sumbernya
@@ -670,7 +700,7 @@ export default function CareerHub({
                 <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Klasemen {game.leagueName ?? "Liga"}</h2>
                 {position > 0 ? (
                   <p className="mt-2 text-base font-black" data-testid="hub-league-position">
-                    {formatLeaguePosition(position, table.length, ownRow?.points ?? 0, ownRow?.played ?? 0)}
+                    {formatLeaguePosition(position, table.length, ownRow?.points ?? 0, ownRow?.played ?? 0, leaguePlayed)}
                   </p>
                 ) : (
                   <p className="mt-2 text-sm text-[var(--cl-text-2)]">Belum ada klasemen — pilih klub dulu.</p>
@@ -1035,11 +1065,20 @@ export default function CareerHub({
         </div>
       )}
 
-      {/* Action Bar bawah (kontekstual) — TANPA duplikasi Continue / Go To Match. */}
+      {/* Action Bar bawah (kontekstual) — TANPA duplikasi Continue / Go To Match.
+          "← Home" hanya ada bila seksi saat ini BUKAN Home: di Home,
+          setSection("Home") adalah no-op tanpa umpan balik (temuan live
+          3 Des 2026 — diklik 2× diam). Keluar dari hub tetap lewat
+          "← Kembali" shell di atas (aturan satu tombol kembali GameScreen).
+          Span kosong menjaga info kanan tetap di kanan (space-between). */}
       <div className="cl-career-nav">
-        <button type="button" className="cl-btn-ghost" onClick={() => setSection("Home")}>
-          ← Home
-        </button>
+        {section !== "Home" ? (
+          <button type="button" className="cl-btn-ghost" onClick={() => setSection("Home")}>
+            ← Home
+          </button>
+        ) : (
+          <span aria-hidden="true" />
+        )}
         {section === "Inbox" ? (
           <button
             type="button"

@@ -114,24 +114,32 @@ export function formatMatchDuration(totalMinutes: number): string {
 }
 
 /**
- * Posisi liga. Sebelum ada laga dimainkan, JANGAN tampilkan "#1 dari 20 klub ·
- * 0 poin · 0 laga" (peringkat 1 sebelum laga tidak logis) — tampilkan kalimat
- * jujur bahwa musim belum dimulai.
+ * Posisi liga. Sebelum ada laga dimainkan DI LIGA (bukan hanya di klub
+ * sendiri), JANGAN tampilkan "#1 dari 20 klub · 0 poin · 0 laga"
+ * (peringkat 1 sebelum laga tidak logis) — tampilkan kalimat jujur
+ * bahwa musim belum dimulai. Begitu klub lain sudah main (hasil pekan 1
+ * sudah masuk klasemen), posisi klub sendiri ditampilkan apa adanya —
+ * walau klub sendiri belum main ("belum memainkan laga"), supaya tidak
+ * bertentangan dengan klasemen yang sudah menampilkan hasil.
+ * `leaguePlayed` = laga terbanyak yang sudah dimainkan klub mana pun
+ * di liga; bila tidak diisi, dipakai `played` klub sendiri (kompatibel
+ * dengan pemakaian lama).
  */
 export function formatLeaguePosition(
   position: number,
   totalClubs: number,
   points: number,
   played: number,
+  leaguePlayed?: number,
 ): string {
-  if (played <= 0) {
+  if ((leaguePlayed ?? played) <= 0) {
     return "Belum ada laga dimainkan — semua klub mulai dari 0 poin";
   }
   return joinWithSeparator(
     " · ",
     `#${position} dari ${totalClubs} klub`,
     `${points} poin`,
-    `${played} laga dimainkan`,
+    played > 0 ? `${played} laga dimainkan` : "belum memainkan laga",
   );
 }
 
