@@ -25,6 +25,16 @@ import type { SeasonFixture } from "./fixtures";
 export const GAME_CAREER_PREFIX = "coachline:game:career:";
 export const GAME_CAREER_SLOTS_KEY = "coachline:game:career:slots";
 export const GAME_CAREER_ACTIVE_KEY = "coachline:game:career:active";
+
+/**
+ * ID scope hasil karier game ini — key slot penyimpanannya. Dipakai
+ * sebagai `careerId` pada StoredMatchResult agar hasil satu karier
+ * tidak bisa mengunci fixture karier lain dengan fixtureId yang sama
+ * (fixtureId game deterministik per klub + musim).
+ */
+export function careerIdForGame(game: CareerGame): string {
+  return `${GAME_CAREER_PREFIX}${game.slot}`;
+}
 /** Event yang dipancarkan tiap kali karier game berubah (simpan/aktif/hapus). */
 export const CAREER_CHANGED_EVENT = "coachline:career-changed";
 export const MAX_GAME_CAREER_SLOTS = 5;

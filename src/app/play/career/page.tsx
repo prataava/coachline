@@ -30,7 +30,11 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { loadUnifiedCareer, type CareerGame } from "@/lib/game/career-store";
+import {
+  loadUnifiedCareer,
+  careerIdForGame,
+  type CareerGame,
+} from "@/lib/game/career-store";
 import { gameCareerToLegacyCareer } from "@/lib/game/game-career-legacy";
 import {
   buildSeasonFixtures,
@@ -69,11 +73,14 @@ import {
 } from "@/lib/play/lineup";
 import {
   findResultByFixture,
-  loadMatchResults,
+  loadLegacyCareerResults,
+  playedFixtureIdsForGameCareer,
+  playedFixtureIdsForLegacyCareer,
   newMatchId,
   saveMatchConfig,
   saveMatchResult,
 } from "@/lib/play/match-store";
+import { CAREER_KEY } from "@/lib/store/career-store";
 import type { MatchConfig } from "@/app/play/types";
 import LegacyMigrationPanel from "@/components/game/career/LegacyMigrationPanel";
 
@@ -469,11 +476,12 @@ function CareerMatchPageInner() {
         const sameLeague = leagueClubs.filter(
           (x) => x.leagueId === myClub.leagueId,
         );
-        const legacyPlayed = new Set(
-          loadMatchResults()
-            .filter((r) => r.fixtureId)
-            .map((r) => r.fixtureId as string),
-        );
+        // SCOPE KARIR (perbaikan soft-lock lintas slot, Des 2026):
+        // store global TIDAK BOLEH dipakai mentah — fixtureId game
+        // deterministik per klub + musim, jadi hasil karier lain (atau
+        // hasil lama tanpa careerId) akan mengunci fixture karier ini.
+        // Sumber kebenaran = game.results karier aktif, ditambah hasil
+        // global HANYA bila careerId-nya cocok dengan karier aktif.
         if (unified.game) {
           // Jadwal game: pakai yang tersimpan di karier; bila belum ada
           // (karier lama), bangun deterministik di memori — hasilnya
@@ -482,10 +490,10 @@ function CareerMatchPageInner() {
             unified.game.fixtures && unified.game.fixtures.length > 0
               ? unified.game.fixtures
               : buildSeasonFixtures(sameLeague, unified.game.season);
-          const gamePlayed = new Set(
-            (unified.game.results ?? []).map((r) => r.fixtureId),
+          const played = playedFixtureIdsForGameCareer(
+            unified.game.results,
+            careerIdForGame(unified.game),
           );
-          const played = new Set([...gamePlayed, ...legacyPlayed]);
           const next = nextFixture(
             seasonFixtures,
             myClub.id,
@@ -522,8 +530,23 @@ function CareerMatchPageInner() {
           );
         } else {
           setFixtures(deriveFixtures(myClub, sameLeague, converted.week));
-          setPlayedIds(legacyPlayed);
-          setGameScores(new Map());
+          // Karier legacy: bukti "sudah dimainkan" = ledger settlement
+          // karier ini sendiri (settledMatchIds) + hasil global yang
+          // distempel key legacy. Hasil karier game lain / hasil lama
+          // tanpa careerId TIDAK BOLEH mengunci fixture legacy.
+          const legacyResults = loadLegacyCareerResults(
+            converted.settledMatchIds,
+          );
+          setPlayedIds(
+            playedFixtureIdsForLegacyCareer(converted.settledMatchIds),
+          );
+          setGameScores(
+            new Map<string, [number, number]>(
+              legacyResults
+                .filter((r) => r.fixtureId)
+                .map((r) => [r.fixtureId as string, r.score]),
+            ),
+          );
         }
       } catch {
         if (!cancelled) setError("Gagal memuat data liga. Muat ulang halaman.");
@@ -550,6 +573,16 @@ function CareerMatchPageInner() {
   }, [loaded, fixtures, highlightId]);
 
   const playedSet = playedIds;
+
+  // Scope hasil untuk daftar fixture: skor hanya dari hasil milik
+  // karier aktif (game.results sudah per-karier; hasil global hanya
+  // bila careerId-nya cocok). Tanpa ini, skor karier lain tampil di
+  // karier ini dan fixture terkunci (soft-lock lintas slot).
+  const activeCareerId = game
+    ? careerIdForGame(game)
+    : legacyCareer
+      ? CAREER_KEY
+      : null;
 
   async function handleSimulate(fixture: DisplayFixture) {
     if (!career || !club) return;
@@ -745,7 +778,7 @@ function CareerMatchPageInner() {
       )}
       <ul className="mt-6 space-y-3">
         {fixtures.map((f) => {
-          const saved = findResultByFixture(f.id);
+          const saved = findResultByFixture(f.id, activeCareerId);
           const sim = simResults[f.id];
           const score = gameScores.get(f.id) ?? saved?.score ?? sim?.score;
           const played = playedSet.has(f.id) || !!score;

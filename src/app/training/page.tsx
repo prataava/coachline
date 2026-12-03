@@ -15,7 +15,7 @@ import Link from "next/link";
 import { loadCareer, saveCareer } from "@/lib/store/career-store";
 import { getClubs, getPlayersByClub } from "@/lib/data/loader";
 import { deriveFixtures } from "@/lib/play/fixtures";
-import { loadMatchResults } from "@/lib/play/match-store";
+import { playedFixtureIdsForLegacyCareer } from "@/lib/play/match-store";
 import {
   CATEGORY_LABELS,
   DAY_NOTES,
@@ -428,10 +428,14 @@ function TrainingPageInner() {
           if (!current) {
             mayAdvanceWeek = true;
           } else {
-            const played = new Set(
-              loadMatchResults()
-                .filter((r) => r.fixtureId)
-                .map((r) => r.fixtureId as string),
+            // SCOPE KARIR (Des 2026): pekan HANYA maju bila laga pekan
+            // ini dimainkan KARIR LEGACY INI — bukti = ledger settlement
+            // karier ini + hasil berstempel key legacy. Store global
+            // mentah TIDAK BOLEH dipakai (hasil karier lain / hasil
+            // lama tanpa careerId bisa memajukan pekan yang belum
+            // dimainkan karier ini).
+            const played = playedFixtureIdsForLegacyCareer(
+              career.settledMatchIds,
             );
             mayAdvanceWeek = played.has(current.id);
             if (!mayAdvanceWeek) {

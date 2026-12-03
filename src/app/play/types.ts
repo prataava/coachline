@@ -123,6 +123,15 @@ export const GENERIC_STADIUMS: string[] = [
 export interface StoredMatchResult {
   matchId: string;
   source: "quick" | "career" | "classic";
+  /**
+   * ID karier pemilik hasil ini (hanya bila source "career") — key slot
+   * karier game (`coachline:game:career:<slot>`) atau key karier legacy
+   * (`coachline:career`). Hasil lama TANPA field ini adalah legacy tak
+   * ber-scope: TIDAK BOLEH memblokir fixture karier mana pun, karena
+   * sumber kebenaran fixture karier adalah `game.results` karier itu
+   * sendiri (atau ledger `settledMatchIds` untuk karier legacy).
+   */
+  careerId?: string;
   fixtureId?: string;
   /** ID klub kandang/tandang (Batch 1 ROOT — settlement game + legacy
    * memakainya bila fixtureId tidak bisa di-parse; opsional agar hasil

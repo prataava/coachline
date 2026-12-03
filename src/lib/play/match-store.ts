@@ -9,6 +9,12 @@ import type { MatchConfig, StoredMatchResult } from "@/app/play/types";
 import type { MatchDetail } from "@/lib/analysis/types";
 import { trySettleCareerMatch } from "@/lib/career/match-settlement";
 import type { SettlementOutcome } from "@/lib/career/match-settlement";
+import {
+  GAME_CAREER_PREFIX,
+  careerIdForGame,
+  loadUnifiedCareer,
+} from "@/lib/game/career-store";
+import { CAREER_KEY } from "@/lib/store/career-store";
 
 export const MATCH_CONFIG_PREFIX = "coachline:match-config:";
 export const MATCH_RESULTS_KEY = "coachline:match-results";
@@ -69,9 +75,29 @@ export function loadMatchResults(): StoredMatchResult[] {
 }
 
 /**
+ * ID karier AKTIF saat ini — key slot karier game
+ * (`coachline:game:career:<slot>`) atau key karier legacy
+ * (`coachline:career`); null bila tidak ada karier sama sekali.
+ * Dipakai untuk menstempel hasil career agar ter-scope ke karier
+ * pemiliknya (lihat `saveMatchResult`).
+ */
+export function activeCareerId(): string | null {
+  const unified = loadUnifiedCareer();
+  if (unified.game) return careerIdForGame(unified.game);
+  if (unified.legacy) return CAREER_KEY;
+  return null;
+}
+
+/**
  * Simpan hasil pertandingan. Idempotent per matchId: bila hasil dengan
  * matchId yang sama sudah ada, kembalikan { saved: false, duplicate: true }
  * dan jangan menambah entri baru.
+ *
+ * SCOPE KARIR (perbaikan soft-lock lintas slot, Des 2026): hasil
+ * source "career" tanpa `careerId` OTOMATIS distempel dengan karier
+ * aktif — pemanggil boleh juga mengisinya sendiri; nilai eksplisit
+ * pemanggil tidak ditimpa. Hasil "quick"/"classic" tidak distempel.
+ * `careerId` eksplisit pemanggil dihormati apa adanya.
  *
  * ADITIF (Phase 2, Analysis): bila `result.detail` disertakan, detail
  * lengkap (MatchState) ikut tersimpan per matchId. Setelah hasil
@@ -92,11 +118,17 @@ export function saveMatchResult(
   if (existing.some((r) => r.matchId === result.matchId)) {
     return { saved: false, duplicate: true };
   }
-  existing.push(result);
+  // Stempel scope karier (lihat docstring di atas): jangan mutasi objek
+  // pemanggil — settlement di bawah menerima salinan berstempel.
+  const stamped: StoredMatchResult =
+    result.source === "career" && !result.careerId
+      ? { ...result, careerId: activeCareerId() ?? undefined }
+      : result;
+  existing.push(stamped);
   existing.sort((a, b) => b.playedAt.localeCompare(a.playedAt));
   write(MATCH_RESULTS_KEY, JSON.stringify(existing));
-  if (result.detail) {
-    saveMatchDetail(result.detail);
+  if (stamped.detail) {
+    saveMatchDetail(stamped.detail);
   }
   // `settlement` hanya disertakan bila hook career benar-benar berjalan,
   // agar bentuk return untuk non-career tetap { saved, duplicate } persis
@@ -108,8 +140,8 @@ export function saveMatchResult(
     duplicate: boolean;
     settlement?: SettlementOutcome["status"] | null;
   } = { saved: true, duplicate: false };
-  if (result.source === "career") {
-    const outcome = trySettleCareerMatch(result);
+  if (stamped.source === "career") {
+    const outcome = trySettleCareerMatch(stamped);
     if (outcome) {
       out.settlement =
         outcome.game?.status ?? outcome.legacy?.status ?? null;
@@ -141,6 +173,96 @@ export function loadMatchDetail(matchId: string): MatchDetail | null {
 
 export function findResultByFixture(
   fixtureId: string,
+  careerId?: string | null,
 ): StoredMatchResult | undefined {
-  return loadMatchResults().find((r) => r.fixtureId === fixtureId);
+  return loadMatchResults().find(
+    (r) =>
+      r.fixtureId === fixtureId &&
+      // Bila careerId diberikan, HANYA hasil milik karier itu yang
+      // cocok — hasil karier lain dan hasil lama TANPA careerId
+      // (legacy tak ber-scope) tidak boleh mengunci/menampilkan skor
+      // di karier ini. Tanpa careerId, perilaku lama dipertahankan
+      // (dipakai tampilan non-karier).
+      (careerId == null || r.careerId === careerId),
+  );
+}
+
+/**
+ * Seluruh hasil milik SATU karier saja. Hasil tanpa `careerId`
+ * TIDAK termasuk — legacy tak ber-scope bukan milik karier mana pun.
+ */
+export function loadMatchResultsForCareer(
+  careerId: string,
+): StoredMatchResult[] {
+  return loadMatchResults().filter((r) => r.careerId === careerId);
+}
+
+/**
+ * Hasil milik karier LEGACY berdasarkan ledger settlement-nya
+ * (`settledMatchIds`): store global hanya dipakai sebagai kamus
+ * matchId → hasil, bukan sebagai bukti "sudah dimainkan". Hasil
+ * karier game yang ikut ter-settlement ke legacy (write-back
+ * `trySettleCareerMatch`) DIKECUALIKAN — bukan hasil karier legacy.
+ * Hasil lama tanpa `careerId` tetap dihitung (kompatibilitas save
+ * lama); fixtureId format game-nya tidak pernah sama dengan
+ * fixtureId legacy, jadi tidak bisa mengunci fixture legacy.
+ */
+export function loadLegacyCareerResults(
+  settledMatchIds: string[] | undefined,
+): StoredMatchResult[] {
+  if (!settledMatchIds || settledMatchIds.length === 0) return [];
+  const byMatchId = new Map(
+    loadMatchResults().map((r) => [r.matchId, r]),
+  );
+  const out: StoredMatchResult[] = [];
+  for (const matchId of settledMatchIds) {
+    const found = byMatchId.get(matchId);
+    if (
+      found &&
+      !(found.careerId && found.careerId.startsWith(GAME_CAREER_PREFIX))
+    ) {
+      out.push(found);
+    }
+  }
+  return out;
+}
+
+/**
+ * FixtureId yang sudah dimainkan KARIR GAME ini — persis yang dipakai
+ * halaman `/play/career` (dan gate Continue di hub, yang membaca
+ * `game.results` yang sama). Sumber kebenaran = `game.results` karier
+ * aktif + hasil global HANYA bila `careerId`-nya cocok. Hasil karier
+ * lain / hasil lama tanpa `careerId` TIDAK masuk — fixtureId game
+ * deterministik per klub + musim, jadi store global mentah akan
+ * mengunci fixture karier lain (soft-lock lintas slot).
+ */
+export function playedFixtureIdsForGameCareer(
+  gameResults: { fixtureId: string }[] | undefined,
+  careerId: string,
+): Set<string> {
+  const played = new Set((gameResults ?? []).map((r) => r.fixtureId));
+  for (const r of loadMatchResultsForCareer(careerId)) {
+    if (r.fixtureId) played.add(r.fixtureId);
+  }
+  return played;
+}
+
+/**
+ * FixtureId yang sudah dimainkan KARIR LEGACY ini — persis yang dipakai
+ * halaman `/play/career` (cabang legacy) dan gate `mayAdvanceWeek` di
+ * `/training`. Bukti = ledger settlement karier ini + hasil global
+ * berstempel key legacy. Store global mentah tidak dipakai.
+ */
+export function playedFixtureIdsForLegacyCareer(
+  settledMatchIds: string[] | undefined,
+): Set<string> {
+  const played = new Set(
+    loadLegacyCareerResults(settledMatchIds)
+      .filter((r) => r.fixtureId)
+      .map((r) => r.fixtureId as string),
+  );
+  for (const r of loadMatchResultsForCareer(CAREER_KEY)) {
+    if (r.fixtureId) played.add(r.fixtureId);
+  }
+  return played;
 }
