@@ -63,7 +63,6 @@ import LegendsCollection from "@/components/game/legends/LegendsCollection";
 import { HISTORICAL_SQUADS, LEGENDS } from "@/lib/data/legends";
 import Intro from "./Intro";
 import MainMenu from "./MainMenu";
-import StadiumBackdrop from "./StadiumBackdrop";
 import ModeSelector from "./ModeSelector";
 import ChallengeScreen from "./challenge/ChallengeScreen";
 import TrainingScreen from "./training/TrainingScreen";
@@ -270,7 +269,11 @@ function TitleScreen({ onEnter }: { onEnter: () => void }) {
       style={{ cursor: "pointer" }}
     >
       <div aria-hidden className="cl-menu-bg">
-        <StadiumBackdrop variant="night" className="cl-menu-backdrop" />
+        <img
+          src="/modes/floodlights-twilight.jpg"
+          alt=""
+          className="cl2-menu-photo"
+        />
         <div className="cl-menu-scrim" />
       </div>
       <div

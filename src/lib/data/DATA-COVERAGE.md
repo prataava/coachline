@@ -9,23 +9,24 @@ Diperbarui setiap kali `database.json` di-merge ulang.
 > overall/atribut/market value/gaji adalah **ESTIMASI GAME** (bukan data
 > resmi) — UI wajib melabelinya demikian (speks §4, R2).
 
-Snapshot terakhir: **30 November 2026, ±13:55 WIB**
-(merge dari `~/workspace/coachline-research/data/*.json` — pasca-audit
-13 liga oleh 7 agen + koreksi koordinator; laporan audit di
-`~/workspace/coachline-audit/`).
+Snapshot terakhir: **4 Desember 2026, ±00:35 WIB**
+(merge dari `~/workspace/coachline-research/data/*.json` — 13 liga lama
+pasca-audit 30 Nov 2026 + 8 liga baru riset 3 Des 2026; diff merge
+membuktikan 13 liga lama 0 berubah — 0 klub/pemain lama berubah/hilang,
+hanya +8 liga / +132 klub / +3.999 pemain).
 
 ## 1. Ringkasan
 
 | | Jumlah |
 |---|---|
-| Liga terverifikasi | **13** |
-| Klub terverifikasi | **250** |
-| Pemain terverifikasi | **7.977** |
+| Liga terverifikasi | **21** |
+| Klub terverifikasi | **382** |
+| Pemain terverifikasi | **11.976** |
 | Pemain dibuang saat merge (tanpa nama/posisi valid) | **0** |
 | Klub tanpa pemain | **0** |
 | Klub tanpa sumber | **0** |
 
-Posisi: GK 934, DF 2.583, MF 2.489, FW 1.971.
+Posisi: GK 1.386, DF 3.891, MF 3.727, FW 2.972.
 Overall (estimasi game): 46–81. Market value tertinggi (estimasi):
 €38,08 juta (Premier League).
 
@@ -53,6 +54,14 @@ estimasi game (lihat §5).
 | Liga 1 Indonesia | Indonesia | 2026/27 | 18 | 581 | `liga-indonesia-squads-2026-27.json` | 2026-07-17 s.d. 2026-11-29 |
 | J1 League | Jepang | 2026 | 20 | 763 | `j1-league-squads-2026.json` | 2026-11-28 s.d. 2026-11-29 |
 | K League 1 | Korea Selatan | 2026 | 12 | 456 | `k-league-1-squads-2026.json` | 2026-11-30 |
+| Argentine Primera División | Argentina | 2026 | 30 | 933 | `argentine-primera-division-squads-2026.json` | 2026-12-03 |
+| Austrian Bundesliga | Austria | 2026/27 | 12 | 380 | `austrian-bundesliga-squads-2026-27.json` | 2026-12-03 |
+| Belgian Pro League | Belgia | 2026/27 | 18 | 526 | `belgian-pro-league-squads-2026-27.json` | 2026-12-03 |
+| Danish Superliga | Denmark | 2026/27 | 12 | 343 | `danish-superliga-squads-2026-27.json` | 2026-12-03 |
+| Liga MX | Meksiko | 2026/27 | 18 | 619 | `liga-mx-squads-2026-27.json` | 2026-12-03 |
+| Scottish Premiership | Skotlandia | 2026/27 | 12 | 330 | `scottish-premiership-squads-2026-27.json` | 2026-12-03 |
+| Süper Lig | Turki | 2026/27 | 18 | 505 | `super-lig-squads-2026-27.json` | 2026-12-03 |
+| Swiss Super League | Swiss | 2026/27 | 12 | 363 | `swiss-super-league-squads-2026-27.json` | 2026-12-03 |
 
 Catatan per liga:
 
@@ -71,6 +80,21 @@ Catatan per liga:
 - **La Liga**: catatan verifikasi per klub (konflik DOB/nomor, klub
   dengan verifikasi terlemah seperti Levante) tersimpan di
   `provenance.source` klub yang bersangkutan ("Catatan verifikasi: …").
+- **8 liga baru (merge 4 Des 2026, riset 3 Des 2026):** komposisi liga
+  terverifikasi melawan halaman musim Wikipedia masing-masing.
+  Belgian Pro League 2026/27 = **18 klub** (bukan 16 — liga mengembang;
+  promosi Beveren, La Louvière, Lommel). Liga MX: Mazatlán OUT,
+  Atlante IN. Austrian Bundesliga: Austria Lustenau promosi,
+  Blau-Weiß Linz degradasi. Argentine Primera División 2026 = 30 klub
+  (28 bertahan + promosi Gimnasia (M) dan Estudiantes (RC)).
+  Catatan kesenjangan DOB per liga ada di tabel kualitas di bawah;
+  detail per klub di `*-COVERAGE.md` tiap liga di
+  `~/workspace/coachline-visual2-db/` (Belgia: file menyebut 244 tanpa
+  DOB, hitungan file sebenarnya **254** — pakai hitungan file).
+  Kedelapan liga baru memakai config game default script (reputasi/
+  keuangan/fasilitas basis 55 + jitter) karena belum ada di
+  `LEAGUE_GAME_CONFIG` — lihat §4; estimator atribut memberi dorongan
+  liga 0 dan pengali market value 0,7 (default) — lihat §5.
 
 ### Kualitas data (yang tidak terisi di file riset — dibiarkan kosong, tidak dikarang)
 
@@ -89,7 +113,15 @@ Catatan per liga:
 | Liga 1 Indonesia | 18 | 18 | 4 | 1 |
 | J1 League | 1 | 0 | 7 | 1 |
 | K League 1 | 2 | 2 | 2 | 2 |
-| **Total** | **2.239** | **955** | **155** | **104** |
+| Argentine Primera División | 926 | 849 | 26 | 2 |
+| Austrian Bundesliga | 380 | 380 | 7 | 0 |
+| Belgian Pro League | 254 | 2 | 2 | 1 |
+| Danish Superliga | 79 | 3 | 7 | 2 |
+| Liga MX | 23 | 15 | 10 | 69 |
+| Scottish Premiership | 20 | 20 | 0 | 0 |
+| Süper Lig | 93 | 93 | 0 | 0 |
+| Swiss Super League | 11 | 0 | 0 | 0 |
+| **Total** | **4.025** | **2.317** | **207** | **178** |
 
 - Umur dihitung dari tanggal lahir per **30 Nov 2026** bila field `age`
   kosong; bila DOB dan umur sama-sama kosong, umur = `null` (tampil
@@ -119,7 +151,7 @@ provider.
 
 - 2. Bundesliga
 - Championship, Segunda División, Serie B, Ligue 2, Liga Portugal 2
-- Liga Argentina, Liga Turki, Liga Australia
+- Liga Australia
 - Liga-liga Afrika
 
 **Belum ada sama sekali (butuh riset/provider terpisah):**
@@ -154,6 +186,11 @@ riset). Aturannya:
   City 95, Liverpool 93, Arsenal 92, PSG 92, Inter 90) + jitter
   deterministik −3..+3 untuk klub lain. Liga baru yang belum ada di
   konfigurasi memakai basis default 55 + peringatan di laporan merge.
+  **Ke-8 liga baru (Argentina, Austria, Belgia, Denmark, Liga MX,
+  Skotlandia, Süper Lig, Swiss) saat ini memakai default 55/55/55**
+  (reputasi/keuangan/fasilitas) — nilai kurasi per liga belum ditetapkan,
+  bukan karangan; tambahkan ke `LEAGUE_GAME_CONFIG` bila koordinator
+  menetapkan basisnya.
 - **Keuangan (25–95):** basis per liga (Premier League 74, Bundesliga 72,
   La Liga 70, Serie A/Ligue 1 68, MLS 65, Primeira Liga 62, J1 60,
   K League 1 58, Brasileirão 58, Eredivisie 60, Liga Indonesia 45;
@@ -194,7 +231,10 @@ Rumus lengkap terdokumentasi di header file itu; ringkasnya:
   Primeira Liga +3, Eredivisie/Brasileirão +2, J1/Saudi +1,
   K League 1/MLS 0, Liga Indonesia −6)
   + penyesuaian umur (puncak 26–30: +2; ≤20: −2; ≥34: −3),
-  dijepit ke 45–90.
+  dijepit ke 45–90. **Ke-8 liga baru belum ada di `LEAGUE_STRENGTH` /
+  `LEAGUE_VALUE_MULTIPLIER`, jadi memakai default estimator (dorongan
+  0, pengali market value 0,7)** — sama seperti liga tanpa config di
+  atas; tambahkan bila koordinator menetapkan nilainya.
 - **Potential** = overall + bonus umur (<19: +8..12; 19–21: +6;
   22–24: +3; 25–27: +1; 28+: +0), maks. 94.
 - **Per atribut** = overall + offset posisi + offset detail +

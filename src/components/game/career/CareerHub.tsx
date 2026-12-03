@@ -41,20 +41,31 @@ import { getRecruitment, type CompletedTransfer, type CareerRecruitment } from "
 import InboxPanel, { needsResponse } from "./InboxPanel";
 import RecruitmentHub from "./RecruitmentHub";
 import { GameGauge, GameTabs } from "@/components/game/ui-kit";
+import GameHud from "@/components/game-shell/GameHud";
 import { ClubCrest, FlagChip } from "@/components/game/identity";
 import { INBOX_SENDERS, TOPIC_COLORS, countryCodeFor, crestColorsForClub, STADIUM_PHOTO_GENERIC, stadiumPhotoForClub } from "@/components/game/career/club-visual";
 
-/** Foto stadion kandang di strip identitas hub — bila file foto spesifik
- *  klub belum ada / gagal dimuat, ganti ke foto stadion generik (jangan
- *  biarkan <img> rusak, dan jangan beri label nama stadion yang salah).
- *  Pemakai wajib memberi `key` = nama klub agar state fallback reset
- *  tiap ganti klub. */
-function HubStadiumPhoto({ clubName }: { clubName: string | null }) {
+/** Hero foto stadion kandang (UI Restructure): foto asli memenuhi
+ *  bingkai + scrim, crest + nama klub + pelatih di atasnya seperti
+ *  lower-third siaran. Bila foto spesifik klub belum ada / gagal,
+ *  ganti ke foto stadion generik — dan jangan beri label nama stadion
+ *  yang salah (stadiumName null = foto generik). */
+function HubHero({
+  clubName,
+  club,
+  game,
+  clubCrest,
+}: {
+  clubName: string | null;
+  club: Club | null;
+  game: CareerGame;
+  clubCrest: ReturnType<typeof crestColorsForClub> | null;
+}) {
   const photo = stadiumPhotoForClub(clubName);
   const [failed, setFailed] = useState(false);
   const shown = failed ? STADIUM_PHOTO_GENERIC : photo;
   return (
-    <>
+    <section className="cl2-hero" aria-label="Identitas klub">
       <img
         src={shown.src}
         alt={
@@ -65,21 +76,75 @@ function HubStadiumPhoto({ clubName }: { clubName: string | null }) {
         loading="lazy"
         decoding="async"
         onError={() => setFailed(true)}
-        style={{
-          width: "100%",
-          height: 64,
-          objectFit: "cover",
-          display: "block",
-          borderRadius: 12,
-          border: "1px solid var(--cl-line)",
-        }}
       />
-      {shown.stadiumName ? null : (
-        <p className="mt-1 text-xs text-[var(--cl-text-2)]">
-          {shown.actionPhoto ? "Foto aksi generik" : "Foto stadion generik"}
-        </p>
-      )}
-    </>
+      <div className="cl2-hero-content">
+        <div className="flex flex-wrap items-end gap-4">
+          {clubCrest && clubName && (
+            <ClubCrest
+              name={clubName}
+              primary={clubCrest.primary}
+              secondary={clubCrest.secondary}
+              shape={clubCrest.shape}
+              pattern={clubCrest.pattern}
+              size={72}
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="cl2-kicker">
+              {joinWithSpaces(game.leagueName ?? "Liga", "·", club?.stadium ?? "Stadion belum ditentukan", "·", club?.country ?? "")}
+            </p>
+            <h2 className="cl2-hero-title">{clubName ?? "Tanpa Klub"}</h2>
+            <p className="cl2-hero-meta">
+              Target dewan: <strong>{club?.boardTarget ?? "—"}</strong>
+              {" · Rival: "}
+              <strong>{club?.rival || "—"}</strong>
+            </p>
+            <p className="cl2-hero-meta" style={{ fontSize: "0.72rem" }}>
+              Lambang original COACHLINE — bukan lambang resmi klub
+              {shown.stadiumName ? "" : " · Foto stadion generik"}
+            </p>
+          </div>
+          <div
+            className="flex items-center gap-3"
+            style={{
+              background: "rgba(4,7,5,0.62)",
+              border: "1px solid var(--cl-line)",
+              borderRadius: 8,
+              padding: "8px 12px",
+            }}
+          >
+            <div className="cl-coach-bust">
+              <CoachAvatar
+                manager={{
+                  skinTone: game.manager.skinTone,
+                  hairStyle: game.manager.hairStyle,
+                  hairColor: game.manager.hairColor,
+                  outfit: game.manager.outfit,
+                  heightCm: game.manager.heightCm,
+                  build: game.manager.build,
+                  avatarPhoto: game.manager.avatarPhoto ?? null,
+                }}
+                quality="low"
+                framing="bust"
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="cl2-kicker">Pelatih Kepala</p>
+              <p className="truncate font-black" data-testid="hub-manager-name">{game.manager.name}</p>
+              <p className="text-xs text-[var(--cl-text-2)]">
+                {joinWithSpaces(game.manager.license, "·", game.manager.experience)}
+              </p>
+              <p className="text-xs text-[var(--cl-text-2)]">
+                {joinWithSpaces(game.coachingStyle.leadership, "·", game.coachingStyle.philosophy)}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      {shown.stadiumName ? (
+        <span className="cl2-hero-credit">Foto: {shown.stadiumName}</span>
+      ) : null}
+    </section>
   );
 }
 
@@ -426,100 +491,54 @@ export default function CareerHub({
 
   return (
     <div data-testid="career-hub">
-      {/* Title bar atas — SATU Continue + Go To Match (tidak diduplikasi di bawah). */}
-      <div className="cl-career-titlebar">
-        {clubCrest && game.clubName && (
-          <ClubCrest
-            name={game.clubName}
-            primary={clubCrest.primary}
-            secondary={clubCrest.secondary}
-            shape={clubCrest.shape}
-            pattern={clubCrest.pattern}
-            size={36}
-          />
-        )}
-        <div>
-          <p className="text-sm font-black leading-tight" data-testid="hub-club-name">
-            {game.clubName ?? "Tanpa Klub"}
-          </p>
-          <p className="text-xs text-[var(--cl-text-2)]" data-testid="hub-date">
-            {formatGameDate(game.currentDate)} · Musim {game.season}
-          </p>
-        </div>
-        <div className="ml-auto flex items-start gap-2">
-          <button
-            type="button"
-            className="cl-btn-ghost relative"
-            onClick={() => setSection("Inbox")}
-            aria-label={`Kotak Masuk, ${unread} belum dibaca`}
-            data-testid="hub-inbox-bell"
-          >
-            Kotak Masuk {unread > 0 && <span data-testid="hub-unread-badge">({unread})</span>}
-            {responseNeeded > 0 && (
-              <span className="cl-response-pill">Perlu respons ({responseNeeded})</span>
-            )}
-          </button>
-          <button
-            type="button"
-            className="cl-btn-primary"
-            onClick={onAdvance}
-            data-testid="hub-continue"
-          >
-            Lanjutkan ▸
-          </button>
-          {/* Go To Match: label jujur (G1) + alasan nonaktif TERLIHAT.
-              Temuan live: tombol nonaktif tampil hijau seperti aktif —
-              .cl-btn-primary tidak punya aturan :disabled, jadi gaya
-              nonaktif di-inline di sini + keterangan di bawah tombol
-              (bukan hanya title hover). */}
-          <div className="flex flex-col items-end gap-1">
-            <button
-              type="button"
-              className="cl-btn-primary"
-              onClick={onGoToMatch}
-              disabled={!isMatchDay}
-              style={
-                isMatchDay
-                  ? undefined
-                  : {
-                      opacity: 1,
-                      background: "#2a3a32",
-                      color: "#e8f2ec",
-                      border: "1px solid var(--cl-line-strong)",
-                      boxShadow: "none",
-                      cursor: "not-allowed",
-                    }
-              }
-              title={
-                isMatchDay
-                  ? "Hari pertandingan — buka daftar laga karier"
-                  : matchDate
-                    ? `Bukan hari pertandingan. Laga berikutnya ${formatGameDate(matchDate)}.`
-                    : "Belum ada jadwal pertandingan."
-              }
-              data-testid="hub-go-to-match"
-            >
-              {isMatchDay ? "Mainkan Laga Hari Ini" : "Laga Berikutnya"}
-            </button>
-            {!isMatchDay && (
-              <p
-                className="max-w-[240px] text-right text-[11px] leading-tight text-[var(--cl-text-2)]"
-                data-testid="hub-go-to-match-note"
-              >
-                {!game.clubId
-                  ? "Pilih klub dulu untuk mendapatkan jadwal."
-                  : next && opponent
-                    ? `Laga berikutnya: ${formatGameDate(next.date)} — vs ${opponent.name}`
-                    : next
-                      ? `Laga berikutnya: ${formatGameDate(next.date)}`
-                      : seasonFixtures.length > 0
-                        ? "Musim selesai — tidak ada laga berikutnya."
-                        : "Jadwal belum tersedia — data liga tidak termuat."}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
+      {/* HUD atas ala game — SATU Continue + Go To Match (tidak
+          diduplikasi di bawah). Nilai + handler sama seperti titlebar
+          lama; testid dipertahankan (hub-continue, hub-go-to-match,
+          hub-inbox-bell, hub-club-name, hub-date). */}
+      <GameHud
+        crest={
+          clubCrest && game.clubName ? (
+            <ClubCrest
+              name={game.clubName}
+              primary={clubCrest.primary}
+              secondary={clubCrest.secondary}
+              shape={clubCrest.shape}
+              pattern={clubCrest.pattern}
+              size={36}
+            />
+          ) : undefined
+        }
+        clubName={game.clubName}
+        managerName={game.manager.name}
+        dateLabel={`${formatGameDate(game.currentDate)} · Musim ${game.season}`}
+        budgetLabel={formatEur(game.transferBudget)}
+        wageLabel={`Gaji/tahun ${formatEur(game.wageBudget)}`}
+        morale={game.squadMorale}
+        unread={unread}
+        responseNeeded={responseNeeded}
+        onInbox={() => setSection("Inbox")}
+        onAdvance={onAdvance}
+        onGoToMatch={onGoToMatch}
+        isMatchDay={isMatchDay}
+        goToMatchTitle={
+          isMatchDay
+            ? "Hari pertandingan — buka daftar laga karier"
+            : matchDate
+              ? `Bukan hari pertandingan. Laga berikutnya ${formatGameDate(matchDate)}.`
+              : "Belum ada jadwal pertandingan."
+        }
+        goToMatchNote={
+          !game.clubId
+            ? "Pilih klub dulu untuk mendapatkan jadwal."
+            : next && opponent
+              ? `Laga berikutnya: ${formatGameDate(next.date)} — vs ${opponent.name}`
+              : next
+                ? `Laga berikutnya: ${formatGameDate(next.date)}`
+                : seasonFixtures.length > 0
+                  ? "Musim selesai — tidak ada laga berikutnya."
+                  : "Jadwal belum tersedia — data liga tidak termuat."
+        }
+      />
 
       {/* Ringkasan inline sesudah Continue (F1): apa yang berubah. */}
       {advanceNote ? (
@@ -561,82 +580,20 @@ export default function CareerHub({
             </div>
           )}
 
-          {/* Strip identitas: crest + pelatih + stadion */}
-          <div className="cl-portal-identity">
-            <section className="cl-career-panel cl-identity-club">
-              <div className="flex items-center gap-4">
-                {clubCrest && game.clubName && (
-                  <ClubCrest
-                    name={game.clubName}
-                    primary={clubCrest.primary}
-                    secondary={clubCrest.secondary}
-                    shape={clubCrest.shape}
-                    pattern={clubCrest.pattern}
-                    size={72}
-                  />
-                )}
-                <div className="min-w-0">
-                  <h2 className="truncate text-xl font-black">{game.clubName ?? "Tanpa Klub"}</h2>
-                  <p className="text-sm text-[var(--cl-text-2)]">
-                    {joinWithSpaces(game.leagueName ?? "—", "·", club?.stadium ?? "—")}
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--cl-text-2)]">
-                    Lambang original COACHLINE — bukan lambang resmi klub
-                  </p>
-                  <p className="mt-1 text-sm">
-                    Target dewan: <strong>{club?.boardTarget ?? "—"}</strong>
-                    {" · Rival: "}
-                    <strong>{club?.rival || "—"}</strong>
-                  </p>
-                </div>
-              </div>
-            </section>
-            <section className="cl-career-panel cl-identity-coach">
-              <div className="flex items-center gap-3">
-                <div className="cl-coach-bust">
-                  <CoachAvatar
-                    manager={{
-                      skinTone: game.manager.skinTone,
-                      hairStyle: game.manager.hairStyle,
-                      hairColor: game.manager.hairColor,
-                      outfit: game.manager.outfit,
-                      heightCm: game.manager.heightCm,
-                      build: game.manager.build,
-                      avatarPhoto: game.manager.avatarPhoto ?? null,
-                    }}
-                    quality="low"
-                    framing="bust"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs uppercase tracking-wide text-[var(--cl-text-2)]">Pelatih Kepala</p>
-                  <p className="truncate font-black" data-testid="hub-manager-name">{game.manager.name}</p>
-                  <p className="text-xs text-[var(--cl-text-2)]">
-                    {joinWithSpaces(game.manager.license, "·", game.manager.experience)}
-                  </p>
-                  <p className="text-xs text-[var(--cl-text-2)]">
-                    {joinWithSpaces(game.coachingStyle.leadership, "·", game.coachingStyle.philosophy)}
-                  </p>
-                </div>
-              </div>
-            </section>
-            <section className="cl-career-panel cl-identity-stadium">
-              <HubStadiumPhoto key={game.clubName ?? "tanpa-klub"} clubName={game.clubName} />
-              <p className="mt-2 text-sm font-bold">{club?.stadium ?? "Stadion belum ditentukan"}</p>
-              <p className="text-xs text-[var(--cl-text-2)]">
-                {club
-                  ? joinWithSpaces("Kandang", game.clubName ?? "", "·", club.country)
-                  : "Pilih klub untuk melihat stadion kandangmu."}
-              </p>
-            </section>
-          </div>
+          {/* Hero identitas: foto stadion kandang + crest + pelatih. */}
+          <HubHero
+            clubName={game.clubName}
+            club={club}
+            game={game}
+            clubCrest={clubCrest}
+          />
 
           {/* Portal 4 kolom ala FM27 (V01 1:32). */}
           <div className="cl-portal-grid mt-4">
             {/* Kolom 1 — Messages + Objectives */}
             <div className="cl-portal-col">
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Messages</h2>
+                <div className="cl2-panel-head"><h2>Messages</h2></div>
                 <ul className="mt-2 grid gap-2">
                   {game.inbox.slice(0, 4).map((m) => (
                     <li key={m.id}>
@@ -680,7 +637,7 @@ export default function CareerHub({
                 </button>
               </section>
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Objectives Musim Ini</h2>
+                <div className="cl2-panel-head"><h2>Objectives Musim Ini</h2></div>
                 <ul className="mt-2 grid gap-2">
                   {game.objectives.map((o) => (
                     <li key={o.id} className="flex items-start gap-2 text-sm">
@@ -695,7 +652,7 @@ export default function CareerHub({
             {/* Kolom 2 — News + Fixtures */}
             <div className="cl-portal-col">
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Berita Klub Terbaru</h2>
+                <div className="cl2-panel-head"><h2>Berita Klub Terbaru</h2></div>
                 {game.inbox.length > 0 && topPlayers.length > 0 && (
                   <div className="cl-news-feature mt-2">
                     <Link
@@ -740,7 +697,7 @@ export default function CareerHub({
                 </ul>
               </section>
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Pertandingan Berikutnya</h2>
+                <div className="cl2-panel-head"><h2>Pertandingan Berikutnya</h2></div>
                 {game.clubId && opponent && next ? (
                   <div className="mt-2" data-testid="hub-next-fixture">
                     <p className="text-lg font-black">
@@ -813,7 +770,7 @@ export default function CareerHub({
             {/* Kolom 3 — League Table + Player Stats */}
             <div className="cl-portal-col">
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Klasemen {game.leagueName ?? "Liga"}</h2>
+                <div className="cl2-panel-head"><h2>Klasemen {game.leagueName ?? "Liga"}</h2></div>
                 {position > 0 ? (
                   <p className="mt-2 text-base font-black" data-testid="hub-league-position">
                     {formatLeaguePosition(position, table.length, ownRow?.points ?? 0, ownRow?.played ?? 0, leaguePlayed)}
@@ -822,12 +779,15 @@ export default function CareerHub({
                   <p className="mt-2 text-sm text-[var(--cl-text-2)]">Belum ada klasemen — pilih klub dulu.</p>
                 )}
                 {table.length > 0 && (
-                  <table className="mt-2 w-full text-sm">
+                  <table className="cl2-table mt-2">
+                    <thead>
+                      <tr><th>#</th><th>Klub</th><th className="num">Main</th><th className="num">Poin</th></tr>
+                    </thead>
                     <tbody>
                       {table.slice(0, 5).map((r, i) => {
                         const rc = crestColorsForClub(r.name);
                         return (
-                          <tr key={r.clubId} className={r.clubId === game.clubId ? "font-black text-[var(--cl-pitch-bright)]" : ""}>
+                          <tr key={r.clubId} className={r.clubId === game.clubId ? "cl2-row-own" : ""}>
                             <td className="py-1 pr-1">{i + 1}</td>
                             <td className="py-1">
                               <span className="flex items-center gap-2">
@@ -848,7 +808,7 @@ export default function CareerHub({
                 </button>
               </section>
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Pemain Top</h2>
+                <div className="cl2-panel-head"><h2>Pemain Top</h2></div>
                 {topPlayers.length === 0 ? (
                   <p className="mt-2 text-sm text-[var(--cl-text-2)]">Skuad belum dimuat.</p>
                 ) : (
@@ -887,7 +847,7 @@ export default function CareerHub({
             {/* Kolom 4 — Next Opposition + Data Hub + Budget + Training */}
             <div className="cl-portal-col">
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Lawan Berikutnya</h2>
+                <div className="cl2-panel-head"><h2>Lawan Berikutnya</h2></div>
                 {opponent && next ? (
                   <div className="mt-2 flex items-center gap-3">
                     {oppCrest && (
@@ -912,7 +872,7 @@ export default function CareerHub({
                 )}
               </section>
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Data Hub</h2>
+                <div className="cl2-panel-head"><h2>Data Hub</h2></div>
                 <div className="mt-2 grid gap-3">
                   <div>
                     <GameGauge label="Moral skuad" value={game.squadMorale} />
@@ -941,7 +901,7 @@ export default function CareerHub({
                 </p>
               </section>
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Anggaran</h2>
+                <div className="cl2-panel-head"><h2>Anggaran</h2></div>
                 <p className="mt-2 text-xl font-black" data-testid="hub-transfer-budget">{formatEur(game.transferBudget)}</p>
                 <p className="text-xs text-[var(--cl-text-2)]">
                   Transfer · Gaji/tahun {formatEur(game.wageBudget)} (estimasi game)
@@ -951,7 +911,7 @@ export default function CareerHub({
                 </button>
               </section>
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Training</h2>
+                <div className="cl2-panel-head"><h2>Training</h2></div>
                 <p className="mt-2 text-sm text-[var(--cl-text-2)]">
                   {joinWithSpaces("Gaya melatih:", game.coachingStyle.leadership, "·", game.coachingStyle.philosophy, "· Mentalitas", game.coachingStyle.mentality.toLowerCase(), "· Pressing", game.coachingStyle.pressing.toLowerCase(), "· Kesulitan", game.difficulty)}
                 </p>
@@ -960,7 +920,7 @@ export default function CareerHub({
                 </button>
               </section>
               <section className="cl-career-panel">
-                <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Ruang Ganti</h2>
+                <div className="cl2-panel-head"><h2>Ruang Ganti</h2></div>
                 <p className="mt-2 text-sm text-[var(--cl-text-2)]">
                   Team talk, shouts, dinamika skuad, dan bicara dengan pemain — sebelum dan sesudah laga.
                 </p>
@@ -1034,31 +994,62 @@ export default function CareerHub({
           {effectiveSquad.length === 0 ? (
             <p className="mt-3 text-sm text-[var(--cl-text-2)]">Skuad belum dimuat atau klub belum dipilih.</p>
           ) : (
-            <ul className="mt-3 grid gap-1 sm:grid-cols-2">
-              {[...effectiveSquad].sort((a, b) => b.overall - a.overall).map((p) => {
-                const recruited = recruitedIds.has(p.id);
-                return (
-                <li key={p.id}>
-                  <Link
-                    href={`/players/${encodeURIComponent(p.id)}?shell=1`}
-                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${recruited ? "border-[var(--cl-pitch-bright)]" : "border-[var(--cl-line)]"}`}
-                    title={`Buka profil ${p.name}`}
-                    aria-label={`Buka profil ${p.name}`}
-                  >
-                    <PlayerAvatar
-                      name={p.name}
-                      playerId={p.id}
-                      position={positionForDetail(p.detail)}
-                      number={p.number ?? undefined}
-                      size={36}
-                    />
-                    <span className="min-w-0 flex-1 truncate">{p.number ? `#${p.number} ` : ""}{p.name} <span className="text-[var(--cl-text-3)]">({p.detail} · {p.nationality})</span></span>
-                    <span className="font-bold">OVR {p.overall} → efektif {Math.max(1, Math.min(99, p.overall + moraleModifier))} · Fit {p.fitness}{recruited ? (<> · <span className="text-[var(--cl-pitch-bright)]">Direkrut</span></>) : null}</span>
-                  </Link>
-                </li>
-                );
-              })}
-            </ul>
+            <table className="cl2-table mt-3">
+              <thead>
+                <tr>
+                  <th className="num">#</th>
+                  <th>Pemain</th>
+                  <th>Pos</th>
+                  <th className="num">OVR</th>
+                  <th className="num">Efektif</th>
+                  <th className="num">Fit</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...effectiveSquad].sort((a, b) => b.overall - a.overall).map((p, idx) => {
+                  const recruited = recruitedIds.has(p.id);
+                  const effective = Math.max(1, Math.min(99, p.overall + moraleModifier));
+                  return (
+                    <tr key={p.id}>
+                      <td className="num">{idx + 1}</td>
+                      <td>
+                        <Link
+                          href={`/players/${encodeURIComponent(p.id)}?shell=1`}
+                          className="flex items-center gap-2"
+                          title={`Buka profil ${p.name}`}
+                          aria-label={`Buka profil ${p.name}`}
+                        >
+                          <PlayerAvatar
+                            name={p.name}
+                            playerId={p.id}
+                            position={positionForDetail(p.detail)}
+                            number={p.number ?? undefined}
+                            size={36}
+                          />
+                          <span className="min-w-0 flex-1 truncate">
+                            {p.number ? `#${p.number} ` : ""}{p.name}
+                          </span>
+                        </Link>
+                      </td>
+                      <td>
+                        {p.detail} <span className="text-[var(--cl-text-3)]">· {p.nationality}</span>
+                      </td>
+                      <td className="num">{p.overall}</td>
+                      <td className="num font-bold">{effective}</td>
+                      <td className="num">{p.fitness}</td>
+                      <td>
+                        {recruited ? (
+                          <span className="font-bold text-[var(--cl-pitch-bright)]">Direkrut</span>
+                        ) : (
+                          <span className="text-[var(--cl-text-3)]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
           <p className="mt-2 text-xs text-[var(--cl-text-3)]">
             OVR efektif = OVR + efek moral skuad ({moraleModifier > 0 ? `+${moraleModifier}` : moraleModifier} saat ini).
@@ -1087,7 +1078,7 @@ export default function CareerHub({
               : ""}
           </p>
           {table.length > 0 ? (
-            <table className="mt-3 w-full text-sm">
+            <table className="cl2-table mt-3">
               <thead>
                 <tr className="text-left text-[var(--cl-text-2)]">
                   <th className="py-1">#</th><th>Klub</th><th title="Main">Main</th><th title="Menang">Mng</th><th title="Seri">S</th><th title="Kalah">K</th><th>Poin</th>
@@ -1097,7 +1088,7 @@ export default function CareerHub({
                 {table.map((r, i) => {
                   const rc = crestColorsForClub(r.name);
                   return (
-                    <tr key={r.clubId} className={r.clubId === game.clubId ? "font-black text-[var(--cl-pitch-bright)]" : ""}>
+                    <tr key={r.clubId} className={r.clubId === game.clubId ? "cl2-row-own" : ""}>
                       <td className="py-1">{i + 1}</td>
                       <td>
                         <span className="flex items-center gap-2">

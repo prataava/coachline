@@ -4,7 +4,7 @@
 // singkatan), tombol kecil di bawah, banner event selebar layar.
 // Landscape-first: kolom brand kiri (logo + PLAY + Continue) dan
 // grid tile kanan memakai lebar layar — bukan tumpukan pill vertikal
-// di tengah ruang hitam. Background = StadiumBackdrop (SVG original).
+// di tengah ruang hitam. Background = foto stadion malam asli.
 // CONTINUE GAME jujur disabled bila tidak ada save — dengan alasan
 // yang ditampilkan, bukan tombol mati tanpa penjelasan. EXIT di web
 // tampil sebagai "Back to Title" (tidak pura-pura menutup aplikasi).
@@ -15,7 +15,6 @@
 
 import type { GameScreen } from "@/lib/game/screens";
 import { gameSound } from "./sound-shim";
-import StadiumBackdrop from "./StadiumBackdrop";
 
 function MenuIcon({ kind }: { kind: string }) {
   const common = {
@@ -135,9 +134,13 @@ export default function MainMenu({
       aria-label="Main menu COACHLINE"
       data-testid="main-menu"
     >
-      {/* Background stadion penuh (SVG original) + scrim agar teks terbaca */}
+      {/* Background foto stadion malam asli (bukan backdrop SVG) + scrim */}
       <div aria-hidden className="cl-menu-bg">
-        <StadiumBackdrop variant="night" className="cl-menu-backdrop" />
+        <img
+          src="/modes/stadium-night-crowd.jpg"
+          alt=""
+          className="cl2-menu-photo"
+        />
         <div className="cl-menu-scrim" />
       </div>
       <div aria-hidden className="cl-grain" />

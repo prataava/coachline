@@ -771,7 +771,7 @@ export default function DirectMatchPage() {
           data-testid="opponent-adaptation-chip"
         >
           <span className="font-bold text-amber-200">
-            ⚽ Lawan mengubah pendekatan
+            Lawan mengubah pendekatan
           </span>{" "}
           <span className="text-amber-100/80">
             (menit {adaptationChip.minute}′): {adaptationChip.text}

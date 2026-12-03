@@ -22,7 +22,7 @@ import CoachAvatar, {
   SKIN_TONES,
 } from "@/components/CoachAvatar";
 import { getClubs, getLeagues, getPlayersByClub } from "@/lib/data/loader";
-import type { Club, League } from "@/lib/data/types";
+import type { Club, League, Manager } from "@/lib/data/types";
 import {
   CAREER_TYPE_META,
   DIFFICULTY_META,
@@ -45,7 +45,7 @@ import { boardTargetFor } from "@/lib/engine/career-engine";
 import { joinWithSpaces } from "@/lib/game/format";
 import WizardStepper, { WIZARD_STEPS } from "@/components/game/career/WizardStepper";
 import { GameCheckbox, GameGauge, GameSelect, GameToggle } from "@/components/game/ui-kit";
-import { ClubCrest, FlagChip, PlayerSilhouette } from "@/components/game/identity";
+import { ClubCrest, FlagChip } from "@/components/game/identity";
 import { countryCodeFor, crestColorsForClub, STADIUM_PHOTO_GENERIC, stadiumPhotoForClub } from "@/components/game/career/club-visual";
 import "@/components/game/career/career.css";
 
@@ -144,10 +144,11 @@ function ClubStadiumPhotoImg({ clubName }: { clubName: string }) {
         onError={() => setFailed(true)}
         style={{
           width: "100%",
-          height: 140,
+          height: 190,
           objectFit: "cover",
           display: "block",
-          borderRadius: 12,
+          borderRadius: 8,
+          border: "1px solid var(--cl-line)",
         }}
       />
       <p className="mt-1 text-center text-xs text-[var(--cl-text-2)]">
@@ -199,6 +200,49 @@ function downscaleCoachPhoto(file: File): Promise<string> {
     };
     reader.readAsDataURL(file);
   });
+}
+
+
+/** Pratinjau pelatih di panel samping wizard — render 3D yang sama dengan
+ *  langkah Profil Manajer (ikut warna kulit/rambut/outfit + foto yang
+ *  diunggah), BUKAN siluet "MGR" generik. Dipakai langkah 1, 2, 8, 11
+ *  dan panel "Lanjutkan dari Terakhir Main". */
+function ManagerBustArt({
+  manager,
+}: {
+  manager:
+    | Partial<
+        Pick<
+          Manager,
+          | "skinTone"
+          | "hairStyle"
+          | "hairColor"
+          | "outfit"
+          | "heightCm"
+          | "build"
+          | "avatarPhoto"
+        >
+      >
+    | null
+    | undefined;
+}) {
+  return (
+    <CoachAvatar
+      manager={{
+        skinTone: manager?.skinTone ?? "#c98f5f",
+        hairStyle: manager?.hairStyle ?? "Pendek",
+        hairColor: manager?.hairColor ?? "#171412",
+        outfit: manager?.outfit ?? "formal",
+        heightCm: manager?.heightCm ?? 178,
+        build: manager?.build ?? "Rata-rata",
+        avatarPhoto: manager?.avatarPhoto ?? null,
+      }}
+      quality="low"
+      framing="bust"
+      showCaption={false}
+      className="block h-[190px]"
+    />
+  );
 }
 
 /** Panel pratinjau kanan (kolom kedua landscape) — langkah tidak pernah kosong. */
@@ -590,14 +634,7 @@ export function GameCareerWizard({
             </div>
             <SidePanel
               title="Lanjutkan dari Terakhir Main"
-              art={
-                <PlayerSilhouette
-                  name={active.manager.name}
-                  position="MGR"
-                  primary="#22b45c"
-                  secondary="#0b3d24"
-                  size={150}
-                />
+              art={<ManagerBustArt manager={active.manager} />
               }
             >
               <SideRow label="Klub" value={active.clubName ?? "Tanpa klub"} />
@@ -782,14 +819,7 @@ export function GameCareerWizard({
               </div>
               <SidePanel
                 title="Rekomendasi Setup"
-                art={
-                  <PlayerSilhouette
-                    name={draft.manager?.name || "Manajer Baru"}
-                    position="MGR"
-                    primary="#22b45c"
-                    secondary="#0b3d24"
-                    size={150}
-                  />
+                art={<ManagerBustArt manager={draft.manager} />
                 }
               >
                 <SideRow label="Tipe dipilih" value={selectedType?.label ?? "—"} />
@@ -872,14 +902,7 @@ export function GameCareerWizard({
               </div>
               <SidePanel
                 title="Profil Manajermu"
-                art={
-                  <PlayerSilhouette
-                    name={draft.manager?.name || "Manajer Baru"}
-                    position={draft.managerGender === "Wanita" ? "MGR-W" : "MGR"}
-                    primary="#22b45c"
-                    secondary="#0b3d24"
-                    size={150}
-                  />
+                art={<ManagerBustArt manager={draft.manager} />
                 }
               >
                 <SideRow label="Jenis kelamin" value={draft.managerGender ?? "—"} />
@@ -1040,6 +1063,16 @@ export function GameCareerWizard({
                       Pilih klub dari {filteredClubs.length} klub di liga terpilih
                       (data nyata musim 2026/27).
                     </p>
+                    {/* Foto stadion klub — selalu terlihat di atas daftar
+                        (temuan audit live 3 Des: langkah ini tadinya hanya
+                        teks; panel samping baru muncul setelah memilih dan
+                        di layar sempit ada di bawah daftar). */}
+                    <div className="mt-3">
+                      <ClubStadiumPhotoImg
+                        key={selectedClub?.name ?? "tanpa-klub"}
+                        clubName={selectedClub?.name ?? ""}
+                      />
+                    </div>
                     <div className="mt-3 grid max-h-[420px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
                       {filteredClubs.map((c) => {
                         const crest = crestColorsForClub(c.name);
@@ -1097,9 +1130,6 @@ export function GameCareerWizard({
                   </p>
                 ) : (
                   <>
-                    <div className="mb-3">
-                      <ClubStadiumPhotoImg key={selectedClub.name} clubName={selectedClub.name} />
-                    </div>
                     {(() => {
                       const crest = crestColorsForClub(selectedClub.name);
                       return (
@@ -1346,41 +1376,15 @@ export function GameCareerWizard({
                 />
               </div>
               <aside>
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
-                  Avatar 3D pelatih
+                <p className="cl2-kicker mb-1">Wajah pelatih</p>
+                <p className="mb-2 text-xs text-[var(--cl-text-2)]">
+                  Render game — bukan foto asli dan bukan kemiripan siapa
+                  pun. Paling mirip bila kamu unggah fotomu sendiri.
                 </p>
-                <CoachAvatar
-                  key={`${draft.manager?.outfit}-${draft.manager?.skinTone}-${draft.manager?.hairStyle}-${draft.manager?.hairColor}`}
-                  manager={{
-                    skinTone: draft.manager?.skinTone ?? "#c98f5f",
-                    hairStyle: draft.manager?.hairStyle ?? "Pendek",
-                    hairColor: draft.manager?.hairColor ?? "#171412",
-                    outfit: draft.manager?.outfit ?? "formal",
-                    heightCm: draft.manager?.heightCm ?? 178,
-                    build: draft.manager?.build ?? "Rata-rata",
-                    avatarPhoto: draft.manager?.avatarPhoto ?? null,
-                  }}
-                  quality="medium"
-                />
-                <p className="mt-2 text-center text-sm font-semibold">
-                  {draft.manager?.name || "Pelatih Baru"}
-                </p>
-                <p className="mt-1 text-center text-xs text-[var(--cl-text-2)]">
-                  {joinWithSpaces(
-                    draft.manager?.nationality ?? "Indonesia",
-                    "·",
-                    draft.manager?.license ?? "Tanpa Lisensi",
-                  )}
-                </p>
-                {!draft.manager?.avatarPhoto && (
-                  <p className="mt-1 text-center text-xs text-[var(--cl-text-2)]">
-                    Gambar game — bukan foto asli
-                  </p>
-                )}
                 {/* Foto Pelatih (opsional): unggah foto sendiri, disimpan
                     lokal di perangkat — tidak diunggah ke server. */}
-                <div className="mt-4 rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] p-3">
-                  <p className="text-sm font-bold">Foto Pelatih (opsional)</p>
+                <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] p-3">
+                  <p className="text-sm font-bold">Pakai fotomu sendiri — paling mirip</p>
                   <input
                     ref={photoInputRef}
                     type="file"
@@ -1395,7 +1399,7 @@ export function GameCareerWizard({
                   />
                   <button
                     type="button"
-                    className="cl-btn-ghost mt-2 w-full"
+                    className="cl-btn-primary mt-2 w-full"
                     onClick={() => photoInputRef.current?.click()}
                     data-testid="coach-photo-upload"
                   >
@@ -1426,6 +1430,35 @@ export function GameCareerWizard({
                     </p>
                   ) : null}
                 </div>
+                <CoachAvatar
+                  key={`${draft.manager?.outfit}-${draft.manager?.skinTone}-${draft.manager?.hairStyle}-${draft.manager?.hairColor}`}
+                  manager={{
+                    skinTone: draft.manager?.skinTone ?? "#c98f5f",
+                    hairStyle: draft.manager?.hairStyle ?? "Pendek",
+                    hairColor: draft.manager?.hairColor ?? "#171412",
+                    outfit: draft.manager?.outfit ?? "formal",
+                    heightCm: draft.manager?.heightCm ?? 178,
+                    build: draft.manager?.build ?? "Rata-rata",
+                    avatarPhoto: draft.manager?.avatarPhoto ?? null,
+                  }}
+                  quality="medium"
+                />
+                <p className="mt-2 text-center text-sm font-semibold">
+                  {draft.manager?.name || "Pelatih Baru"}
+                </p>
+                <p className="mt-1 text-center text-xs text-[var(--cl-text-2)]">
+                  {joinWithSpaces(
+                    draft.manager?.nationality ?? "Indonesia",
+                    "·",
+                    draft.manager?.license ?? "Tanpa Lisensi",
+                  )}
+                </p>
+                {!draft.manager?.avatarPhoto && (
+                  <p className="mt-1 text-center text-xs text-[var(--cl-text-2)]">
+                    Render game prosedural — bukan foto asli
+                  </p>
+                )}
+
               </aside>
             </div>
           )}
@@ -1503,14 +1536,7 @@ export function GameCareerWizard({
               </div>
               <SidePanel
                 title="Pratinjau Gayamu"
-                art={
-                  <PlayerSilhouette
-                    name={draft.manager?.name || "Manajer Baru"}
-                    position="MGR"
-                    primary="#22b45c"
-                    secondary="#0b3d24"
-                    size={150}
-                  />
+                art={<ManagerBustArt manager={draft.manager} />
                 }
               >
                 <SideRow label="Kepemimpinan" value={draft.coachingStyle?.leadership ?? "—"} />
@@ -1740,13 +1766,7 @@ export function GameCareerWizard({
                       );
                     })()
                   ) : (
-                    <PlayerSilhouette
-                      name={draft.manager?.name || "Manajer Baru"}
-                      position="MGR"
-                      primary="#22b45c"
-                      secondary="#0b3d24"
-                      size={150}
-                    />
+                    <ManagerBustArt manager={draft.manager} />
                   )
                 }
               >

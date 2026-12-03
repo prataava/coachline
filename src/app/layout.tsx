@@ -4,6 +4,7 @@ import NavGate from "@/components/NavGate";
 import ServiceWorkerRegister from "@/components/game-shell/ServiceWorkerRegister";
 import "./globals.css";
 import "./game-shell.css";
+import "./ui-restructure.css";
 
 export const metadata: Metadata = {
   title: "COACHLINE — Real Football Manager",

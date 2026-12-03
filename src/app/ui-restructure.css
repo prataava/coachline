@@ -1,0 +1,399 @@
+/* ============================================================
+   COACHLINE — UI Restructure (visual2).
+   Sistem presentasi "siaran FM": permukaan DATAR gelap (bukan kartu
+   kaca bergradasi), foto asli + scrim hitam fotografis, tipografi
+   condensed huruf kapital ala papan skor, tabel gaya FM (angka
+   tabular, baris sendiri disorot bilah hijau). TANPA gradien
+   ungu-biru, TANPA emoji sebagai ikon, TANPA pola kartu generik.
+   Semua kelas di sini murni presentasi — tidak ada yang mengubah
+   fungsi, alur, atau data. Token warna memakai --cl-* globals.css.
+   ============================================================ */
+
+/* ---------- Tipografi siaran ---------- */
+.cl2-kicker {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--cl-pitch-bright, #4ade80);
+}
+.cl2-title {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 0.95;
+}
+.cl2-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* ---------- Panel siaran (pengganti kartu generik) ----------
+   Datar, sudut kecil, garis atas hijau stadion sebagai identitas.
+   Header panel = label kapital kecil + garis rambut, bukan judul
+   besar di tengah kartu. */
+.cl2-panel,
+.cl-career .cl-career-panel {
+  background: #0d130f;
+  border: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+  border-top: 3px solid var(--cl-pitch-deep, #0c612c);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.cl2-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+}
+.cl2-panel-head > h2,
+.cl2-panel-head > h3 {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #a7b8ad);
+  margin: 0;
+}
+.cl2-panel-head > span {
+  font-size: 0.75rem;
+  color: var(--cl-text-3, #6f8177);
+}
+
+/* ---------- Hero foto ----------
+   Foto asli memenuhi bingkai; scrim hitam dari bawah (fotografis,
+   bukan gradien warna); konten menempel di bawah seperti lower-third
+   siaran. Kredit foto kecil di sudut. */
+.cl2-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  background: #0a0f0c;
+  min-height: 210px;
+}
+.cl2-hero > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cl2-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(4, 7, 5, 0.28) 0%, rgba(4, 7, 5, 0) 34%, rgba(4, 7, 5, 0.06) 55%, rgba(4, 7, 5, 0.92) 100%);
+}
+.cl2-hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 210px;
+  padding: 18px 20px 14px;
+}
+.cl2-hero-title {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: clamp(1.7rem, 4.5vw, 2.6rem);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+  line-height: 0.95;
+  color: #f4f8f5;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+}
+.cl2-hero-meta {
+  font-size: 0.85rem;
+  color: #cfddd4;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+.cl2-hero-credit {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  z-index: 1;
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.55);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- HUD atas ala game ----------
+   Bar gelap pekat, bilah bawah hijau tipis; kelompok stat dipisah
+   garis vertikal rambut; angka tabular. Sticky di atas layar hub. */
+.cl2-hud {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  flex-wrap: wrap;
+  margin: 0 -16px;
+  padding: 0 16px;
+  background: rgba(6, 10, 8, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 2px solid var(--cl-pitch-deep, #0c612c);
+}
+.cl2-hud-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 10px 0;
+  margin-right: 14px;
+  border-right: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+  min-width: 0;
+}
+.cl2-hud-group:last-child { border-right: none; margin-right: 0; }
+.cl2-hud-group--grow { flex: 1 1 auto; }
+.cl2-hud-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cl-text-3, #6f8177);
+  line-height: 1.2;
+}
+.cl2-hud-value {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.cl2-hud-sub {
+  font-size: 0.72rem;
+  color: var(--cl-text-2, #a7b8ad);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.cl2-hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 8px 4px;
+  margin-left: auto;
+}
+/* Lonceng inbox ala game: kotak gelap + angka belum dibaca */
+.cl2-hud-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--cl-line-strong, rgba(255, 255, 255, 0.16));
+  border-radius: 8px;
+  background: #101814;
+  color: var(--cl-text, #f2f7f3);
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.cl2-hud-bell:hover { border-color: var(--cl-pitch-bright, #4ade80); }
+.cl2-hud-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+
+/* ---------- Rel navigasi game (rute klasik) ----------
+   Strip horizontal huruf kapital; aktif = teks hijau + garis bawah
+   hijau tebal, bukan pill. */
+.cl2-navrail {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: #0a0f0c;
+  border-bottom: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+  padding: 0 12px;
+}
+.cl2-navrail::-webkit-scrollbar { display: none; }
+.cl2-navrail a,
+.cl2-navrail button {
+  flex: 0 0 auto;
+  padding: 12px 14px 10px;
+  border-bottom: 3px solid transparent;
+  color: var(--cl-text-2, #a7b8ad);
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  background: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cl2-navrail a:hover,
+.cl2-navrail button:hover { color: var(--cl-text, #f2f7f3); }
+.cl2-navrail [aria-current="page"],
+.cl2-navrail [data-active="true"] {
+  color: var(--cl-pitch-bright, #4ade80);
+  border-bottom-color: var(--cl-pitch, #22b45c);
+}
+
+/* ---------- Tabel ala FM ----------
+   Header kapital kecil abu-abu, garis rambut antar baris, angka
+   tabular rata kanan, baris tim sendiri = bilah hijau kiri + tebal. */
+.cl2-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.cl2-table thead th {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--cl-text-3, #6f8177);
+  padding: 6px 8px;
+  border-bottom: 2px solid var(--cl-line-strong, rgba(255, 255, 255, 0.16));
+  white-space: nowrap;
+}
+.cl2-table thead th.num,
+.cl2-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.cl2-table tbody td {
+  padding: 8px;
+  border-bottom: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+  vertical-align: middle;
+}
+.cl2-table tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+.cl2-table tbody tr.cl2-row-own {
+  background: rgba(34, 180, 92, 0.08);
+  box-shadow: inset 3px 0 0 var(--cl-pitch, #22b45c);
+  font-weight: 700;
+}
+.cl2-table tbody tr.cl2-row-own td:first-child { padding-left: 11px; }
+
+/* ---------- Chip stat (angka kunci, bukan kartu) ---------- */
+.cl2-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl2-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 108px;
+  padding: 8px 12px;
+  background: #101814;
+  border: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+}
+.cl2-chip-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cl-text-3, #6f8177);
+}
+.cl2-chip-value {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+/* ---------- Papan skor hasil (full-time) ----------
+   Lower-third siaran: foto stadion redup di belakang, skor besar
+   condensed di tengah, nama tim kapital. */
+.cl2-scorebug {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--cl-line-strong, rgba(255, 255, 255, 0.16));
+  border-radius: 10px;
+  background: #0a0f0c;
+  padding: 20px 16px 16px;
+  text-align: center;
+}
+.cl2-scorebug > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.28;
+  display: block;
+}
+.cl2-scorebug-inner { position: relative; z-index: 1; }
+.cl2-scorebug-score {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: clamp(2.4rem, 7vw, 3.6rem);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9);
+}
+.cl2-scorebug-teams {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- Layar judul / menu: foto asli, bukan backdrop SVG ----------
+   .cl-menu-bg tetap dipakai; bila berisi <img> foto, ia mengisi penuh
+   dan scrim di atasnya menjaga teks terbaca. */
+.cl-menu-bg img.cl2-menu-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ---------- Avatar: bayangan lembut (bukan ring keras) ---------- */
+.cl2-avatar-soft { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.08) inset !important; }
+
+/* ---------- Stepper wizard: angka dalam kotak skor, bukan pill ---------- */
+.cl-career .cl-career-stepper { gap: 8px; }
+.cl-career .cl-career-step {
+  border-radius: 8px;
+  border-top: 3px solid var(--cl-line-strong, rgba(255, 255, 255, 0.16));
+}
+.cl-career .cl-career-step[data-active="true"] { border-top-color: var(--cl-pitch, #22b45c); }
+
+/* ---------- Gerakan masuk layar (halus, sekali, tanpa pantulan) ---------- */
+@keyframes cl2-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.cl2-rise { animation: cl2-rise 240ms var(--cl-ease, ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .cl2-rise { animation: none; }
+}
+
+/* ---------- Landscape pendek: HUD memadat, hero mengecil ---------- */
+@media (max-width: 900px) {
+  .cl2-hud-group { padding: 8px 10px 8px 0; margin-right: 10px; }
+  .cl2-hud-sub { display: none; }
+  .cl2-hero, .cl2-hero-content { min-height: 170px; }
+}

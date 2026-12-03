@@ -157,6 +157,10 @@ export default function CoachAvatar({
               : 1;
       r.setPixelRatio(pixelRatio);
       r.setSize(width, height);
+      // Nada filmik (ACES): sorotan tidak gosong, bayangan tidak hitam
+      // pekat — kulit terbaca lebih lembut, bukan plastik mengkilap.
+      r.toneMapping = THREE.ACESFilmicToneMapping;
+      r.toneMappingExposure = 1.08;
       r.shadowMap.enabled = q === "ultra" || q === "high";
       r.shadowMap.type = THREE.PCFSoftShadowMap;
       r.domElement.style.display = "block";
@@ -165,10 +169,13 @@ export default function CoachAvatar({
       mount.appendChild(r.domElement);
 
       // --- Pencahayaan: SATU sumber utama (key hangat) + fill/rim lembut ---
-      scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-      const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x2a2118, 0.55);
+      // Ambient diturunkan (dulu 0.5 — wajah terasa "tercuci" datar); rim
+      // dinaikkan supaya kepala terpisah dari latar gelap; key sedikit
+      // lebih kuat + fill naik agar sisi bayangan tidak hitam pekat.
+      scene.add(new THREE.AmbientLight(0xffffff, 0.32));
+      const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x2a2118, 0.5);
       scene.add(hemi);
-      const key = new THREE.DirectionalLight(0xfff2e0, 1.7);
+      const key = new THREE.DirectionalLight(0xfff2e0, 2.1);
       key.position.set(2.5, 4, 3);
       key.castShadow = r.shadowMap.enabled;
       key.shadow.mapSize.set(1024, 1024);
@@ -177,10 +184,10 @@ export default function CoachAvatar({
       key.shadow.camera.top = 2.5;
       key.shadow.camera.bottom = -0.5;
       scene.add(key);
-      const fill = new THREE.DirectionalLight(0xcfe4ff, 0.45);
+      const fill = new THREE.DirectionalLight(0xcfe4ff, 0.6);
       fill.position.set(-3, 2, 2);
       scene.add(fill);
-      const rim = new THREE.DirectionalLight(0xffffff, 0.4);
+      const rim = new THREE.DirectionalLight(0xffffff, 0.9);
       rim.position.set(0, 3, -3);
       scene.add(rim);
 
@@ -270,19 +277,28 @@ export default function CoachAvatar({
       const heightScale = m.heightCm / 178;
       const widthScale = BUILD_WIDTH[m.build] ?? 1;
       const highDetail = q === "ultra" || q === "high";
-      const seg = highDetail ? 32 : 16;
+      // Segmen lebih rapat (dulu 16 di medium/low — permukaan bola
+      // berfaset, sumber kesan "kotak-kotak"). 24 sudah halus untuk satu
+      // avatar; 48 untuk kualitas tinggi.
+      const seg = highDetail ? 48 : 24;
 
       const skinColor = new THREE.Color(m.skinTone);
-      const skin = new THREE.MeshStandardMaterial({
+      // Kulit physical + clearcoat tipis: kilau lembut seperti kulit
+      // sungguhan di bawah lampu stadion, bukan plastik matte datar.
+      const skin = new THREE.MeshPhysicalMaterial({
         color: skinColor,
-        roughness: 0.58,
+        roughness: 0.55,
         metalness: 0.02,
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.6,
       });
       // Kulit sedikit lebih gelap untuk bayangan wajah (hidung, telinga).
-      const skinShade = new THREE.MeshStandardMaterial({
+      const skinShade = new THREE.MeshPhysicalMaterial({
         color: skinColor.clone().multiplyScalar(0.82),
-        roughness: 0.62,
+        roughness: 0.6,
         metalness: 0.02,
+        clearcoat: 0.15,
+        clearcoatRoughness: 0.65,
       });
       const hairMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(m.hairColor),
@@ -608,13 +624,14 @@ export default function CoachAvatar({
           0.107,
         );
         glint.scale.set(1, 1, 0.5);
-        // Alis tebal, sedikit miring.
+        // Alis: bentuk lonjong halus (dulu balok — tepi keras kotak).
         const brow = add(
-          new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.011, 0.012), hairMat),
+          new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 12), hairMat),
           side * 0.042,
           1.728,
           0.102,
         );
+        brow.scale.set(1, 0.24, 0.3);
         brow.rotation.z = side * -0.1;
         // Telinga.
         const ear = add(
@@ -625,13 +642,15 @@ export default function CoachAvatar({
         );
         ear.scale.set(0.5, 1, 0.8);
       }
-      // Hidung: bridge + ujung + lubang hidung — menonjol jelas dari wajah.
+      // Hidung: bridge lonjong halus + ujung + lubang hidung — menonjol
+      // jelas dari wajah (dulu bridge balok — sumber kesan kotak).
       const noseBridge = add(
-        new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.05, 0.02), skinShade),
+        new THREE.Mesh(new THREE.SphereGeometry(0.014, 16, 12), skinShade),
         0,
         1.678,
         0.108,
       );
+      noseBridge.scale.set(0.85, 1.9, 0.9);
       noseBridge.rotation.x = 0.18;
       const noseTip = add(
         new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 12), skin),
@@ -648,13 +667,14 @@ export default function CoachAvatar({
           0.124,
         );
       }
-      // Mulut: garis bibir + bibir bawah.
+      // Mulut: garis bibir lonjong halus + bibir bawah (dulu balok).
       const mouthLine = add(
-        new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.005, 0.006), lipMat),
+        new THREE.Mesh(new THREE.SphereGeometry(0.027, 16, 12), lipMat),
         0,
         1.618,
         0.104,
       );
+      mouthLine.scale.set(1, 0.12, 0.25);
       mouthLine.rotation.z = 0.02;
       const lowerLip = add(
         new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 10), lipMat),
@@ -690,7 +710,7 @@ export default function CoachAvatar({
         fringe.rotation.x = 0.22;
         for (const side of [-1, 1]) {
           const sideburn = add(
-            new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.055, 0.025), hairMat),
+            new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.055, 10), hairMat),
             side * 0.104,
             1.665,
             0.035,
@@ -720,19 +740,21 @@ export default function CoachAvatar({
         );
         hair.scale.set(0.95, 1.05, 1);
         const back = add(
-          new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.18, 0.05), hairMat),
+          new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), hairMat),
           0,
           1.6,
           -0.1,
         );
+        back.scale.set(0.95, 1, 0.35);
         back.rotation.x = 0.15;
         for (const side of [-1, 1]) {
           const sideHair = add(
-            new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.14, 0.06), hairMat),
+            new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), hairMat),
             side * 0.105,
             1.62,
             -0.02,
           );
+          sideHair.scale.set(0.2, 1, 0.45);
           sideHair.rotation.z = side * 0.05;
         }
       }

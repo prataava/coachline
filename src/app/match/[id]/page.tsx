@@ -89,6 +89,10 @@ import {
 } from "@/lib/play/match-store";
 import { loadActiveGameCareer } from "@/lib/game/career-store";
 import { buildSeasonFixtures, computeLeagueTable } from "@/lib/game/fixtures";
+import {
+  STADIUM_PHOTO_GENERIC,
+  stadiumPhotoForClub,
+} from "@/components/game/career/club-visual";
 import { getClubs } from "@/lib/data/loader";
 import {
   difficultyLabel,
@@ -178,6 +182,12 @@ export default function MatchPage() {
   const [hubShell, setHubShell] = useState(false);
   // Ringkasan pasca-laga (F3): posisi klasemen / pencatatan hasil.
   const [tableLine, setTableLine] = useState<string | null>(null);
+  // Foto stadion kandang (hero pra-pertandingan + papan skor full-time).
+  // Hanya presentasi: gagal muat -> foto aerial generik, tanpa label salah.
+  const [heroFailed, setHeroFailed] = useState(false);
+  const heroPhoto = heroFailed
+    ? STADIUM_PHOTO_GENERIC
+    : stadiumPhotoForClub(config?.home.name);
   const [prematchDots, setPrematchDots] = useState<PrematchDot[]>([]);
   const [squads, setSquads] = useState<{
     home: Player[];
@@ -1010,19 +1020,35 @@ export default function MatchPage() {
   if (!started) {
     return (
       <main className="mx-auto w-full max-w-[1560px] px-4 py-6" data-testid="prematch-screen">
-        <h1 className="text-2xl font-black">
-          {formatFixture(config.home.name, config.away.name)}
-        </h1>
-        <p className="mt-1 text-sm text-zinc-400">
-          {joinWithSeparator(
-            " · ",
-            config.stadium,
-            weatherLabel(config.weather),
-            difficultyLabel(config.difficulty),
-            formatDurationMinutes(config.durationMinutes),
-            "Coach Mode",
-          )}
-        </p>
+        <section className="cl2-hero" aria-label="Pra-pertandingan">
+          <img
+            src={heroPhoto.src}
+            alt={
+              heroPhoto.stadiumName
+                ? `Foto ${heroPhoto.stadiumName}`
+                : "Foto stadion generik"
+            }
+            onError={() => setHeroFailed(true)}
+          />
+          <div className="cl2-hero-content">
+            <p className="cl2-kicker">Pra-pertandingan · {config.stadium}</p>
+            <h1 className="cl2-hero-title">
+              {formatFixture(config.home.name, config.away.name)}
+            </h1>
+            <p className="cl2-hero-meta">
+              {joinWithSeparator(
+                " · ",
+                weatherLabel(config.weather),
+                difficultyLabel(config.difficulty),
+                formatDurationMinutes(config.durationMinutes),
+                "Coach Mode",
+              )}
+            </p>
+          </div>
+          {heroPhoto.stadiumName ? (
+            <span className="cl2-hero-credit">Foto: {heroPhoto.stadiumName}</span>
+          ) : null}
+        </section>
 
         {!engine && (
           <div
@@ -1030,7 +1056,7 @@ export default function MatchPage() {
             data-testid="engine-pending"
           >
             <p className="font-bold text-amber-200">
-              ⏳ Match engine tidak dapat dimuat
+              Match engine tidak dapat dimuat
             </p>
             <p className="mt-1 text-sm text-amber-100/80">
               Pertandingan ini belum bisa dimainkan: match engine live gagal
@@ -1179,7 +1205,7 @@ export default function MatchPage() {
           data-testid="opponent-adaptation-chip"
         >
           <span className="font-bold text-amber-200">
-            ⚽ Lawan mengubah pendekatan
+            Lawan mengubah pendekatan
           </span>{" "}
           <span className="text-amber-100/80">
             (menit {adaptationChip.minute}′): {adaptationChip.text}
@@ -1209,7 +1235,7 @@ export default function MatchPage() {
           data-testid="engine-pending"
         >
           <p className="font-bold text-amber-200">
-            ⏳ Match engine tidak dapat dimuat
+            Match engine tidak dapat dimuat
           </p>
           <p className="mt-1 text-sm text-amber-100/80">
             Pertandingan ini belum bisa dimainkan: match engine live gagal
@@ -1479,16 +1505,22 @@ export default function MatchPage() {
 
       {/* Hasil akhir */}
       {isFinished && (
-        <div className="mt-4 rounded-2xl border border-pitch-500 bg-pitch-600/10 p-4">
-          <p className="font-bold">
-            Pertandingan selesai: {formatFixture(config.home.name, config.away.name)}{" "}
-            {score[0]} – {score[1]}
-          </p>
-          <p className="mt-1 text-sm text-zinc-400">
-            {resultSaved
-              ? "Hasil sudah tersimpan dan tidak bisa dimainkan ulang."
-              : "Hasil sedang disimpan…"}
-          </p>
+        <div className="cl2-scorebug mt-4">
+          <img src={heroPhoto.src} alt="" aria-hidden onError={() => setHeroFailed(true)} />
+          <div className="cl2-scorebug-inner">
+            <p className="cl2-kicker">Full-time · {config.stadium}</p>
+            <p className="cl2-scorebug-teams mt-1">
+              {formatFixture(config.home.name, config.away.name)}
+            </p>
+            <p className="cl2-scorebug-score mt-1">
+              {score[0]} – {score[1]}
+            </p>
+            <p className="mt-1 text-sm text-zinc-300">
+              Pertandingan selesai.{" "}
+              {resultSaved
+                ? "Hasil sudah tersimpan dan tidak bisa dimainkan ulang."
+                : "Hasil sedang disimpan…"}
+            </p>
           {tableLine && (
             <p className="mt-1 text-sm text-zinc-300" data-testid="match-post-table">
               {tableLine}
@@ -1511,6 +1543,7 @@ export default function MatchPage() {
             >
               Kembali ke Play Center →
             </Link>
+          </div>
           </div>
         </div>
       )}
