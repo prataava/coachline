@@ -115,7 +115,11 @@ export default function MatchdayOverlay({
   // gol — padahal kartu gol sendiri sudah hilang lewat timer dinding 8 detik.
   // Di laga live, 8 detik jam laga < 8 detik dinding pada 1x, jadi jendela
   // dinding selalu yang lebih lama; tidak ada perilaku yang hilang.
-  const celebrating = goalEvent ? Date.now() < goalWallUntil : false;
+  // Batch B4: NONAKTIF saat adu penalti — gol penalti cukup dicatat di
+  // panel shootout + log; kartu "GOOOL!" tidak boleh menutupi panel dan
+  // tidak boleh memicu auto-replay (lihat effect di bawah).
+  const celebrating =
+    phase === "penalties" ? false : goalEvent ? Date.now() < goalWallUntil : false;
 
   // VAR: event penalti / kartu merah terakhir (mentah — jendela tampil
   // dihitung di bawah dari jam laga ATAU jam dinding).
@@ -134,14 +138,22 @@ export default function MatchdayOverlay({
     return () => window.clearTimeout(id);
   }, [varEventRaw?.id]);
   const varEvent =
-    varEventRaw && (clock - clockOf(varEventRaw) < 10 || Date.now() < varWallUntil)
-      ? varEventRaw
-      : null;
+    phase === "penalties"
+      ? null // Batch B4: event "Adu penalti dimulai" bertipe penalty —
+        // tanpa gate ini kartu VAR akan muncul di tengah shootout
+        // begitu celebrating dimatikan di atas (varCard digerbangi
+        // !celebrating). Tendangan penalti dicatat di panel shootout.
+      : varEventRaw && (clock - clockOf(varEventRaw) < 10 || Date.now() < varWallUntil)
+        ? varEventRaw
+        : null;
 
   // Replay: buka otomatis sekali per gol (bisa di-skip).
+  // Batch B4: NONAKTIF saat adu penalti — gol penalti tidak membuka
+  // panel replay dan tidak menjeda loop lewat onReplayOpenChange.
   const autoOpenedGoalRef = useRef<string | null>(null);
   useEffect(() => {
     if (
+      phase !== "penalties" &&
       goalEvent &&
       clock - clockOf(goalEvent) < 8 &&
       replayHistory.length > 5 &&
@@ -152,7 +164,7 @@ export default function MatchdayOverlay({
       setReplayFrame(0);
       setReplayPlaying(true);
     }
-  }, [goalEvent, clock, replayHistory.length]);
+  }, [phase, goalEvent, clock, replayHistory.length]);
 
   // Putar frame replay (riwayat ~10 Hz).
   useEffect(() => {
@@ -428,10 +440,14 @@ export default function MatchdayOverlay({
       {/* Tombol buka replay manual (bila riwayat tersedia & replay tertutup).
           Juga setelah full-time (Sisa Visual, 3 Des 2026): riwayat 10 detik
           terakhir membeku saat laga selesai, jadi replay tetap bisa dibuka
-          dari halaman laga — jam sudah berhenti, tidak ada efek ke skor. */}
+          dari halaman laga — jam sudah berhenti, tidak ada efek ke skor.
+          Batch B4: juga selama extra time dan adu penalti — tombol sempat
+          hilang di kedua fase itu (gate lama hanya playing/fulltime/ended). */}
       {!replayOpen &&
         replayHistory.length > 5 &&
         (phase === "playing" ||
+          phase === "extratime" ||
+          phase === "penalties" ||
           phase === "fulltime" ||
           phase === "ended") && (
         <button

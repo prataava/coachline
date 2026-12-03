@@ -318,3 +318,71 @@ describe("MatchdayOverlay — replay setelah full-time (Temuan 2)", () => {
     expect(container.querySelector('[data-testid="overlay-replay"]')).not.toBeNull();
   });
 });
+
+describe("MatchdayOverlay — replay di extra time & adu penalti (Batch B4)", () => {
+  it("tombol manual tampil selama extratime dan penalties (bukan hanya playing/fulltime/ended)", () => {
+    const historyET = makeHistory(10, 5400, "extratime");
+    const et = makeState({ clockSeconds: 5410, phase: "extratime", score: [1, 1], events: [] });
+    render(<MatchdayOverlay {...overlayProps(et, historyET)} />);
+    expect(manualReplayButton()).not.toBeNull();
+    click(manualReplayButton());
+    expect(container.querySelector('[data-testid="overlay-replay"]')).not.toBeNull();
+  });
+
+  it("tombol manual tampil selama penalties dan membuka replay", () => {
+    const history = makeHistory(10, 6300, "penalties");
+    const pen = makeState({ clockSeconds: 6305, phase: "penalties", score: [1, 1], events: [] });
+    render(<MatchdayOverlay {...overlayProps(pen, history)} />);
+    expect(manualReplayButton()).not.toBeNull();
+    click(manualReplayButton());
+    expect(container.querySelector('[data-testid="overlay-replay"]')).not.toBeNull();
+  });
+
+  it("penalties: gol penalti TIDAK memicu auto-replay dan TIDAK menampilkan kartu GOOOL!", () => {
+    const onReplayOpenChange = vi.fn();
+    // Gol penalti baru (5 detik sim lalu) + riwayat > 5: sebelum B4,
+    // efek auto-replay langsung membuka panel replay dan kartu gol tampil.
+    const goal = goalEvent("ev-90", 105, 0, "Penalti masuk — Manchester United");
+    const history = makeHistory(10, 6300, "penalties");
+    const pen = makeState({
+      clockSeconds: 6305,
+      phase: "penalties",
+      score: [2, 1],
+      events: [goal],
+    });
+    render(
+      <MatchdayOverlay
+        {...overlayProps(pen, [...history, pen])}
+        onReplayOpenChange={onReplayOpenChange}
+      />,
+    );
+    // Kartu selebrasi tidak tampil (gol dicatat di panel shootout + log).
+    expect(container.querySelector('[data-testid="overlay-goal"]')).toBeNull();
+    // Panel replay tidak terbuka sendiri — dan loop tidak dijeda karenanya.
+    expect(container.querySelector('[data-testid="overlay-replay"]')).toBeNull();
+    expect(onReplayOpenChange).not.toHaveBeenCalledWith(true);
+    // Tombol manual tetap tersedia (dibuka hanya bila pengguna menekannya).
+    expect(manualReplayButton()).not.toBeNull();
+  });
+
+  it("penalties + riwayat <= 5: tombol manual tetap tidak tampil", () => {
+    const short = makeHistory(5, 6300, "penalties");
+    const pen = makeState({ clockSeconds: 6305, phase: "penalties", score: [1, 1], events: [] });
+    render(<MatchdayOverlay {...overlayProps(pen, short)} />);
+    expect(manualReplayButton()).toBeNull();
+  });
+
+  it("playing: gol biasa MASIH memicu auto-replay + kartu gol (regresi B4)", () => {
+    const goal = goalEvent("ev-11", 45, 0, "Gol! Bruno Fernandes mencetak gol");
+    const history = makeHistory(10, 2690, "playing");
+    const playing = makeState({
+      clockSeconds: 2695,
+      phase: "playing",
+      score: [1, 0],
+      events: [goal],
+    });
+    render(<MatchdayOverlay {...overlayProps(playing, [...history, playing])} />);
+    expect(container.querySelector('[data-testid="overlay-goal"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="overlay-replay"]')).not.toBeNull();
+  });
+});

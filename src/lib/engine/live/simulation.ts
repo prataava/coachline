@@ -2137,11 +2137,17 @@ function advanceShootout(m: LiveMatch): void {
   // Giliran berikutnya (bergantian, home dulu tiap ronde).
   const nextTeam: TeamIndex = taken0 === taken1 ? 0 : 1;
   const takenByNext = nextTeam === 0 ? taken0 : taken1;
-  const shooter = order[nextTeam][takenByNext];
-  if (!shooter) {
+  const orderNext = order[nextTeam];
+  if (!orderNext || orderNext.length === 0) {
     endShootout(m);
     return;
   }
+  // DAUR ULANG penendang (Batch B4): bila daftar penendang habis saat
+  // sudden death masih seri, urutan diulang dari awal (modulo) — laga
+  // knockout TIDAK PERNAH berakhir "Seri". Tanpa ini, tendangan ke-12
+  // tiap tim (order.length = 11: 10 pemain lapangan + kiper) jatuh ke
+  // `!shooter` di atas dan endShootout menulis winner "Seri".
+  const shooter = orderNext[takenByNext % orderNext.length];
   so.currentTeam = nextTeam;
   so.currentShooterId = shooter.id;
   so.round = takenByNext + 1;
@@ -2690,6 +2696,20 @@ export function getState(m: LiveMatch): MatchState {
     ball: { ...m.ball },
     players,
     events: m.events.map((e) => ({ ...e })),
+    // Adu penalti (Batch B4): ekspos shootout engine ke UI — skor
+    // penalti, ronde, penendang aktif + daftar tendangan.
+    shootout: m.shootout
+      ? {
+          score: [m.shootout.score[0], m.shootout.score[1]],
+          round: m.shootout.round,
+          currentTeam: m.shootout.currentTeam,
+          currentShooterId: m.shootout.currentShooterId,
+          currentShooterName:
+            m.players.find((p) => p.id === m.shootout?.currentShooterId)?.name ?? null,
+          stage: m.shootout.stage,
+          kicks: m.shootout.kicks.map((k) => ({ ...k })),
+        }
+      : null,
     stats: {
       ...m.stats,
       possession,

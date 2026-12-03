@@ -115,6 +115,29 @@ export interface MatchState {
   players: PlayerState[];
   events: MatchEvent[];
   stats: MatchStats;
+  /** Adu penalti (hanya saat phase "penalties" / setelahnya); null bila tidak ada. */
+  shootout?: ShootoutSnapshot | null;
+}
+
+/**
+ * Snapshot adu penalti untuk UI (Batch B4): skor penalti per tim, ronde,
+ * penendang aktif + daftar tendangan. Diisi getState dari m.shootout.
+ */
+export interface ShootoutSnapshot {
+  /** Skor adu penalti [home, away] (bukan skor agregat laga). */
+  score: [number, number];
+  /** Ronde berjalan (1 = lima penendang pertama, 6+ = sudden death). */
+  round: number;
+  /** Tim yang sedang menendang. */
+  currentTeam: TeamIndex;
+  /** Penendang aktif (null bila shootout selesai). */
+  currentShooterId: string | null;
+  /** Nama penendang aktif (di-resolve getState dari pemain). */
+  currentShooterName: string | null;
+  /** 'setup' = menuju titik; 'kick' = bola ditendang; 'done' = selesai. */
+  stage: "setup" | "kick" | "done";
+  /** Semua tendangan sejauh ini (urut kronologis). */
+  kicks: ShootoutKick[];
 }
 
 // ---------------------------------------------------------------------------

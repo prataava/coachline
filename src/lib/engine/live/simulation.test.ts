@@ -266,3 +266,173 @@ describe("atribusi pencetak gol — kiper tidak pernah tercatat (Item 5)", () =>
     },
   );
 });
+
+describe("adu penalti — daur ulang penendang sudden death (Batch B4)", () => {
+  /**
+   * Skenario: laga knockout 2 menit dipaksa seri 0-0 sampai adu penalti,
+   * lalu tiap tendangan DIPAKSA hasilnya lewat fisika bola (bukan
+   * mengarang skor): bola diletakkan melewati garis gawang di dalam
+   * mulut gawang = gol, di luar mulut = meleset. Pola: 12 ronde pertama
+   * kedua tim sama-sama gol (12-12), ronde 13 home gol + away meleset.
+   * Tiap tim hanya punya 11 penendang (10 lapangan + kiper) — tanpa
+   * daur ulang, tendangan ke-12 tiap tim jatuh ke `!shooter` dan
+   * endShootout menulis winner "Seri" dengan 22 tendangan.
+   */
+  function scriptedOutcome(kickIndex: number): "goal" | "miss" {
+    // Tendangan 0..23 = ronde 1-12, kedua tim gol. Tendangan 24 = home
+    // ronde 13 gol, 25 = away ronde 13 meleset -> 13-12, ada pemenang.
+    if (kickIndex === 25) return "miss";
+    return "goal";
+  }
+
+  it("sudden death panjang (13 ronde): penendang didaur ulang, ada pemenang — tidak pernah Seri", () => {
+    const home = getSquad("man-utd-1998-99")!;
+    const away = getSquad("arsenal-2003-04")!;
+    const cfg = buildClassicMatchConfig(home, away, {
+      seed: 104,
+      durationMinutes: 2,
+    });
+    const m = createLiveMatch({ ...cfg, knockout: true });
+    liveStep(m, 3000); // lewati kickoff
+
+    // Paksa seri sampai adu penalti (pola uji yang sudah ada).
+    // Langkah KECIL (50 ms) selama extra time: satu langkah 1000 ms ×
+    // timeScale 10 = 10 detik sim — cukup untuk menyelesaikan tendangan
+    // pertama sebelum fase penalti sempat teramati (run sebelumnya:
+    // snapshot pertama sudah berisi tendangan yang selesai alami, bisa
+    // berupa penyelamatan, sehingga asumsi skor 0-0 runtuh). Dengan
+    // 50 ms (= 0,5 detik sim) per langkah, flip ke penalti tertangkap
+    // sebelum setup 1,2 detik selesai — belum ada tendangan yang jalan.
+    // Extra time laga 2 menit hanya 2×20 detik sim, jadi ~80 langkah.
+    let guard = 0;
+    while (getState(m).phase !== "penalties" && guard < 500) {
+      const st = getState(m);
+      if (st.phase === "playing" || st.phase === "extratime") {
+        __debug.setScore(m, 0, 0);
+      }
+      liveStep(m, st.phase === "extratime" ? 50 : 1000);
+      guard += 1;
+    }
+    expect(getState(m).phase).toBe("penalties");
+
+    // getState mengekspos shootout ke UI (Batch B4).
+    const first = getState(m);
+    expect(first.shootout).not.toBeNull();
+    // BUKAN bug engine: langkah drive 1000 ms × timeScale 10 = 10 detik
+    // sim per panggilan, jadi tendangan pertama bisa sudah selesai
+    // sebelum snapshot penalti pertama teramati (skor [1,0] di run ini).
+    // Yang diuji di sini adalah KONSISTENSI snapshot dengan tendangan
+    // yang sudah tercatat — bukan asumsi skor masih 0-0.
+    const g0 = first.shootout!.kicks.filter(
+      (k) => k.team === 0 && k.result === "goal",
+    ).length;
+    const g1 = first.shootout!.kicks.filter(
+      (k) => k.team === 1 && k.result === "goal",
+    ).length;
+    expect(first.shootout!.score).toEqual([g0, g1]);
+    // Semua tendangan yang sudah terjadi harus gol (atau masih pending)
+    // — pola naskah di bawah (tendangan 25 satu-satunya meleset)
+    // bergantung pada itu; bila ada yang gagal alami, test ini gagal
+    // keras di sini, bukan diam-diam menggeser pola.
+    expect(
+      first.shootout!.kicks.every(
+        (k) => k.result === "goal" || k.result === "pending",
+      ),
+    ).toBe(true);
+    expect(first.shootout!.round).toBeGreaterThanOrEqual(1);
+    expect(first.shootout!.currentShooterId).not.toBeNull();
+    expect(first.shootout!.currentShooterName).not.toBeNull();
+
+    // Jalankan shootout dengan hasil tiap tendangan dipaksa.
+    let forcedIndex = -1;
+    let midSnapshot: ReturnType<typeof getState> | null = null;
+    guard = 0;
+    while (getState(m).phase === "penalties" && guard < 5000) {
+      const st = getState(m);
+      const so = st.shootout;
+      if (so) {
+        // Snapshot tengah: tangkap saat 5 tendangan SUDAH selesai
+        // (bukan sekadar 5 tendangan ter-dorong — tendangan ke-5 masih
+        // pending saat kicks.length pertama kali menjadi 5, sehingga
+        // skornya masih 2-2 bukan 3-2).
+        if (
+          so.kicks.length === 5 &&
+          !midSnapshot &&
+          so.kicks[4].result !== "pending"
+        )
+          midSnapshot = st;
+        const last = so.kicks[so.kicks.length - 1];
+        if (
+          so.stage === "kick" &&
+          last &&
+          last.result === "pending" &&
+          forcedIndex !== so.kicks.length - 1
+        ) {
+          forcedIndex = so.kicks.length - 1;
+          const dir = m.attackDir[so.currentTeam];
+          const outcome = scriptedOutcome(forcedIndex);
+          __debug.setBall(
+            m,
+            dir > 0 ? 106 : -1,
+            outcome === "goal" ? GOAL_Y_CENTER : GOAL_Y_CENTER + 10,
+            0.5,
+            dir * 5,
+            0,
+            0,
+            so.currentTeam,
+          );
+        }
+      }
+      // Langkah SANGAT kecil (10 ms = 0,1 detik sim): tendangan penalti
+      // terbang ~0,5 detik dari titik ke gawang — dengan langkah 50 ms
+      // satu panggilan liveStep bisa mengeksekusi DAN menyelesaikan
+      // tendangan sebelum loop sempat memaksakan hasilnya (run
+      // sebelumnya: 1 dari 5 tendangan pertama lolos tanpa dipaksa dan
+      // diselamatkan kiper). Dengan 10 ms, loop mengamati status
+      // pending beberapa kali sebelum bola sampai ke gawang.
+      liveStep(m, 10);
+      guard += 1;
+    }
+
+    // Snapshot tengah: setelah 5 tendangan (H gol, A gol, H gol, A gol,
+    // H gol) skor penalti 3-2, ronde 3, penendang aktif terisi.
+    expect(midSnapshot).not.toBeNull();
+    expect(midSnapshot!.shootout!.score).toEqual([3, 2]);
+    expect(midSnapshot!.shootout!.round).toBe(3);
+    expect(midSnapshot!.shootout!.currentShooterId).not.toBeNull();
+    expect(midSnapshot!.shootout!.currentShooterName).not.toBeNull();
+    expect(midSnapshot!.shootout!.kicks).toHaveLength(5);
+
+    // Shootout selesai karena ADA pemenang — bukan karena daftar habis.
+    const end = getState(m);
+    expect(end.phase).toBe("fulltime");
+    expect(end.shootout).not.toBeNull();
+    expect(end.shootout!.stage).toBe("done");
+    expect(end.shootout!.score).toEqual([13, 12]);
+    expect(end.shootout!.kicks).toHaveLength(26);
+    // 13 tendangan per tim > 11 penendang: daur ulang TERBUKTI.
+    expect(end.shootout!.kicks.filter((k) => k.team === 0)).toHaveLength(13);
+    expect(end.shootout!.kicks.filter((k) => k.team === 1)).toHaveLength(13);
+    // Skor agregat laga mencakup gol penalti.
+    expect(end.score).toEqual([13, 12]);
+    const doneEvent = end.events.find((e) =>
+      e.description.startsWith("Adu penalti selesai"),
+    );
+    expect(doneEvent).toBeDefined();
+    expect(doneEvent!.description).toContain("(13-12)");
+    expect(doneEvent!.description).not.toContain("Seri");
+
+    // Membeku di ended seperti laga biasa.
+    guard = 0;
+    while (getState(m).phase !== "ended" && guard < 200) {
+      liveStep(m, 5000);
+      guard += 1;
+    }
+    expect(getState(m).phase).toBe("ended");
+    const frozen = getState(m);
+    expect(frozen.phase).toBe("ended");
+    expect(frozen.score).toEqual([13, 12]);
+    expect(frozen.shootout!.score).toEqual([13, 12]);
+    expect(frozen.shootout!.kicks).toHaveLength(26);
+  });
+});

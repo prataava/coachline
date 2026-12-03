@@ -19,7 +19,7 @@
 //   live, jadi laporan hanya menampilkan skor + catatan ini.
 // - "score-only": tidak ada detail maupun konfigurasi — hanya skor.
 
-import type { MatchState } from "@/lib/engine/live/types";
+import type { MatchState, ShootoutKick } from "@/lib/engine/live/types";
 
 export type MatchDetailSource = "stored" | "replay" | "simulated" | "score-only";
 
@@ -31,6 +31,18 @@ export interface MatchDetail {
   state: MatchState;
   /** ISO timestamp kapan detail ditangkap/direkonstruksi. */
   capturedAt: string;
+  /**
+   * Skor adu penalti terpisah (Batch B4): skor penalti [home, away] +
+   * daftar tendangan. Skor agregat `state.score` SUDAH mencakup gol
+   * penalti, jadi skor regulasi = state.score − shootout.score; riwayat
+   * bisa menampilkannya sebagai "1-1 (pen. 4-3)". Hanya ada bila laga
+   * sampai adu penalti; tanpa ini laporan hanya bisa menampilkan skor
+   * agregat. Settlement tetap memakai pemenang dari skor agregat.
+   */
+  shootout?: {
+    score: [number, number];
+    kicks: ShootoutKick[];
+  };
   /**
    * true bila skor hasil replay sama persis dengan skor tersimpan
    * (hanya relevan untuk source "replay").

@@ -63,6 +63,7 @@ const MatchdayOverlay = dynamic(
 import { CAMERA_MODES as MATCHDAY_CAMERA_MODES } from "@/components/matchday/StadiumScene";
 import type { CameraMode as MatchdayCameraMode } from "@/components/matchday/StadiumScene";
 import MatchdayStatsPanel from "@/components/matchday/MatchdayStatsPanel";
+import ShootoutPanel from "@/components/matchday/ShootoutPanel";
 import { MatchHud } from "@/components/matchday/MatchHud";
 import { GameSelect } from "@/components/game/ui-kit";
 import { clubColours } from "@/lib/game/club-colours";
@@ -245,6 +246,9 @@ export default function DirectMatchPage() {
     setView(v);
     saveMatchView(v);
     if (v === "3d") setView3dError(null);
+    // Batch B4: pindah ke 2D — kosongkan riwayat replay 3D supaya tombol
+    // replay tidak memutar rekaman 3D lama yang membeku.
+    if (v === "2d") replayHistoryRef.current = [];
   }, []);
 
   // Stadion 3D gagal (WebGL tidak tersedia): kembali otomatis ke 2D.
@@ -252,6 +256,8 @@ export default function DirectMatchPage() {
     setView3dError(msg);
     setView("2d");
     saveMatchView("2d");
+    // Batch B4: WebGL gagal → paksa 2D, riwayat 3D dibuang (lihat atas).
+    replayHistoryRef.current = [];
   }, []);
 
   const matchRef = useRef<LiveMatch | null>(null);
@@ -597,6 +603,23 @@ export default function DirectMatchPage() {
       mode: "direct",
       engine: "live",
       playedAt: new Date().toISOString(),
+      // Batch B4: simpan MatchState final + skor penalti terpisah
+      // (seperti match shell coach mode) agar Watch Match bisa memakai
+      // detail tersimpan dan riwayat menampilkan "1-1 (pen. 4-3)".
+      detail: {
+        matchId,
+        source: "stored",
+        state: liveState,
+        capturedAt: new Date().toISOString(),
+        ...(liveState.shootout
+          ? {
+              shootout: {
+                score: liveState.shootout.score,
+                kicks: liveState.shootout.kicks,
+              },
+            }
+          : {}),
+      },
     });
     setResultSaved(true);
   }, [liveState, config, matchId]);
@@ -857,6 +880,16 @@ export default function DirectMatchPage() {
               replayHistory={replayHistoryRef.current}
             />
           </div>
+
+          {/* Adu penalti (Batch B4): panel dalam alur normal — di bawah
+              lapangan, di atas kontrol; tidak menutupi tombol Keluar. */}
+          {liveState?.phase === "penalties" && (
+            <ShootoutPanel
+              state={liveState}
+              homeName={config.home.name}
+              awayName={config.away.name}
+            />
+          )}
         </div>
         <aside className="min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1">
           <MatchdayStatsPanel
