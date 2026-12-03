@@ -38,8 +38,11 @@ import {
 import { gameCareerToLegacyCareer } from "@/lib/game/game-career-legacy";
 import {
   buildSeasonFixtures,
+  countUnmappedLegacyMatches,
   fixturesForClub,
+  mapLegacyResultsToGameFixtures,
   nextFixture,
+  playedGameFixtureIdsFromLegacy,
 } from "@/lib/game/fixtures";
 import {
   getClub,
@@ -430,6 +433,15 @@ function CareerMatchPageInner() {
   const [club, setClub] = useState<Club | null>(null);
   const [fixtures, setFixtures] = useState<DisplayFixture[]>([]);
   const [playedIds, setPlayedIds] = useState<Set<string>>(new Set());
+  // B5: fixture game yang ditandai sudah dimainkan HANYA via jalur
+  // legacy (konvensi A1 — lawan sama + orientasi kandang/tandang sama)
+  // + jumlah laga lama yang tidak bisa dipetakan. Dipakai untuk label
+  // "sudah dimainkan di karier lama" yang BERBEDA dari "Sudah
+  // dimainkan" biasa (skor lama tidak tersimpan — jangan difabrikasi).
+  const [legacyPlayedIds, setLegacyPlayedIds] = useState<Set<string>>(
+    new Set(),
+  );
+  const [legacyUnmappedCount, setLegacyUnmappedCount] = useState(0);
   const [gameScores, setGameScores] = useState<Map<string, [number, number]>>(
     new Map(),
   );
@@ -490,9 +502,36 @@ function CareerMatchPageInner() {
             unified.game.fixtures && unified.game.fixtures.length > 0
               ? unified.game.fixtures
               : buildSeasonFixtures(sameLeague, unified.game.season);
-          const played = playedFixtureIdsForGameCareer(
-            unified.game.results,
-            careerIdForGame(unified.game),
+          const legacyResults = loadLegacyCareerResults(
+            unified.game.legacySettledMatchIds,
+          );
+          const legacyMapping = mapLegacyResultsToGameFixtures(
+            seasonFixtures,
+            legacyResults,
+            myClub.id,
+          );
+          const played = new Set([
+            ...playedFixtureIdsForGameCareer(
+              unified.game.results,
+              careerIdForGame(unified.game),
+            ),
+            // B5 (read-time, A1): leg game yang lawannya sudah dihadapi
+            // di karier lama DENGAN orientasi yang sama ikut ditandai
+            // sudah dimainkan. `game.results` tetap satu-satunya tempat
+            // hasil game ditulis — ini hanya pembacaan hasil legacy.
+            ...playedGameFixtureIdsFromLegacy(
+              seasonFixtures,
+              legacyResults,
+              myClub.id,
+            ),
+          ]);
+          setLegacyPlayedIds(legacyMapping.playedFixtureIds);
+          setLegacyUnmappedCount(
+            countUnmappedLegacyMatches(
+              unified.game.legacySettledMatchIds,
+              legacyResults,
+              legacyMapping,
+            ),
           );
           const next = nextFixture(
             seasonFixtures,
@@ -540,6 +579,10 @@ function CareerMatchPageInner() {
           setPlayedIds(
             playedFixtureIdsForLegacyCareer(converted.settledMatchIds),
           );
+          // Cabang legacy murni: tidak ada fixture game, jadi tidak ada
+          // pemetaan legacy→game (B5 hanya untuk cabang game di atas).
+          setLegacyPlayedIds(new Set());
+          setLegacyUnmappedCount(0);
           setGameScores(
             new Map<string, [number, number]>(
               legacyResults
@@ -771,6 +814,16 @@ function CareerMatchPageInner() {
         Manajer: {career.manager.name}. Hasil yang sudah dimainkan tidak
         bisa dimainkan ulang.
       </p>
+      {legacyUnmappedCount > 0 && (
+        <p
+          className="mt-2 text-sm text-zinc-400"
+          data-testid="career-legacy-unmapped"
+        >
+          {legacyUnmappedCount} laga lama tidak bisa dipetakan ke jadwal
+          musim ini — skor lamanya tidak tersimpan, jadi laga itu tidak
+          ditandai sudah dimainkan.
+        </p>
+      )}
       {error && (
         <p className="mt-4 rounded-lg bg-red-900/40 px-4 py-3 text-sm text-red-200">
           {error}
@@ -782,6 +835,14 @@ function CareerMatchPageInner() {
           const sim = simResults[f.id];
           const score = gameScores.get(f.id) ?? saved?.score ?? sim?.score;
           const played = playedSet.has(f.id) || !!score;
+          // B5: hanya via jalur legacy (A1) — TIDAK ada skor game untuk
+          // fixture ini (skor lama tidak tersimpan, jangan difabrikasi),
+          // jadi labelnya dibedakan dari "Sudah dimainkan" biasa.
+          const playedViaLegacyOnly =
+            legacyPlayedIds.has(f.id) &&
+            !gameScores.has(f.id) &&
+            !saved &&
+            !sim;
           const highlighted = highlightId === f.id;
           return (
             <li
@@ -802,7 +863,11 @@ function CareerMatchPageInner() {
                     {f.date ? ` · ${f.date}` : ""}
                     {f.isCurrentWeek ? " · Laga berikut" : ""}
                     {highlighted ? " · Dipilih dari Hub" : ""}
-                    {played ? " · Sudah dimainkan" : ""}
+                    {playedViaLegacyOnly
+                      ? " · sudah dimainkan di karier lama"
+                      : played
+                        ? " · Sudah dimainkan"
+                        : ""}
                   </p>
                   <p className="mt-1 text-base font-bold">
                     {f.homeName} vs {f.awayName}
@@ -813,6 +878,14 @@ function CareerMatchPageInner() {
                     ) : null}
                   </p>
                   <p className="text-xs text-zinc-400">{f.stadium}</p>
+                  {playedViaLegacyOnly && (
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Laga ini sudah dimainkan di karier lama (leg
+                      kandang/tandang yang sama) — tidak bisa dimainkan
+                      ulang. Skor lamanya tidak tersimpan, jadi tidak
+                      ditampilkan.
+                    </p>
+                  )}
                   {sim && score && (
                     <p className="mt-1 text-xs text-zinc-400">
                       Hasil simulasi: {f.homeName} {score[0]}–{score[1]}{" "}
@@ -854,18 +927,22 @@ function CareerMatchPageInner() {
                   >
                     {simulating === f.id
                       ? "Mensimulasikan…"
-                      : played
-                        ? "Sudah dimainkan"
-                        : "Simulasi hasil (otomatis)"}
+                      : playedViaLegacyOnly
+                        ? "Sudah dimainkan di karier lama"
+                        : played
+                          ? "Sudah dimainkan"
+                          : "Simulasi hasil (otomatis)"}
                   </button>
                   <button
                     type="button"
                     onClick={() => handlePlay(f, "coach")}
                     disabled={played}
                     title={
-                      played
-                        ? "Fixture ini sudah dimainkan — satu fixture satu hasil."
-                        : "Mainkan lewat Coach Mode"
+                      playedViaLegacyOnly
+                        ? "Laga ini sudah dimainkan di karier lama (leg kandang/tandang yang sama) — tidak bisa dimainkan ulang."
+                        : played
+                          ? "Fixture ini sudah dimainkan — satu fixture satu hasil."
+                          : "Mainkan lewat Coach Mode"
                     }
                     className="rounded-xl bg-pitch-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
                   >
@@ -876,9 +953,11 @@ function CareerMatchPageInner() {
                     onClick={() => handlePlay(f, "direct")}
                     disabled={played}
                     title={
-                      played
-                        ? "Fixture ini sudah dimainkan — satu fixture satu hasil."
-                        : "Mainkan langsung sebagai satu pemain (score-only, bukan 3D real-time)"
+                      playedViaLegacyOnly
+                        ? "Laga ini sudah dimainkan di karier lama (leg kandang/tandang yang sama) — tidak bisa dimainkan ulang."
+                        : played
+                          ? "Fixture ini sudah dimainkan — satu fixture satu hasil."
+                          : "Mainkan langsung sebagai satu pemain (score-only, bukan 3D real-time)"
                     }
                     className="rounded-xl bg-night-700 px-4 py-2 text-sm font-semibold disabled:opacity-40"
                   >

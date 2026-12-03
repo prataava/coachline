@@ -17,11 +17,14 @@
 // pekan baru lewat). Laga manajer yang belum dimainkan TIDAK pernah
 // disimulasikan — klasemen manajer hanya berubah dari hasil nyata.
 import {
+  GAME_CAREER_PREFIX,
   hashString,
   parseIsoDateUtc,
   seededRandom,
   type CareerMatchResult,
 } from "./career-store";
+import { parseFixtureClubsForGame } from "@/lib/career/match-settlement";
+import type { StoredMatchResult } from "@/app/play/types";
 
 /** Sabtu pertama musim game (pekan 1). Bukan tanggal resmi liga. */
 export const SEASON_START_DATE = "2026-08-15";
@@ -150,6 +153,136 @@ export function fixtureIdsFromResults(
   results: CareerMatchResult[],
 ): Set<string> {
   return new Set(results.map((r) => r.fixtureId));
+}
+
+// --- B5 — Pemetaan legacy → game (READ-TIME, konvensi A1) --------------
+//
+// Konteks (audit fix-all, terbukti): karier hasil migrasi punya
+// `game.results = []` — skor legacy tidak tersimpan, jadi tidak bisa
+// direkonstruksi jujur. Pemetaan eksak 1:1 legacy→game TIDAK ADA
+// (legacy 19 fixture/musim single round-robin, game 38 double
+// round-robin; week legacy = indeks lawan, bukan pekan kalender; tanpa
+// tanggal). Solusi bersih yang disetujui: heuristik READ-TIME saja —
+// tanpa menulis/mengubah data tersimpan, tanpa memfabrikasi hasil
+// (JANGAN buat CareerMatchResult palsu dari skor legacy).
+//
+// Konvensi A1 — samakan orientasi kandang/tandang saja: laga legacy
+// dimainkan di venue tertentu; hanya leg game dengan orientasi
+// home/away yang SAMA yang ditandai sudah dimainkan. Leg sebaliknya
+// tetap bisa dimainkan. Fungsi-fungsi di bawah MURNI (tanpa I/O):
+// pemanggil yang memasok `legacyResults` WAJIB memakai
+// `loadLegacyCareerResults(game.legacySettledMatchIds)` — fungsi itu
+// sudah mengecualikan hasil berstempel game dan men-scope ke slot ini;
+// JANGAN ubah fungsi itu. Di sini hasil berstempel game yang lolos
+// tetap dikecualikan defensif (bukan laga legacy — tidak dihitung
+// sebagai "tidak bisa dipetakan").
+
+/** Hasil pemetaan legacy → fixture game (A1). */
+export interface LegacyFixtureMapping {
+  /** ID fixture game yang ditandai sudah dimainkan via jalur legacy. */
+  playedFixtureIds: Set<string>;
+  /**
+   * Jumlah hasil legacy yang TIDAK bisa dipetakan ke fixture game
+   * (pasangan klub tak bisa di-parse, atau tidak ada fixture game
+   * dengan pasangan + orientasi yang sama). TIDAK termasuk
+   * `settledMatchIds` yang tidak punya pasangan di store
+   * `coachline:match-results` — itu dihitung pemanggil lewat
+   * `countUnmappedLegacyMatches` (selisih panjang ledger vs hasil).
+   */
+  unmappedCount: number;
+}
+
+/**
+ * Petakan hasil legacy ke fixture game (A1). Tiap hasil legacy
+ * di-resolve ke pasangan (homeClubId, awayClubId): utamakan field
+ * `homeClubId`/`awayClubId` hasil itu, fallback ke
+ * `parseFixtureClubsForGame(fixtureId, managerClubId)` (menangani
+ * format game `{season}|r{round}|{home}-vs-{away}` maupun legacy
+ * `{manager}-vs-{lawan}-w{week}` — yang terakhir butuh
+ * `managerClubId`). Hanya fixture game dengan pasangan klub DAN
+ * orientasi yang sama yang ditandai; leg sebaliknya tidak tersentuh.
+ */
+export function mapLegacyResultsToGameFixtures(
+  gameFixtures: SeasonFixture[],
+  legacyResults: StoredMatchResult[],
+  managerClubId?: string | null,
+): LegacyFixtureMapping {
+  const playedFixtureIds = new Set<string>();
+  let unmappedCount = 0;
+  const byClubs = new Map<string, SeasonFixture>();
+  for (const f of gameFixtures) {
+    // Double round-robin: tiap pasangan terurut (home, away) muncul
+    // tepat sekali — map ini sekaligus kunci orientasi (A1).
+    if (!byClubs.has(`${f.homeClubId}|${f.awayClubId}`)) {
+      byClubs.set(`${f.homeClubId}|${f.awayClubId}`, f);
+    }
+  }
+  for (const r of legacyResults ?? []) {
+    // Hasil berstempel game BUKAN hasil legacy — kecualikan (bukan
+    // "tidak bisa dipetakan": ini bukan laga lama sama sekali).
+    if (r.careerId && r.careerId.startsWith(GAME_CAREER_PREFIX)) {
+      continue;
+    }
+    let homeClubId = r.homeClubId;
+    let awayClubId = r.awayClubId;
+    if ((!homeClubId || !awayClubId) && r.fixtureId) {
+      const parsed = parseFixtureClubsForGame(
+        r.fixtureId,
+        managerClubId ?? null,
+      );
+      if (parsed) {
+        homeClubId = parsed.homeClubId;
+        awayClubId = parsed.awayClubId;
+      }
+    }
+    if (!homeClubId || !awayClubId) {
+      unmappedCount += 1;
+      continue;
+    }
+    const match = byClubs.get(`${homeClubId}|${awayClubId}`);
+    if (!match) {
+      unmappedCount += 1;
+      continue;
+    }
+    playedFixtureIds.add(match.id);
+  }
+  return { playedFixtureIds, unmappedCount };
+}
+
+/**
+ * Subset ID fixture game yang ditandai sudah dimainkan via jalur
+ * legacy (A1) — wrapper atas `mapLegacyResultsToGameFixtures`.
+ * Dipakai pemanggil untuk membangun union dengan
+ * `fixtureIdsFromResults(game.results)`.
+ */
+export function playedGameFixtureIdsFromLegacy(
+  gameFixtures: SeasonFixture[],
+  legacyResults: StoredMatchResult[],
+  managerClubId?: string | null,
+): Set<string> {
+  return mapLegacyResultsToGameFixtures(gameFixtures, legacyResults, managerClubId)
+    .playedFixtureIds;
+}
+
+/**
+ * Jumlah laga legacy yang TIDAK bisa dipetakan — ditampilkan sebagai
+ * "N laga lama tidak bisa dipetakan", jangan diam-diam dianggap belum
+ * dimainkan. = `settledMatchIds` tanpa pasangan di store
+ * `coachline:match-results` (tidak pernah sampai ke `legacyResults`)
+ * + hasil legacy yang tidak ketemu fixture gamenya. Input
+ * `legacyResults` HARUS yang sudah difilter
+ * `loadLegacyCareerResults(settledMatchIds)` (scope slot yang sama).
+ */
+export function countUnmappedLegacyMatches(
+  settledMatchIds: string[] | undefined,
+  legacyResults: StoredMatchResult[],
+  mapping: LegacyFixtureMapping,
+): number {
+  const withoutResult = Math.max(
+    0,
+    (settledMatchIds?.length ?? 0) - legacyResults.length,
+  );
+  return withoutResult + mapping.unmappedCount;
 }
 
 /**
