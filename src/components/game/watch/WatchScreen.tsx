@@ -20,9 +20,11 @@ import Link from "next/link";
 import { getPlayersByClub } from "@/lib/data/loader";
 import type { Player } from "@/lib/data/types";
 import {
+  activeCareerId,
   loadMatchConfig,
   loadMatchDetail,
   loadMatchResults,
+  loadMatchResultsForCareer,
   saveMatchDetail,
 } from "@/lib/play/match-store";
 import type { MatchConfig, StoredMatchResult } from "@/app/play/types";
@@ -57,6 +59,20 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "stats", label: "Match Statistics" },
   { id: "players", label: "Player Performance" },
 ];
+
+/** Label asal laga — jangan samakan Classic/Draft dengan Quick. */
+function sourceLabel(source: StoredMatchResult["source"]): string {
+  switch (source) {
+    case "career":
+      return "Career";
+    case "classic":
+      return "Classic";
+    case "draft":
+      return "Draft";
+    default:
+      return "Quick";
+  }
+}
 
 const EVENT_LABELS: Record<string, string> = {
   kickoff: "Kick-off",
@@ -117,9 +133,25 @@ export default function WatchScreen() {
   const [tab, setTab] = useState<TabId>("replay");
   const [minute, setMinute] = useState(0);
   const replayStartedRef = useRef(false);
+  /** true bila daftar di bawah hanya laga karier aktif (bukan arsip global). */
+  const [careerScoped, setCareerScoped] = useState(false);
 
   useEffect(() => {
-    setResults(loadMatchResults());
+    // Scope karier (R3-mixing): bila ada karier aktif, Watch hanya
+    // menampilkan laga karier itu — hasil karier lain / Quick / Classic /
+    // Draft tidak tercampur. Tanpa karier aktif, tampilkan semua
+    // (arsip global).
+    try {
+      const id = activeCareerId();
+      if (id) {
+        setResults(loadMatchResultsForCareer(id));
+        setCareerScoped(true);
+      } else {
+        setResults(loadMatchResults());
+      }
+    } catch {
+      setResults(loadMatchResults());
+    }
     setStatus("loading");
   }, []);
 
@@ -131,7 +163,9 @@ export default function WatchScreen() {
     setProgress(null);
     setMinute(0);
     setTab("replay");
-    const found = loadMatchResults().find((r) => r.matchId === matchId) ?? null;
+    // Cari di daftar yang sudah ter-scope (bukan store global mentah)
+    // agar laga karier lain tidak bisa dibuka dari layar ini.
+    const found = results.find((r) => r.matchId === matchId) ?? null;
     setResult(found);
     if (!found) {
       setStatus("not-found");
@@ -200,7 +234,7 @@ export default function WatchScreen() {
         );
       }
     })();
-  }, []);
+  }, [results]);
 
   // Muat nama pemain untuk detail tersimpan (tanpa replay).
   useEffect(() => {
@@ -293,6 +327,11 @@ export default function WatchScreen() {
         {/* Daftar laga tersimpan */}
         <aside className="wt-list" aria-label="Daftar pertandingan">
           <h2>Pertandingan Tersimpan ({results.length})</h2>
+          {careerScoped && (
+            <p className="wt-muted">
+              Hanya laga karier aktif — hasil karier lain tidak tercampur.
+            </p>
+          )}
           {results.length === 0 ? (
             <div data-testid="watch-empty">
               <div className="wt-empty-art" aria-hidden="true">
@@ -300,12 +339,15 @@ export default function WatchScreen() {
                 <span className="wt-empty-ball" />
               </div>
               <p>
-                Belum ada pertandingan tersimpan. Mainkan dulu satu laga di
-                Quick Play — hasilnya akan muncul di sini dan bisa ditonton
-                ulang.
+                {careerScoped
+                  ? "Belum ada pertandingan karier aktif yang tersimpan. Mainkan dulu satu laga Career — hasilnya akan muncul di sini dan bisa ditonton ulang."
+                  : "Belum ada pertandingan tersimpan. Mainkan dulu satu laga di Quick Play — hasilnya akan muncul di sini dan bisa ditonton ulang."}
               </p>
-              <Link href="/game/quickplay" className="wt-cta">
-                Buka Quick Play →
+              <Link
+                href={careerScoped ? "/play/career" : "/game/quickplay"}
+                className="wt-cta"
+              >
+                {careerScoped ? "Buka Career →" : "Buka Quick Play →"}
               </Link>
             </div>
           ) : (
@@ -328,7 +370,8 @@ export default function WatchScreen() {
                         month: "short",
                         year: "numeric",
                       })}{" "}
-                      · {r.mode === "direct" ? "Direct Play" : "Coach Mode"} ·{" "}
+                      · {sourceLabel(r.source)} ·{" "}
+                      {r.mode === "direct" ? "Direct Play" : "Coach Mode"} ·{" "}
                       {r.durationMinutes} mnt · {r.stadium}
                     </span>
                   </button>
@@ -396,7 +439,10 @@ export default function WatchScreen() {
               <div className="wt-scoreboard">
                 <TeamCrest name={result.homeName} />
                 <h2 data-testid="watch-title">
-                  {result.homeName} {result.score[0]}–{result.score[1]}{" "}
+                  {result.homeName}{" "}
+                  {detail?.shootout
+                    ? `${result.score[0] - detail.shootout.score[0]}–${result.score[1] - detail.shootout.score[1]} (pen. ${detail.shootout.score[0]}–${detail.shootout.score[1]})`
+                    : `${result.score[0]}–${result.score[1]}`}{" "}
                   {result.awayName}
                 </h2>
                 <TeamCrest name={result.awayName} />
