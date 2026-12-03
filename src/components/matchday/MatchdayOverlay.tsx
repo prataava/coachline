@@ -173,6 +173,17 @@ export default function MatchdayOverlay({
     ? replayHistory[Math.min(replayFrame, replayHistory.length - 1)]
     : null;
 
+  // Buka (atau putar ulang dari awal) replay 10 detik terakhir.
+  // Dipakai tombol manual di bawah lapangan DAN tombol primer di dalam
+  // panel full-time — sengaja TIDAK digerbangi replayOpen: bila replay
+  // sedang terbuka (mis. auto-replay gol menit akhir), tombol ini
+  // memutar ulang dari frame awal, bukan menghilang.
+  const openReplay = () => {
+    setReplayOpen(true);
+    setReplayFrame(0);
+    setReplayPlaying(true);
+  };
+
   const overlayKey = celebrating
     ? `goal-${goalEvent?.id}`
     : varEvent
@@ -331,13 +342,29 @@ export default function MatchdayOverlay({
             {state?.stats.xG[0].toFixed(2)}–{state?.stats.xG[1].toFixed(2)} · Pelanggaran{" "}
             {state?.stats.fouls[0]}–{state?.stats.fouls[1]}
           </p>
-          <button
-            type="button"
-            onClick={() => setDismissed(overlayKey)}
-            className="mt-3 rounded-full border border-white/20 px-3 py-1 text-xs text-zinc-200 hover:bg-white/10"
-          >
-            Tutup
-          </button>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            {/* Aksi primer (Temuan 2, 3 Des 2026): panel full-time TIDAK
+                boleh hanya menawarkan "Tutup" — replay gol harus bisa
+                dibuka dari panel ini juga, bukan hanya dari tombol di
+                bawah lapangan. Hanya bila riwayat 3D tersedia (di 2D
+                memang tidak ada riwayat — perilaku lama). */}
+            {replayHistory.length > 5 && (
+              <button
+                type="button"
+                onClick={openReplay}
+                className="rounded-full bg-white px-4 py-1.5 text-xs font-bold text-black"
+              >
+                ▶ Tonton Ulang Gol
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setDismissed(overlayKey)}
+              className="rounded-full border border-white/20 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/10"
+            >
+              Tutup
+            </button>
+          </div>
         </div>
       )}
 
@@ -409,11 +436,7 @@ export default function MatchdayOverlay({
           phase === "ended") && (
         <button
           type="button"
-          onClick={() => {
-            setReplayOpen(true);
-            setReplayFrame(0);
-            setReplayPlaying(true);
-          }}
+          onClick={openReplay}
           className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/10"
         >
           Tonton replay 10 detik terakhir
