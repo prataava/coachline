@@ -12,7 +12,7 @@
 // dan memblokir lanjut — tidak ada karier rusak.
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import CoachAvatar, {
@@ -46,7 +46,7 @@ import { joinWithSpaces } from "@/lib/game/format";
 import WizardStepper, { WIZARD_STEPS } from "@/components/game/career/WizardStepper";
 import { GameCheckbox, GameGauge, GameSelect, GameToggle } from "@/components/game/ui-kit";
 import { ClubCrest, FlagChip, PlayerSilhouette } from "@/components/game/identity";
-import { countryCodeFor, crestColorsForClub } from "@/components/game/career/club-visual";
+import { countryCodeFor, crestColorsForClub, STADIUM_PHOTO_GENERIC, stadiumPhotoForClub } from "@/components/game/career/club-visual";
 import "@/components/game/career/career.css";
 
 const COUNTRIES = [
@@ -120,6 +120,85 @@ function formatEur(value: number): string {
   }).format(Math.round(value));
 }
 
+/**
+ * Foto stadion klub di wizard — bila file foto spesifik klub belum ada di
+ * disk / gagal dimuat, ganti ke foto stadion generik (jangan biarkan <img>
+ * rusak). `key` dari pemakai harus berubah tiap ganti klub agar state
+ * fallback ikut reset.
+ */
+function ClubStadiumPhotoImg({ clubName }: { clubName: string }) {
+  const photo = stadiumPhotoForClub(clubName);
+  const [failed, setFailed] = useState(false);
+  const shown = failed ? STADIUM_PHOTO_GENERIC : photo;
+  return (
+    <div>
+      <img
+        src={shown.src}
+        alt={
+          shown.stadiumName
+            ? `Foto ${shown.stadiumName}`
+            : "Foto stadion generik"
+        }
+        onError={() => setFailed(true)}
+        style={{
+          width: "100%",
+          height: 140,
+          objectFit: "cover",
+          display: "block",
+          borderRadius: 12,
+        }}
+      />
+      <p className="mt-1 text-center text-xs text-[var(--cl-text-2)]">
+        {shown.stadiumName ?? (shown.actionPhoto ? "Foto aksi generik" : "Foto stadion generik")}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Downscale foto pelatih sebelum simpan (localStorage ~5 MB/origin):
+ * sisi terpanjang maks 512 px → JPEG 0,82; bila hasil masih > 200 KB,
+ * coba sekali lagi 384 px / 0,7. Menggambar ulang di canvas otomatis
+ * membuang data EXIF (termasuk lokasi/GPS). Reject bila file bukan gambar
+ * yang bisa di-decode atau hasilnya tetap terlalu besar.
+ */
+function downscaleCoachPhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("read"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("decode"));
+      img.onload = () => {
+        const tryExport = (maxSide: number, quality: number): string | null => {
+          const scale = Math.min(
+            1,
+            maxSide / Math.max(img.naturalWidth, img.naturalHeight),
+          );
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return null;
+          ctx.drawImage(img, 0, 0, w, h);
+          return canvas.toDataURL("image/jpeg", quality);
+        };
+        let out = tryExport(512, 0.82);
+        if (out && out.length > 200 * 1024) out = tryExport(384, 0.7);
+        if (!out || out.length > 200 * 1024) {
+          reject(new Error("too-big"));
+          return;
+        }
+        resolve(out);
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 /** Panel pratinjau kanan (kolom kedua landscape) — langkah tidak pernah kosong. */
 function SidePanel({
   title,
@@ -174,6 +253,11 @@ export function GameCareerWizard({
   const [slot, setSlot] = useState(1);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  // Foto pelatih (opsional, langkah Profil Manajer): pesan error unggah
+  // + ref input file tersembunyi. Foto disimpan sebagai data-URL di
+  // draft.manager.avatarPhoto (ikut tersimpan bersama slot karier).
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [occupiedSlots, setOccupiedSlots] = useState<number[]>([]);
   const [slotSummaries, setSlotSummaries] = useState<GameCareerSlotSummary[]>([]);
   /** Slot terisi yang sudah dikonfirmasi untuk ditimpa (konfirmasi dua-tahap). */
@@ -315,6 +399,26 @@ export function GameCareerWizard({
   }
   function patchManager(p: Partial<NonNullable<CareerDraft["manager"]>>) {
     setDraft((d) => ({ ...d, manager: { ...d.manager, ...p } }));
+  }
+
+  /** Unggah foto pelatih: validasi format + ukuran, lalu downscale via canvas. */
+  async function handleCoachPhotoFile(file: File | undefined) {
+    setPhotoError(null);
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setPhotoError("File ini bukan gambar. Pilih file JPG, PNG, atau WebP.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError("Foto terlalu besar (maks 5 MB). Pilih foto yang lebih kecil.");
+      return;
+    }
+    try {
+      const dataUrl = await downscaleCoachPhoto(file);
+      patchManager({ avatarPhoto: dataUrl });
+    } catch {
+      setPhotoError("Foto tidak bisa dipakai. Pilih foto lain (JPG, PNG, atau WebP).");
+    }
   }
   function patchStyle(p: Partial<NonNullable<CareerDraft["coachingStyle"]>>) {
     setDraft((d) => ({ ...d, coachingStyle: { ...d.coachingStyle, ...p } }));
@@ -991,6 +1095,9 @@ export function GameCareerWizard({
                   </p>
                 ) : (
                   <>
+                    <div className="mb-3">
+                      <ClubStadiumPhotoImg key={selectedClub.name} clubName={selectedClub.name} />
+                    </div>
                     {(() => {
                       const crest = crestColorsForClub(selectedClub.name);
                       return (
@@ -1249,6 +1356,7 @@ export function GameCareerWizard({
                     outfit: draft.manager?.outfit ?? "formal",
                     heightCm: draft.manager?.heightCm ?? 178,
                     build: draft.manager?.build ?? "Rata-rata",
+                    avatarPhoto: draft.manager?.avatarPhoto ?? null,
                   }}
                   quality="medium"
                 />
@@ -1262,6 +1370,60 @@ export function GameCareerWizard({
                     draft.manager?.license ?? "Tanpa Lisensi",
                   )}
                 </p>
+                {!draft.manager?.avatarPhoto && (
+                  <p className="mt-1 text-center text-xs text-[var(--cl-text-2)]">
+                    Gambar game — bukan foto asli
+                  </p>
+                )}
+                {/* Foto Pelatih (opsional): unggah foto sendiri, disimpan
+                    lokal di perangkat — tidak diunggah ke server. */}
+                <div className="mt-4 rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] p-3">
+                  <p className="text-sm font-bold">Foto Pelatih (opsional)</p>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    aria-label="Pilih foto pelatih"
+                    onChange={(e) => {
+                      void handleCoachPhotoFile(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                    data-testid="coach-photo-input"
+                  />
+                  <button
+                    type="button"
+                    className="cl-btn-ghost mt-2 w-full"
+                    onClick={() => photoInputRef.current?.click()}
+                    data-testid="coach-photo-upload"
+                  >
+                    Unggah foto sendiri
+                  </button>
+                  <p className="mt-2 text-xs leading-relaxed text-[var(--cl-text-2)]">
+                    Foto tersimpan hanya di perangkatmu — tidak diunggah ke server.
+                    Format JPG, PNG, atau WebP, maks 5 MB.
+                  </p>
+                  {draft.manager?.avatarPhoto ? (
+                    <>
+                      <p className="mt-2 text-xs leading-relaxed text-[var(--cl-text-2)]">
+                        Foto yang kamu unggah — hanya tersimpan di perangkat ini.
+                      </p>
+                      <button
+                        type="button"
+                        className="cl-btn-ghost mt-2 w-full"
+                        onClick={() => patchManager({ avatarPhoto: null })}
+                        data-testid="coach-photo-remove"
+                      >
+                        Hapus foto — kembali ke avatar game
+                      </button>
+                    </>
+                  ) : null}
+                  {photoError ? (
+                    <p role="alert" className="mt-2 text-xs font-semibold text-amber-400">
+                      {photoError}
+                    </p>
+                  ) : null}
+                </div>
               </aside>
             </div>
           )}

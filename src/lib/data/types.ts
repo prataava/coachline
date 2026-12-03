@@ -210,6 +210,13 @@ export interface Manager {
   hairColor: string;
   heightCm: number;
   build: "Atletis" | "Rata-rata" | "Kurus" | "Besar";
+  /**
+   * Foto pelatih yang diunggah user sendiri (opsional): data-URL JPEG hasil
+   * downscale (maks 512 px), disimpan di dalam payload karier localStorage
+   * — TIDAK diunggah ke server. null/kosong = tidak ada foto → pakai avatar
+   * prosedural 3D (label jujur "gambar game — bukan foto asli").
+   */
+  avatarPhoto?: string | null;
 }
 
 /** Satu slot di lapangan: koordinat 0–100 (x = kiri→kanan, y = belakang→depan). */

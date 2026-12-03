@@ -37,7 +37,44 @@ import InboxPanel, { needsResponse } from "./InboxPanel";
 import RecruitmentHub from "./RecruitmentHub";
 import { GameGauge, GameTabs } from "@/components/game/ui-kit";
 import { ClubCrest, FlagChip, PlayerSilhouette } from "@/components/game/identity";
-import { INBOX_SENDERS, TOPIC_COLORS, countryCodeFor, crestColorsForClub } from "@/components/game/career/club-visual";
+import { INBOX_SENDERS, TOPIC_COLORS, countryCodeFor, crestColorsForClub, STADIUM_PHOTO_GENERIC, stadiumPhotoForClub } from "@/components/game/career/club-visual";
+
+/** Foto stadion kandang di strip identitas hub — bila file foto spesifik
+ *  klub belum ada / gagal dimuat, ganti ke foto stadion generik (jangan
+ *  biarkan <img> rusak, dan jangan beri label nama stadion yang salah).
+ *  Pemakai wajib memberi `key` = nama klub agar state fallback reset
+ *  tiap ganti klub. */
+function HubStadiumPhoto({ clubName }: { clubName: string | null }) {
+  const photo = stadiumPhotoForClub(clubName);
+  const [failed, setFailed] = useState(false);
+  const shown = failed ? STADIUM_PHOTO_GENERIC : photo;
+  return (
+    <>
+      <img
+        src={shown.src}
+        alt={
+          shown.stadiumName
+            ? `Foto ${shown.stadiumName}`
+            : "Foto stadion generik"
+        }
+        onError={() => setFailed(true)}
+        style={{
+          width: "100%",
+          height: 64,
+          objectFit: "cover",
+          display: "block",
+          borderRadius: 12,
+          border: "1px solid var(--cl-line)",
+        }}
+      />
+      {shown.stadiumName ? null : (
+        <p className="mt-1 text-xs text-[var(--cl-text-2)]">
+          {shown.actionPhoto ? "Foto aksi generik" : "Foto stadion generik"}
+        </p>
+      )}
+    </>
+  );
+}
 
 export type HubSection =
   | "Home"
@@ -506,6 +543,7 @@ export default function CareerHub({
                       outfit: game.manager.outfit,
                       heightCm: game.manager.heightCm,
                       build: game.manager.build,
+                      avatarPhoto: game.manager.avatarPhoto ?? null,
                     }}
                     quality="low"
                     framing="bust"
@@ -524,10 +562,7 @@ export default function CareerHub({
               </div>
             </section>
             <section className="cl-career-panel cl-identity-stadium">
-              <div className="cl-stadium-art" aria-hidden="true">
-                <span className="cl-stadium-line" />
-                <span className="cl-stadium-circle" />
-              </div>
+              <HubStadiumPhoto key={game.clubName ?? "tanpa-klub"} clubName={game.clubName} />
               <p className="mt-2 text-sm font-bold">{club?.stadium ?? "Stadion belum ditentukan"}</p>
               <p className="text-xs text-[var(--cl-text-2)]">
                 {club
@@ -1006,6 +1041,7 @@ export default function CareerHub({
                     outfit: game.manager.outfit,
                     heightCm: game.manager.heightCm,
                     build: game.manager.build,
+                    avatarPhoto: game.manager.avatarPhoto ?? null,
                   }}
                   quality="low"
                   framing="bust"

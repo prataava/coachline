@@ -94,3 +94,64 @@ export const INBOX_SENDERS: Record<InboxCategory, { name: string; initials: stri
   Timnas: { name: "Federasi", initials: "FE" },
   Pekerjaan: { name: "Bursa Pelatih", initials: "BP" },
 };
+
+/**
+ * FOTO STADION KANDANG sebagai identitas visual klub (Batch foto, 3 Des 2026).
+ * Crest klub ASLI tetap TIDAK dipakai (tidak tersedia berlisensi bebas) —
+ * crest di game tetap desain original COACHLINE. Foto di bawah ini adalah
+ * karya fotografer independen berlisensi bebas (Wikimedia Commons / CC0),
+ * dan HANYA dipakai bila file-nya ada di public/stadium/ — pemakai wajib
+ * memasang onError ke foto generik (lihat STADIUM_PHOTO_GENERIC).
+ *
+ * - `stadiumName`: nama stadion kandang ASLI klub (data database) — hanya
+ *   diisi bila `src` memang foto stadion itu. Bila null, UI TIDAK BOLEH
+ *   memberi label nama stadion pada foto (foto generik bukan foto stadion
+ *   klub itu).
+ * - PSG TIDAK BOLEH pakai foto stadion (Prancis tanpa Freedom of Panorama —
+ *   Parc des Princes berisiko hukum): pakai foto aksi generik Pexels.
+ * - Klub tanpa foto stadion terverifikasi: foto udara generik
+ *   stadium-aerial.jpg (CC0, Liane Metzler) + stadiumName null.
+ */
+export interface ClubStadiumPhoto {
+  /** Path lokal di public/ (bukan hotlink). */
+  src: string;
+  /** Nama stadion kandang asli — null bila foto BUKAN foto stadion klub itu. */
+  stadiumName: string | null;
+  /** true = foto generik (bukan foto stadion kandang klub ini). */
+  generic: boolean;
+  /** true = foto aksi generik (bukan foto stadion sama sekali, mis. PSG). */
+  actionPhoto?: boolean;
+}
+
+export const STADIUM_PHOTO_GENERIC: ClubStadiumPhoto = {
+  src: "/stadium/stadium-aerial.jpg",
+  stadiumName: null,
+  generic: true,
+};
+
+const CLUB_STADIUM_PHOTOS: Record<string, ClubStadiumPhoto> = {
+  // Nama file PERSIS seperti yang diunduh agen unduh ke public/stadium/
+  // (lihat ~/workspace/coachline-download-photos.py — STADIUM) + file lama
+  // signal-iduna-park.jpg. Juventus: foto dari daftar KLUB skrip unduh
+  // (public/clubs/allianz-stadium-turin.jpg) — SUDAH terunduh 3 Des 2026.
+  "Real Madrid": { src: "/stadium/Estadio%20Santiago%20Bernab%C3%A9u%20-%20Real%20Madrid-Monaco.jpg", stadiumName: "Estadio Santiago Bernabéu", generic: false },
+  Barcelona: { src: "/stadium/Camp%20Nou%20-%20FC%20Barcelona%2C%20SP(5).jpg", stadiumName: "Spotify Camp Nou", generic: false },
+  "Manchester City": { src: "/stadium/Etihad%20Stadium.jpg", stadiumName: "Etihad Stadium", generic: false },
+  Liverpool: { src: "/stadium/Anfield%20Stadium%2C%20The%20Main%20Stand%20(from%20Stanley%20Park)%20-%20geograph.org.uk%20-%207321163.jpg", stadiumName: "Anfield", generic: false },
+  Arsenal: { src: "/stadium/Arsenal%20FC%2C%20Emirates%20stadium%2011.jpg", stadiumName: "Emirates Stadium", generic: false },
+  "Manchester United": { src: "/stadium/Old%20Trafford%20(interior)%2C%20Manchester%20United.jpg", stadiumName: "Old Trafford", generic: false },
+  "Bayern München": { src: "/stadium/Allianz%20Arena%2C%20M%C3%BAnich%2C%20Alemania%2C%202013-02-11%2C%20DD%2012.JPG", stadiumName: "Allianz Arena", generic: false },
+  Inter: { src: "/stadium/San%20Siro%20Stadium%2002.jpg", stadiumName: "San Siro", generic: false },
+  "AC Milan": { src: "/stadium/San%20Siro%20Stadium%2002.jpg", stadiumName: "San Siro", generic: false },
+  Juventus: { src: "/clubs/allianz-stadium-turin.jpg", stadiumName: "Allianz Stadium", generic: false },
+  "Borussia Dortmund": { src: "/stadium/signal-iduna-park.jpg", stadiumName: "Signal Iduna Park", generic: false },
+  // PSG: JANGAN pakai foto stadion (risiko Freedom of Panorama Prancis) —
+  // foto aksi generik Pexels (sudah ada di repo, mode-action-1.jpg).
+  "Paris Saint-Germain": { src: "/modes/mode-action-1.jpg", stadiumName: null, generic: true, actionPhoto: true },
+};
+
+/** Foto identitas visual untuk sebuah klub (berdasarkan nama klub persis di database). */
+export function stadiumPhotoForClub(clubName: string | null | undefined): ClubStadiumPhoto {
+  if (!clubName) return STADIUM_PHOTO_GENERIC;
+  return CLUB_STADIUM_PHOTOS[clubName] ?? STADIUM_PHOTO_GENERIC;
+}

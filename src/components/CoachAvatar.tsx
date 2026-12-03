@@ -68,7 +68,13 @@ export const HAIR_COLORS = [
 interface CoachAvatarProps {
   manager: Pick<
     Manager,
-    "skinTone" | "hairStyle" | "hairColor" | "outfit" | "heightCm" | "build"
+    | "skinTone"
+    | "hairStyle"
+    | "hairColor"
+    | "outfit"
+    | "heightCm"
+    | "build"
+    | "avatarPhoto"
   >;
   /** Bila tidak diisi, dibaca dari localStorage (coachline:graphics-quality). */
   quality?: AvatarQuality;
@@ -829,6 +835,37 @@ export default function CoachAvatar({
   }, [manager.outfit, manager.skinTone, manager.hairStyle, manager.hairColor, manager.heightCm, manager.build, quality, framing]);
 
   const bust = framing === "bust";
+  // Foto pelatih yang diunggah user (bila ada) menggantikan avatar 3D —
+  // tanpa memuat Three.js (mount tidak dirender, effect berhenti di guard
+  // `if (!mount) return`). Caption jujur: foto hanya tersimpan lokal.
+  if (manager.avatarPhoto) {
+    return (
+      <div className={className}>
+        <div
+          className={`relative w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0a0f0d] ${bust ? "h-full" : "h-[420px]"}`}
+          role="img"
+          aria-label="Foto pelatih yang diunggah"
+        >
+          <img
+            src={manager.avatarPhoto}
+            alt="Foto pelatih"
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              objectPosition: bust ? "center" : "top",
+              display: "block",
+            }}
+          />
+        </div>
+        {showCaption && (
+          <p className="mt-2 text-center text-xs text-zinc-500">
+            Foto yang kamu unggah — hanya tersimpan di perangkat ini.
+          </p>
+        )}
+      </div>
+    );
+  }
   return (
     <div className={className}>
       <div
