@@ -137,6 +137,7 @@ export default function QuickMatchPage() {
       setHomeSquad([]);
       setLineup({});
       setBench([]);
+      setAutoFillNote(null);
       return;
     }
     getPlayersByClub(draft.homeId)
@@ -169,6 +170,9 @@ export default function QuickMatchPage() {
     setLineup(auto);
     setBench(autoPickBench(homeSquad, auto));
     setSelectedSlot(null);
+    // Formasi berubah → XI disusun ulang otomatis: catatan "XI terisi
+    // otomatis — N/11" dari susunan lama sudah basi.
+    setAutoFillNote(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.formationId]);
 
@@ -607,6 +611,9 @@ export default function QuickMatchPage() {
                                 onClick={() => {
                                   setLineup((prev) => ({ ...prev, [selectedSlot]: p.id }));
                                   setBench((prev) => prev.filter((id) => id !== p.id));
+                                  // Pilih manual setelah isi otomatis: catatan
+                                  // "XI terisi otomatis" tidak lagi berlaku.
+                                  setAutoFillNote(null);
                                 }}
                                 className="flex w-full items-center justify-between rounded-lg bg-night-900 px-3 py-2 text-left text-sm hover:bg-night-700 disabled:opacity-40"
                               >
@@ -666,13 +673,16 @@ export default function QuickMatchPage() {
                                 ? "Cadangan penuh (7/7)."
                                 : undefined
                             }
-                            onClick={() =>
+                            onClick={() => {
                               setBench((prev) =>
                                 onBench
                                   ? prev.filter((id) => id !== p.id)
                                   : [...prev, p.id],
-                              )
-                            }
+                              );
+                              // Ubah cadangan manual setelah isi otomatis:
+                              // catatan "XI terisi otomatis" tidak lagi berlaku.
+                              setAutoFillNote(null);
+                            }}
                             className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm ${
                               onBench
                                 ? "bg-pitch-600/30 ring-1 ring-pitch-500"

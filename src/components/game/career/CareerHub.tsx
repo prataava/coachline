@@ -26,12 +26,16 @@ import { formatFixture, formatLeaguePosition, joinWithSpaces } from "@/lib/game/
 import {
   buildSeasonFixtures,
   computeLeagueTable,
+  countUnmappedLegacyMatches,
   fixtureIdsFromResults,
   fixtureOnDate,
+  mapLegacyResultsToGameFixtures,
   opponentOf,
+  playedGameFixtureIdsFromLegacy,
   upcomingFixtures,
   type SeasonFixture,
 } from "@/lib/game/fixtures";
+import { loadLegacyCareerResults } from "@/lib/play/match-store";
 import type { Club, Player, PlayerAttributes, PositionCode } from "@/lib/data/types";
 import { getRecruitment, type CompletedTransfer, type CareerRecruitment } from "@/lib/game/career-store";
 import InboxPanel, { needsResponse } from "./InboxPanel";
@@ -58,6 +62,8 @@ function HubStadiumPhoto({ clubName }: { clubName: string | null }) {
             ? `Foto ${shown.stadiumName}`
             : "Foto stadion generik"
         }
+        loading="lazy"
+        decoding="async"
         onError={() => setFailed(true)}
         style={{
           width: "100%",
@@ -267,9 +273,61 @@ export default function CareerHub({
   // hari pertandingan). Dulu set ini tidak pernah diteruskan ke
   // upcomingFixtures, jadi pekan 1 (Celta Vigo) tetap tampil sebagai
   // "Pertandingan Berikutnya" setelah dimainkan.
+  //
+  // B5 (read-time, konvensi A1): karier hasil migrasi punya
+  // `game.results = []`, jadi leg game yang lawannya sudah dihadapi di
+  // karier lama ikut ditandai — TAPI hanya leg dengan orientasi
+  // kandang/tandang yang SAMA (lawan sama + venue sama). Leg sebaliknya
+  // tetap bisa dimainkan. `game.results` tetap satu-satunya tempat hasil
+  // game ditulis; ini hanya pembacaan hasil legacy
+  // (`loadLegacyCareerResults` sudah mengecualikan hasil berstempel
+  // game + men-scope ke slot ini). Pemetaan jalan dua kali di bawah
+  // (sekali untuk union, sekali untuk hitungan tak-terpetakan) — array
+  // kecil (≤38 fixture, ≤19 hasil legacy), jadi biayanya diabaikan
+  // demi tiap memo bermakna eksplisit.
+  const legacyResults = useMemo(
+    () => loadLegacyCareerResults(game.legacySettledMatchIds),
+    [game.legacySettledMatchIds],
+  );
+  const legacyMapping = useMemo(
+    () =>
+      mapLegacyResultsToGameFixtures(seasonFixtures, legacyResults, game.clubId),
+    [seasonFixtures, legacyResults, game.clubId],
+  );
+  const legacyUnmappedCount = useMemo(
+    () =>
+      countUnmappedLegacyMatches(
+        game.legacySettledMatchIds,
+        legacyResults,
+        legacyMapping,
+      ),
+    [game.legacySettledMatchIds, legacyResults, legacyMapping],
+  );
+  const legacyPlayedDetails = useMemo(
+    () =>
+      [...legacyMapping.playedFixtureIds]
+        .map((id) => seasonFixtures.find((f) => f.id === id))
+        .filter((f): f is SeasonFixture => f !== undefined)
+        .map((f) => {
+          const opp = game.clubId ? opponentOf(f, game.clubId) : null;
+          return opp
+            ? `vs ${opp.name} (${opp.home ? "Kandang" : "Tandang"}, Pekan ${f.round})`
+            : `${f.homeName} vs ${f.awayName} (Pekan ${f.round})`;
+        })
+        .sort(),
+    [legacyMapping, seasonFixtures, game.clubId],
+  );
   const playedFixtureIds = useMemo(
-    () => fixtureIdsFromResults(game.results ?? []),
-    [game.results],
+    () =>
+      new Set([
+        ...fixtureIdsFromResults(game.results ?? []),
+        ...playedGameFixtureIdsFromLegacy(
+          seasonFixtures,
+          legacyResults,
+          game.clubId,
+        ),
+      ]),
+    [game.results, seasonFixtures, legacyResults, game.clubId],
   );
   const upcoming = useMemo(
     () =>
@@ -733,6 +791,22 @@ export default function CareerHub({
                     Musim selesai — tidak ada lagi laga di jadwal musim ini.
                   </p>
                 )}
+                {legacyPlayedDetails.length > 0 && (
+                  <p className="mt-3 text-sm text-[var(--cl-text-2)]" data-testid="hub-legacy-played">
+                    Sudah dimainkan di karier lama ({legacyPlayedDetails.length}{" "}
+                    laga): {legacyPlayedDetails.join("; ")}. Leg kandang/tandang
+                    yang sama tidak bisa dimainkan ulang; leg sebaliknya tetap
+                    bisa dimainkan. Skor lamanya tidak tersimpan, jadi tidak
+                    ditampilkan.
+                  </p>
+                )}
+                {legacyUnmappedCount > 0 && (
+                  <p className="mt-1 text-sm text-[var(--cl-text-2)]" data-testid="hub-legacy-unmapped">
+                    {legacyUnmappedCount} laga lama tidak bisa dipetakan ke
+                    jadwal musim ini — skor lamanya tidak tersimpan, jadi laga
+                    itu tidak ditandai sudah dimainkan.
+                  </p>
+                )}
               </section>
             </div>
 
@@ -873,7 +947,7 @@ export default function CareerHub({
                   Transfer · Gaji/tahun {formatEur(game.wageBudget)} (estimasi game)
                 </p>
                 <button type="button" className="cl-btn-ghost mt-2" onClick={() => setSection("Transfers")}>
-                  Buka Recruitment Hub →
+                  Buka Pusat Rekrutmen →
                 </button>
               </section>
               <section className="cl-career-panel">

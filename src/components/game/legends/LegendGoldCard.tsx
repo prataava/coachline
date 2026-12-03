@@ -66,6 +66,10 @@ export function LegendGoldCard({
             <img
               src={legend.photoUrl}
               alt={`Foto ${legend.name}`}
+              width={120}
+              height={150}
+              loading="lazy"
+              decoding="async"
               onError={() => setImgFailed(true)}
               style={{
                 width: 120,

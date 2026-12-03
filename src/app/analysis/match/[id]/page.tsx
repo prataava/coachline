@@ -686,7 +686,7 @@ export default function MatchAnalysisPage() {
     if (!result) return;
     setMeetingTalk(talk);
     const label = TEAM_TALKS.find((t) => t.kind === talk)?.label ?? talk;
-    const note = `Team meeting pasca-laga — ${label} — ${result.homeName} ${result.score[0]}–${result.score[1]} ${result.awayName} (${new Date().toLocaleString("id-ID")}).`;
+    const note = `Team meeting pasca-laga — ${label} — ${result.homeName} ${result.score[0]}–${result.score[1]} ${result.awayName} (${new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}).`;
     setMeetingNote(note);
     try {
       window.localStorage.setItem(
@@ -727,7 +727,7 @@ export default function MatchAnalysisPage() {
           {result.stadium} · {result.durationMinutes} menit ·{" "}
           {result.mode === "direct" ? "Direct Play" : "Coach Mode"} ·{" "}
           {result.engine === "live" ? "Engine live" : "Simulasi Phase 1"} ·{" "}
-          {new Date(result.playedAt).toLocaleString("id-ID")}
+          {new Date(result.playedAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}
         </p>
         <p className="mt-2 text-center text-xs text-zinc-500" data-testid="analysis-source">
           Sumber data:{" "}

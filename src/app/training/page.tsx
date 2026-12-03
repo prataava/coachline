@@ -777,7 +777,7 @@ function TrainingPageInner() {
                 <tr className="border-b border-[var(--cl-line)] text-xs uppercase tracking-wide text-[var(--cl-text-3)]">
                   <th className="py-2 pr-2">Pemain</th>
                   <th className="py-2 pr-2">Atribut Naik</th>
-                  <th className="py-2 pr-2">Fitness</th>
+                  <th className="py-2 pr-2">Kebugaran</th>
                   <th className="py-2 pr-2">Kelelahan</th>
                   <th className="py-2 pr-2">Risiko Cedera</th>
                   <th className="py-2 pr-2">Moral</th>

@@ -511,7 +511,7 @@ function PlayerDetailPageInner() {
                   </div>
                   <div className="mt-3 flex items-center gap-3">
                     <span className="text-center">
-                      <span className="block text-[11px] text-[var(--cl-text-2)]">Overall</span>
+                      <span className="block text-[11px] text-[var(--cl-text-2)]">OVR</span>
                       <span className="b2-ovr text-lg" data-tier={player.overall >= 75 ? "top" : player.overall >= 65 ? "mid" : "low"}>{player.overall}</span>
                     </span>
                     <span className="text-center">
@@ -787,7 +787,7 @@ function PlayerDetailPageInner() {
           <dl className="mt-3 max-w-xl space-y-2 text-sm">
             <div className="b2-kv"><dt className="text-[var(--cl-text-2)]">Nilai pasar</dt><dd className="font-bold tabular-nums text-white">{formatEuro(player.marketValue)}</dd></div>
             <div className="b2-kv"><dt className="text-[var(--cl-text-2)]">Gaji (per tahun)</dt><dd className="font-bold tabular-nums text-white">{formatEuro(player.salary)}</dd></div>
-            <div className="b2-kv"><dt className="text-[var(--cl-text-2)]">Overall</dt><dd className="font-bold tabular-nums text-white">{player.overall} (estimasi game)</dd></div>
+            <div className="b2-kv"><dt className="text-[var(--cl-text-2)]">OVR</dt><dd className="font-bold tabular-nums text-white">{player.overall} (estimasi game)</dd></div>
             <div className="b2-kv"><dt className="text-[var(--cl-text-2)]">Potensi</dt><dd className="font-bold tabular-nums text-white">{player.potential} (estimasi game)</dd></div>
             <div className="b2-kv"><dt className="text-[var(--cl-text-2)]">Durasi kontrak</dt><dd className="font-bold text-white">Tidak tersedia di data riset</dd></div>
             <div className="b2-kv"><dt className="text-[var(--cl-text-2)]">Status transfer</dt><dd className="font-bold text-white">Tidak tersedia di data riset</dd></div>

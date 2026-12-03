@@ -42,6 +42,7 @@ function formatSavedAt(savedAt: string): string {
   const d = new Date(savedAt);
   if (Number.isNaN(d.getTime())) return savedAt;
   return d.toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
     day: "numeric",
     month: "long",
     year: "numeric",

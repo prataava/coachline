@@ -550,7 +550,7 @@ export default function TrainingScreen() {
     <div className="cl-training-root" data-testid="training-screen">
       <div className="cl-training-inner">
         <p className="cl-training-eyebrow">COACHLINE · Training &amp; Practice</p>
-        <h1 className="cl-training-title">Training</h1>
+        <h1 className="cl-training-title">Latihan</h1>
         <p className="cl-training-subtitle">
           Latihan mengubah atribut, kebugaran, kelelahan, moral, dan ketajaman
           pemain secara nyata lewat training engine — bukan tombol tanpa efek.

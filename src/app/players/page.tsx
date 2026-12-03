@@ -127,6 +127,13 @@ function PlayersPageInner() {
   );
 
   const [query, setQuery] = useState("");
+  // Debounce pencarian 200 ms: re-filter/re-sort 7.977 pemain baru jalan
+  // setelah pengguna berhenti mengetik (input tetap responsif).
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 200);
+    return () => clearTimeout(t);
+  }, [query]);
   const [leagueId, setLeagueId] = useState("");
   const [clubId, setClubId] = useState("");
   const [position, setPosition] = useState<PositionCode | "">("");
@@ -164,7 +171,7 @@ function PlayersPageInner() {
     if (!loaded) return [];
     const age = ageRange(ageBand);
     const filtered = filterPlayers(players, {
-      query,
+      query: debouncedQuery,
       leagueId: leagueId || undefined,
       clubId: clubId || undefined,
       position: position || undefined,
@@ -175,12 +182,13 @@ function PlayersPageInner() {
       minValue: toNum(minValue),
     });
     return sortPlayers(filtered, sortBy);
-  }, [loaded, players, query, leagueId, clubId, position, minOverall, ageBand, minPotential, minValue, sortBy]);
+  }, [loaded, players, debouncedQuery, leagueId, clubId, position, minOverall, ageBand, minPotential, minValue, sortBy]);
 
   const shown = results.slice(0, visible);
 
   function resetFilters() {
     setQuery("");
+    setDebouncedQuery("");
     setLeagueId("");
     setClubId("");
     setPosition("");

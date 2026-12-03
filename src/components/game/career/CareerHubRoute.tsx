@@ -262,8 +262,8 @@ export function GameCareerHubRoute() {
                   <h3 className="cl-wizard-side-title">Yang Menantimu</h3>
                   <div className="cl-wizard-side-body">
                     <p className="cl-wizard-side-row"><span>Career Hub</span><strong>Portal 4 kolom</strong></p>
-                    <p className="cl-wizard-side-row"><span>Inbox</span><strong>Respons mengubah karier</strong></p>
-                    <p className="cl-wizard-side-row"><span>Transfers</span><strong>Recruitment Hub + negosiasi SMS</strong></p>
+                    <p className="cl-wizard-side-row"><span>Kotak Masuk</span><strong>Respons mengubah karier</strong></p>
+                    <p className="cl-wizard-side-row"><span>Transfer</span><strong>Pusat Rekrutmen + negosiasi SMS</strong></p>
                     <p className="mt-3 text-sm text-[var(--cl-text-2)]">
                       Karier tersimpan di perangkat ini (5 slot). Tidak ada
                       karier yang hilang bila kamu menutup game.

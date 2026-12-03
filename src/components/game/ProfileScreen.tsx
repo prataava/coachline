@@ -80,7 +80,7 @@ export default function ProfileScreen() {
     <div className="cl-settings-root" data-testid="profile-screen">
       <div className="cl-settings-shell">
         <p className="cl-settings-eyebrow">COACHLINE</p>
-        <h1 className="cl-settings-title">Profile</h1>
+        <h1 className="cl-settings-title">Profil</h1>
         <p className="cl-settings-sub">
           Profil manajer — identitas, reputasi, statistik karier, dan trofi.
         </p>

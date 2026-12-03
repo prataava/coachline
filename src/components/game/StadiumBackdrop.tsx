@@ -422,6 +422,8 @@ export default function StadiumBackdrop({
             src={photo.src}
             alt=""
             aria-hidden
+            loading="lazy"
+            decoding="async"
             onError={() => {
               if (fallbackStage < candidates.length - 1) setFallbackStage(fallbackStage + 1);
               else setPhotoFailed(true);

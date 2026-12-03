@@ -19,8 +19,10 @@ import { getClubs } from "@/lib/data/loader";
 import { deriveFixtures } from "@/lib/play/fixtures";
 import type { CareerFixture } from "@/lib/play/fixtures";
 import {
+  activeCareerId,
   loadMatchDetail,
   loadMatchResults,
+  loadMatchResultsForCareer,
 } from "@/lib/play/match-store";
 import type { StoredMatchResult } from "@/app/play/types";
 import type { MatchDetail } from "@/lib/analysis/types";
@@ -32,8 +34,23 @@ import {
   buildTrends,
 } from "@/lib/analysis/hub";
 
+/** Label asal laga — jangan samakan Classic/Draft dengan Quick. */
+function sourceLabel(source: StoredMatchResult["source"]): string {
+  switch (source) {
+    case "career":
+      return "Career";
+    case "classic":
+      return "Classic Match";
+    case "draft":
+      return "Draft Match";
+    default:
+      return "Quick Match";
+  }
+}
+
 function DataHubPageInner() {
   const [results, setResults] = useState<StoredMatchResult[]>([]);
+  const [careerScoped, setCareerScoped] = useState(false);
   const [details, setDetails] = useState<Map<string, MatchDetail>>(
     new Map(),
   );
@@ -41,7 +58,20 @@ function DataHubPageInner() {
   const [careerClubName, setCareerClubName] = useState<string | null>(null);
 
   useEffect(() => {
-    const rs = loadMatchResults();
+    // Scope karier (R3-mixing): bila ada karier aktif, ringkasan,
+    // tren & riwayat di Hub hanya dari hasil karier itu — hasil karier
+    // lain / Quick / Classic / Draft tidak tercampur ke agregat.
+    // Tanpa karier aktif, tampilkan semua (arsip global).
+    let careerId: string | null = null;
+    try {
+      careerId = activeCareerId();
+    } catch {
+      careerId = null;
+    }
+    const rs = careerId
+      ? loadMatchResultsForCareer(careerId)
+      : loadMatchResults();
+    setCareerScoped(Boolean(careerId));
     setResults(rs);
     const map = new Map<string, MatchDetail>();
     for (const r of rs) {
@@ -153,6 +183,8 @@ function DataHubPageInner() {
         Pusat analisis: riwayat pertandingan, perbandingan taktik &
         statistik, tren, dan rekomendasi laga berikutnya. Semua angka dari
         pertandingan yang benar-benar dimainkan.
+        {careerScoped &&
+          " Riwayat & statistik di halaman ini hanya dari karier aktif."}
       </p>
 
       {/* Ringkasan */}
@@ -343,8 +375,8 @@ function DataHubPageInner() {
                       {r.homeName} {r.score[0]} – {r.score[1]} {r.awayName}
                     </p>
                     <p className="text-xs text-zinc-400">
-                      {new Date(r.playedAt).toLocaleString("id-ID")} ·{" "}
-                      {r.source === "career" ? "Career" : "Quick Match"} ·{" "}
+                      {new Date(r.playedAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} ·{" "}
+                      {sourceLabel(r.source)} ·{" "}
                       {r.mode === "direct" ? "Direct Play" : "Coach Mode"} ·{" "}
                       {r.engine === "live" ? "Engine live" : "Simulasi"} ·{" "}
                       {hasDetail ? "detail lengkap" : "skor saja"}

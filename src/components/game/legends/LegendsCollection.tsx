@@ -243,6 +243,10 @@ export default function LegendsCollection({
                         <img
                           src={selected.photoUrl}
                           alt={`Foto ${selected.name}`}
+                          width={112}
+                          height={140}
+                          loading="lazy"
+                          decoding="async"
                           onError={() => setDetailImgFailed(true)}
                           style={{
                             width: 112,

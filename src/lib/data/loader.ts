@@ -144,9 +144,14 @@ const leaguePromises = new Map<string, Promise<LeagueFile>>();
 async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) {
-    throw new Error(
+    // Detail teknis hanya ke console (untuk dev) — pesan yang dilempar
+    // harus ramah untuk pemain, tanpa perintah dev.
+    console.error(
       `Gagal memuat data ${url} (HTTP ${res.status}). ` +
         `Jalankan "npm run data:split" lalu muat ulang halaman.`,
+    );
+    throw new Error(
+      "Database gagal dimuat — periksa koneksi lalu muat ulang halaman.",
     );
   }
   return (await res.json()) as T;
@@ -223,8 +228,29 @@ export async function getPlayersByClub(clubId: string): Promise<Player[]> {
   );
 }
 
-/** Satu pemain lengkap berdasarkan ID, atau undefined bila tidak ada. */
+/** Ambil leagueId dari ID pemain `<liga>:<klub>:<slug>`; null bila format tidak cocok. */
+function parseLeagueIdFromPlayerId(id: string): string | null {
+  const parts = id.split(":");
+  if (parts.length < 3 || !parts[0]) return null;
+  return parts[0];
+}
+
+/** Satu pemain lengkap berdasarkan ID, atau undefined bila tidak ada.
+ * Jalur cepat: liga diambil dari prefix ID (`<liga>:<klub>:<slug>`)
+ * sehingga profil tidak perlu mengunduh players-index.json (4,6 MB).
+ * Bila prefix tidak cocok, file liga gagal dimuat, atau pemain tidak
+ * ketemu di liga itu, fallback ke indeks penuh seperti sebelumnya. */
 export async function getPlayerById(id: string): Promise<Player | undefined> {
+  const leagueId = parseLeagueIdFromPlayerId(id);
+  if (leagueId) {
+    try {
+      const file = await loadLeague(leagueId);
+      const found = file.players.find((p) => p.id === id);
+      if (found) return found;
+    } catch {
+      // File liga tidak ada / gagal dimuat — lanjut ke fallback indeks.
+    }
+  }
   const summaries = await loadPlayersIndex();
   const stub = summaries.find((p) => p.id === id);
   if (!stub || !stub.leagueId) return undefined;

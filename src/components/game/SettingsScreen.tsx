@@ -201,7 +201,7 @@ export default function SettingsScreen({
     <div className="cl-settings-root" data-testid="settings-screen">
       <div className="cl-settings-shell">
         <p className="cl-settings-eyebrow">COACHLINE</p>
-        <h1 className="cl-settings-title">Settings</h1>
+        <h1 className="cl-settings-title">Pengaturan</h1>
         <p className="cl-settings-sub">
           Pengaturan tersimpan di perangkat ini. Suara, grafis, dan tampilan
           langsung berlaku; yang berlabel &ldquo;disimpan, belum

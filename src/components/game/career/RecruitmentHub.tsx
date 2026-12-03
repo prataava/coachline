@@ -425,7 +425,7 @@ export default function RecruitmentHub({
           </p>
         </section>
         <section className="cl-career-panel">
-          <h3 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Scouting Coverage</h3>
+          <h3 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Cakupan Scouting</h3>
           <ul className="mt-2 grid gap-1 text-sm">
             {coverage.map(([leagueId, count]) => (
               <li key={leagueId} className="flex justify-between gap-2">

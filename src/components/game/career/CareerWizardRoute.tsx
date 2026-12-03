@@ -139,6 +139,8 @@ function ClubStadiumPhotoImg({ clubName }: { clubName: string }) {
             ? `Foto ${shown.stadiumName}`
             : "Foto stadion generik"
         }
+        loading="lazy"
+        decoding="async"
         onError={() => setFailed(true)}
         style={{
           width: "100%",

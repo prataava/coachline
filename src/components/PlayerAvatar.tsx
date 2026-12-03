@@ -137,6 +137,8 @@ export default function PlayerAvatar({
             alt={`Foto asli ${name}`}
             width={size}
             height={size}
+            loading="lazy"
+            decoding="async"
             onError={() => setImgFailed(true)}
             style={{ width: size, height: size, objectFit: "cover", objectPosition: "top", display: "block" }}
           />

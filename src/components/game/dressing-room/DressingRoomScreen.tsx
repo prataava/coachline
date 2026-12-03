@@ -23,8 +23,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { getPlayersByClub } from "@/lib/data/loader";
 import type { PlayerSummary } from "@/lib/data/types";
-import { loadActiveGameCareer } from "@/lib/game/career-store";
-import { loadMatchResults } from "@/lib/play/match-store";
+import { careerIdForGame, loadActiveGameCareer } from "@/lib/game/career-store";
+import { loadMatchResultsForCareer } from "@/lib/play/match-store";
 import {
   SHOUTS,
   TEAM_TALKS,
@@ -177,20 +177,26 @@ export default function DressingRoomScreen() {
   }, []);
 
   const lastResult = useMemo(() => {
+    if (!career) return null;
     try {
-      const results = loadMatchResults();
-      return results.length > 0 ? results[results.length - 1] : null;
+      // Scope karier (R3-mixing): HANYA hasil karier ini. Store
+      // diurutkan descending (terbaru dulu), jadi [0] = laga TERBARU —
+      // [length-1] adalah laga tertua (bug urutan sebelumnya). Bila
+      // karier ini belum punya hasil, fallback null — JANGAN fallback
+      // ke hasil global / karier lain.
+      const results = loadMatchResultsForCareer(careerIdForGame(career));
+      return results.length > 0 ? results[0] : null;
     } catch {
       return null;
     }
-  }, []);
+  }, [career]);
 
   const suggestedTalk = useMemo(() => {
     if (!lastResult) return "passionate" as TeamTalkKind;
-    // Orientasi dari sisi tim pengguna (Des 2026): bila klub karier
-    // adalah tim tandang pada laga terakhir, skor dibalik sebelum masuk
-    // recommendTeamTalk. Bila hasil bukan dari klub ini (mis. hasil
-    // karier lain), pakai konvensi lama (kandang dulu).
+    // lastResult sudah ter-scope ke karier ini, jadi tidak ada lagi
+    // hasil karier lain yang masuk ke saran. Orientasi dari sisi tim
+    // pengguna: bila klub karier adalah tim tandang pada laga terakhir,
+    // skor dibalik sebelum masuk recommendTeamTalk.
     const userIsAway =
       !!career?.clubId &&
       (lastResult.awayClubId === career.clubId ||
@@ -554,7 +560,7 @@ export default function DressingRoomScreen() {
               <ul className="cl-dr-log">
                 {[...log].reverse().map((e, i) => (
                   <li key={`${e.at}-${i}`}>
-                    <time>{new Date(e.at).toLocaleString("id-ID")}</time>
+                    <time>{new Date(e.at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}</time>
                     <span>{e.text}</span>
                   </li>
                 ))}

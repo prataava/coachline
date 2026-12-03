@@ -50,6 +50,8 @@ export default function PhotoBackdrop({
           <img
             src={src}
             alt=""
+            loading="lazy"
+            decoding="async"
             onError={() => setFailed(true)}
             style={{
               position: "absolute",
