@@ -84,6 +84,7 @@ import {
   loadMatchConfig,
   saveMatchConfig,
   saveMatchResult,
+  activeCareerId,
 } from "@/lib/play/match-store";
 import { loadActiveGameCareer } from "@/lib/game/career-store";
 import { buildSeasonFixtures, computeLeagueTable } from "@/lib/game/fixtures";
@@ -499,6 +500,17 @@ export default function MatchPage() {
     const timer = window.setInterval(() => {
       try {
         const st = engine.getState(match);
+        if (st.phase === "fulltime" || st.phase === "ended") {
+          // LOOP-STOP (defense-in-depth, Des 2026): laga selesai —
+          // hentikan interval supaya tidak ada lagi tick pasca-laga
+          // yang memanggil liveStep / mengubah skor final. Hasil
+          // sudah tersimpan oleh efek save di bawah (terpicu
+          // liveState fulltime). Adu penalti (phase "penalties")
+          // TIDAK dihentikan; jeda & replay tidak tersentuh (dijeda
+          // lewat `paused` / `replayPaused` di guard effect).
+          window.clearInterval(timer);
+          return;
+        }
         if (st.phase === "halftime" && !halftimeDoneRef.current) {
           // Team talk lawan (halftime) tetap diterapkan meski loop
           // ditahan menunggu team talk kita.
@@ -556,6 +568,13 @@ export default function MatchPage() {
     saveMatchResult({
       matchId,
       source: config.source,
+      // Scope karier (perbaikan soft-lock lintas slot): laga karier
+      // distempel ID karier aktif agar hasilnya tidak mengunci fixture
+      // karier lain dengan fixtureId yang sama. Laga non-karier
+      // tidak distempel. saveMatchResult juga mengisi otomatis bila
+      // kosong — ini sabuk ganda di titik pemanggil.
+      careerId:
+        config.source === "career" ? activeCareerId() ?? undefined : undefined,
       fixtureId: config.fixtureId,
       homeName: config.home.name,
       awayName: config.away.name,

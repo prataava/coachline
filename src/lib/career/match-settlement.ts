@@ -81,6 +81,7 @@ import type {
 } from "@/lib/data/types";
 import type { StoredMatchResult } from "@/app/play/types";
 import {
+  GAME_CAREER_PREFIX,
   loadUnifiedCareer,
   recordMatchResult,
   saveGameCareer,
@@ -682,12 +683,21 @@ export function settleMatchScorers(
 /**
  * Hook sinkron untuk match-store: dipanggil SETELAH hasil tersimpan
  * (saveMatchResult). Men-settlement ke karier GAME dulu (sumber
- * kebenaran — `game.results` + `settledMatchIds`), lalu tetap
- * write-back ke karier LEGACY bila ada (key legacy TIDAK dihapus).
- * Mengembalikan outcome game + legacy (salah satunya boleh null bila
- * kariernya tidak ada), atau null bila bukan career match / tidak ada
- * karier sama sekali. TIDAK PERNAH melempar — kegagalan settlement
- * tidak boleh menggagalkan penyimpanan hasil pertandingan.
+ * kebenaran — `game.results` + `settledMatchIds`), lalu write-back ke
+ * karier LEGACY HANYA bila hasil ini milik karier legacy. Hasil milik
+ * karier game (`careerId` berawalan `coachline:game:career:` — stempel
+ * yang ditulis saveMatchResult untuk setiap laga career) TIDAK BOLEH
+ * menyentuh legacy: tanpa guard ini tiap laga game diam-diam menambah
+ * poin/gol ke `legacy.leagueTable`, entri `legacy.log`, fitness/moral
+ * starter legacy, dan `legacy.settledMatchIds` — bocor ke tampilan
+ * legacy begitu karier game dihapus / legacy aktif lagi (Analisis,
+ * /play/career cabang legacy). Hasil TANPA careerId (save lama)
+ * tetap memakai perilaku lama (write-back bila legacy ada) demi
+ * kompatibilitas — jalur produksi selalu menstempel, jadi ini hanya
+ * fallback. Mengembalikan outcome game + legacy (salah satunya boleh
+ * null bila kariernya tidak ada), atau null bila bukan career match /
+ * tidak ada karier sama sekali. TIDAK PERNAH melempar — kegagalan
+ * settlement tidak boleh menggagalkan penyimpanan hasil pertandingan.
  */
 export interface CareerSettlementResult {
   game: GameSettlementOutcome | null;
@@ -745,7 +755,13 @@ export function trySettleCareerMatch(
         saveGameCareer(gameOutcome.game);
       }
     }
-    const legacy = loadCareer();
+    // Guard kebocoran write-back legacy (Des 2026): hasil milik karier
+    // game tidak boleh menyentuh state legacy (lihat docstring hook).
+    // `careerId` eksplisit pemanggil dihormati; tanpa stempel, fallback
+    // ke perilaku lama agar save lama tetap ter-settlement.
+    const belongsToGameCareer =
+      result.careerId?.startsWith(GAME_CAREER_PREFIX) ?? false;
+    const legacy = belongsToGameCareer ? null : loadCareer();
     if (legacy) {
       legacyOutcome = settleMatchResult(legacy, input);
       if (legacyOutcome.status === "settled") {

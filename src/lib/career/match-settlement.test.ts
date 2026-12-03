@@ -3,8 +3,10 @@
 // Mencakup: skor masuk `game.results` + ledger `settledMatchIds`,
 // idempotency per matchId DAN per fixtureId, parse fixtureId game
 // (`season|rN|home-vs-away`) vs legacy, dan `trySettleCareerMatch`
-// yang menulis ke game dulu + write-back legacy bila ada (tanpa
-// menghapus key legacy).
+// yang menulis ke game dulu + write-back legacy HANYA untuk hasil milik
+// karier legacy (guard `careerId` game — tanpa itu laga game membocori
+// `legacy.leagueTable`/log/ledger; hasil tanpa careerId/save lama tetap
+// memakai write-back lama demi kompatibilitas).
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   parseFixtureClubsForGame,
@@ -14,13 +16,14 @@ import {
   type SettlementMatchInput,
 } from "./match-settlement";
 import {
+  careerIdForGame,
   createCareerGame,
   defaultDraft,
   loadActiveGameCareer,
   saveGameCareer,
   type CareerGame,
 } from "@/lib/game/career-store";
-import { loadCareer, saveCareer } from "@/lib/store/career-store";
+import { CAREER_KEY, loadCareer, saveCareer } from "@/lib/store/career-store";
 import type { CareerState, Manager } from "@/lib/data/types";
 import type { StoredMatchResult } from "@/app/play/types";
 
@@ -258,7 +261,7 @@ describe("trySettleCareerMatch", () => {
     expect(loadCareer()).toBe(null);
   });
 
-  it("legacy tetap ter-settlement bila ada (write-back), game didahulukan", () => {
+  it("tanpa careerId (save lama): write-back legacy tetap jalan (kompatibilitas)", () => {
     saveGameCareer(makeGame());
     saveCareer(makeLegacyCareer());
     const out = trySettleCareerMatch(makeStoredResult());
@@ -267,6 +270,37 @@ describe("trySettleCareerMatch", () => {
     const legacy = loadCareer();
     expect(legacy?.settledMatchIds).toEqual(["m-test-1"]);
     expect(legacy?.leagueTable?.[MANAGER_CLUB]?.points).toBe(3);
+  });
+
+  it("hasil berstempel karier game TIDAK menyentuh legacy (guard write-back)", () => {
+    const game = makeGame();
+    saveGameCareer(game);
+    saveCareer(makeLegacyCareer());
+    const out = trySettleCareerMatch(
+      makeStoredResult({ careerId: careerIdForGame(game) }),
+    );
+    expect(out!.game?.status).toBe("settled");
+    expect(out!.legacy).toBe(null);
+    const legacy = loadCareer();
+    expect(legacy?.settledMatchIds).toEqual([]);
+    expect(legacy?.leagueTable).toEqual({});
+    expect(legacy?.log).toEqual([]);
+    expect(legacy?.playerSeasonStats).toEqual({});
+  });
+
+  it("hasil berstempel karier legacy tetap settle ke legacy", () => {
+    const game = makeGame();
+    saveGameCareer(game);
+    saveCareer(makeLegacyCareer());
+    const out = trySettleCareerMatch(
+      makeStoredResult({
+        careerId: CAREER_KEY,
+        fixtureId: `${MANAGER_CLUB}-vs-${OPP_CLUB}-w7`,
+      }),
+    );
+    expect(out!.legacy?.status).toBe("settled");
+    expect(loadCareer()?.leagueTable?.[MANAGER_CLUB]?.points).toBe(3);
+    expect(loadCareer()?.settledMatchIds).toEqual(["m-test-1"]);
   });
 
   it("legacy-only (tanpa karier game): legacy tetap settle seperti dulu", () => {

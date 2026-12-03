@@ -73,7 +73,11 @@ import type {
   MatchState,
 } from "@/lib/engine/live/types";
 import { defaultTactics } from "@/lib/engine/live/types";
-import { loadMatchConfig, saveMatchResult } from "@/lib/play/match-store";
+import {
+  loadMatchConfig,
+  saveMatchResult,
+  activeCareerId,
+} from "@/lib/play/match-store";
 import {
   difficultyLabel,
   formatClock,
@@ -445,6 +449,16 @@ export default function DirectMatchPage() {
       last = now;
       const m = matchRef.current;
       const prev = stateRef.current;
+      if (prev && (prev.phase === "fulltime" || prev.phase === "ended")) {
+        // LOOP-STOP (defense-in-depth, Des 2026): laga selesai —
+        // hentikan rAF supaya tidak ada lagi tick pasca-laga yang
+        // memanggil liveStep / mengubah skor final. Menangkap juga
+        // kasus effect jalan ulang sesudah full-time (mis. jeda
+        // dibuka-tutup). Adu penalti (phase "penalties") TIDAK
+        // dihentikan; jeda tidak tersentuh (guard `paused` di effect).
+        stopped = true;
+        return;
+      }
       if (m && prev) {
         // 1. Kumpulkan input dari semua sumber.
         const keys = keysRef.current;
@@ -531,6 +545,13 @@ export default function DirectMatchPage() {
             controlledIdRef.current = cid;
             setControlledId(cid);
           }
+          if (s.phase === "fulltime" || s.phase === "ended") {
+            // Laga baru saja selesai pada tick ini: state final sudah
+            // tersimpan di atas (save effect terpicu liveState) —
+            // jangan jadwalkan frame berikutnya.
+            stopped = true;
+            return;
+          }
         } catch (err) {
           console.error("liveStep gagal:", err);
           setMatchError("Match engine berhenti karena error. Muat ulang halaman untuk mencoba lagi.");
@@ -561,6 +582,10 @@ export default function DirectMatchPage() {
     saveMatchResult({
       matchId,
       source: config.source,
+      // Scope karier (perbaikan soft-lock lintas slot): lihat
+      // src/app/match/[id]/page.tsx — stempel yang sama.
+      careerId:
+        config.source === "career" ? activeCareerId() ?? undefined : undefined,
       fixtureId: config.fixtureId,
       homeName: config.home.name,
       awayName: config.away.name,
