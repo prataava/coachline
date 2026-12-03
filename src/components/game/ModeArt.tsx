@@ -6,8 +6,19 @@
 // khas mode) — bukan satu warna solid, bukan pola titik.
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { GameModeId } from "./ModeSelector";
+
+/** Foto aksi asli (Pexels, lisensi gratis pribadi + komersial, tanpa
+ *  atribusi wajib — file lokal di public/modes). Hanya 3 mode aksi yang
+ *  memakai foto; mode lain tetap memakai adegan SVG. Bila foto gagal
+ *  dimuat, kartu kembali ke SVG penuh. Foto anonim (tanpa nama pemain)
+ *  sehingga tidak menyesatkan. */
+const MODE_PHOTOS: Partial<Record<GameModeId, string>> = {
+  quickplay: "/modes/mode-action-1.jpg",
+  "player-career": "/modes/mode-action-2.jpg",
+  challenge: "/modes/mode-action-3.jpg",
+};
 
 const PALETTES: Record<GameModeId, { sky1: string; sky2: string; accent: string; accent2: string }> = {
   "manager-career": { sky1: "#0a2e1a", sky2: "#123f27", accent: "#22b45c", accent2: "#a7f3c9" },
@@ -181,7 +192,8 @@ function SceneLegends({ accent, accent2 }: { accent: string; accent2: string }) 
 export default function ModeArt({ id }: { id: GameModeId }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const p = PALETTES[id];
-  return (
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const art = (
     <svg
       aria-hidden
       viewBox="0 0 320 180"
@@ -222,5 +234,30 @@ export default function ModeArt({ id }: { id: GameModeId }) {
       {/* Sheen diagonal — kilau kaca di atas kartu */}
       <polygon points="180,0 240,0 120,180 60,180" fill="#ffffff" opacity="0.06" />
     </svg>
+  );
+
+  const photo = MODE_PHOTOS[id];
+  if (!photo || photoFailed) return art;
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
+      {art}
+      <img
+        src={photo}
+        alt=""
+        aria-hidden
+        onError={() => setPhotoFailed(true)}
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+      />
+      {/* Scrim gelap agar teks kartu tetap terbaca */}
+      <div
+        aria-hidden
+        style={{
+          position: "absolute",
+          inset: 0,
+          background:
+            "linear-gradient(180deg, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0.08) 45%, rgba(0,0,0,0.55) 100%)",
+        }}
+      />
+    </div>
   );
 }

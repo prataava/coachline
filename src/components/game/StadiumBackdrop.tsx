@@ -1,20 +1,28 @@
-// COACHLINE — Wave B2-A (FM VIDEO REBUILD).
-// StadiumBackdrop: SATU adegan stadion ilustratif (SVG murni, original)
-// dipakai Intro + Main Menu. Mengganti cacat audit #3/#1:
-//   - penonton BUKAN lagi pola titik / kepala bulat identik — 4 baris
-//     tribun dengan figur bervariasi (ukuran menurut kedalaman,
-//     warna kulit + kaus bervariasi, sebagian mengangkat tangan,
-//     sebagian membawa bendera, kilat kamera sesekali).
-//   - lampu sorot BUKAN dua blob putih — 4 menara lampu lengkap
-//     (tiang + kepala fixture berisi grid sel lampu + sorot cahaya).
-//   - lapangan bertekstur: belang potong rumput perspektif + garis
-//     lapangan lengkap (garis tepi, garis tengah, lingkaran tengah,
-//     kotak penalti) + hoarding.
+// COACHLINE — Wave B2-A (FM VIDEO REBUILD) + Batch 10 (gambar asli).
+// StadiumBackdrop: backdrop stadion. Lapisan UTAMA kini foto asli
+// berlisensi (lokal di public/stadium, BUKAN hotlink):
+//   - Signal Iduna Park — Arne Müseler, CC BY-SA 3.0 (atribusi tampil)
+//   - Foto udara stadion — Liane Metzler, CC0
+// Foto TIDAK mengklaim sebagai stadion klub yang dipilih pengguna —
+// labelnya netral ("Stadion — foto: ...").
+// SVG prosedural lama TETAP ADA di bawah foto sebagai fallback: bila
+// foto gagal dimuat, SVG tampil (tidak ada layar kosong).
 // Semua deterministik (seeded RNG) — render sama di tiap load.
-// BUKAN foto stadion nyata dan tidak mengklaim sebagai foto.
 "use client";
 
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
+
+/** Foto stadion asli (lokal). Dusk memakai foto udara; night/rain memakai Signal Iduna Park. */
+const STADIUM_PHOTOS = {
+  signal: {
+    src: "/stadium/signal-iduna-park.jpg",
+    credit: "Stadion — foto: Arne Müseler / CC BY-SA 3.0",
+  },
+  aerial: {
+    src: "/stadium/stadium-aerial.jpg",
+    credit: "Stadion (foto udara) — foto: Liane Metzler / CC0",
+  },
+} as const;
 
 export type StadiumBackdropVariant = "night" | "dusk" | "rain";
 
@@ -146,6 +154,8 @@ export default function StadiumBackdrop({
       o: 0.1 + rnd() * 0.16,
     }));
   }, []);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const photo = variant === "dusk" ? STADIUM_PHOTOS.aerial : STADIUM_PHOTOS.signal;
 
   const skyTop = variant === "dusk" ? "#1c0f38" : variant === "rain" ? "#070d14" : "#01040a";
   const skyMid = variant === "dusk" ? "#4a1a2e" : variant === "rain" ? "#16222e" : "#06121f";
@@ -153,12 +163,13 @@ export default function StadiumBackdrop({
   const haze = variant === "dusk" ? "rgba(255,150,60,0.20)" : "rgba(140,210,160,0.16)";
 
   return (
+    <div className={className} style={{ position: "relative" }}>
     <svg
       aria-hidden
-      className={className}
       viewBox="0 0 1200 675"
       preserveAspectRatio="xMidYMid slice"
       focusable="false"
+      style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
     >
       <defs>
         <linearGradient id={`sky-${uid}`} x1="0" y1="0" x2="0" y2="1">
@@ -275,11 +286,43 @@ export default function StadiumBackdrop({
       {/* Bayangan tribun di tepi atas lapangan */}
       <polygon points="0,378 1200,378 1200,398 0,398" fill="#000000" opacity="0.28" />
 
-      {/* Hujan (varian rain saja) */}
+      {/* Hujan (varian rain saja — hanya terlihat bila foto gagal dimuat) */}
       {variant === "rain" &&
         rain.map((r, i) => (
           <line key={i} x1={r.x} y1={r.y} x2={r.x - 8} y2={r.y + r.len} stroke="#c8dcff" strokeWidth="1" opacity={r.o} />
         ))}
     </svg>
+      {/* Foto stadion asli di atas SVG; bila gagal dimuat, SVG tetap tampil. */}
+      {!photoFailed ? (
+        <>
+          <img
+            src={photo.src}
+            alt=""
+            aria-hidden
+            onError={() => setPhotoFailed(true)}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+          />
+          <span
+            aria-hidden
+            style={{
+              position: "absolute",
+              right: 10,
+              bottom: 8,
+              zIndex: 3,
+              fontSize: 11,
+              lineHeight: 1.4,
+              fontFamily: "system-ui, sans-serif",
+              color: "rgba(255,255,255,0.88)",
+              background: "rgba(0,0,0,0.55)",
+              padding: "2px 8px",
+              borderRadius: 999,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {photo.credit}
+          </span>
+        </>
+      ) : null}
+    </div>
   );
 }

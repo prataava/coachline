@@ -4,11 +4,14 @@
 // melengkung cembung, sisi lurus, bawah meruncing ke satu titik di tengah
 // seperti perisai; gradasi emas + sunburst radial tipis di belakang foto;
 // OVR besar tebal hitam kiri atas, posisi di bawahnya lebih kecil;
-// potret kepala-bahu (PlayerAvatar prosedural deterministik — wajah,
-// variasi rambut, kit + nomor dari hash nama; BUKAN foto nyata, tanpa
-// klaim fotorealistis) di separuh atas; pita bawah lebih terang:
+// potret kepala-bahu di separuh atas; pita bawah lebih terang:
 // bendera negara kiri, era tengah, lambang klub kanan. STAT TIDAK
 // tercetak di kartu — statistik tampil di panel detail terpisah.
+//
+// Batch 10 (gambar asli): legenda yang fotonya TERVERIFIKASI lisensinya
+// (domain publik / CC, file lokal di public/legends) memakai FOTO ASLI
+// + kredit. Legenda tanpa foto terverifikasi TETAP memakai avatar
+// prosedural (siluet) — jangan pernah pasang foto tanpa lisensi jelas.
 //
 // Akar kartu adalah <div role="button">, BUKAN <button>: di Chromium
 // `position: relative` + `clip-path` pada <button> tidak berlaku bagi
@@ -53,7 +56,41 @@ export function LegendGoldCard({
       <span className="lg-gold-ovr">{legend.overall}</span>
       <span className="lg-gold-pos">{legend.detail}</span>
       <span className="lg-gold-photo">
-        <PlayerAvatar name={legend.name} position={legend.position} size={120} />
+        {legend.photoUrl ? (
+          <>
+            <img
+              src={legend.photoUrl}
+              alt={`Foto ${legend.name}`}
+              style={{
+                width: 120,
+                height: 150,
+                objectFit: "cover",
+                objectPosition: "top",
+                display: "block",
+                borderRadius: 6,
+              }}
+            />
+            {legend.photoCredit ? (
+              <span
+                style={{
+                  display: "block",
+                  marginTop: 4,
+                  maxWidth: 120,
+                  fontSize: 9,
+                  lineHeight: 1.3,
+                  textAlign: "center",
+                  color: "#1a1205",
+                  opacity: 0.75,
+                  whiteSpace: "normal",
+                }}
+              >
+                {legend.photoCredit}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <PlayerAvatar name={legend.name} position={legend.position} size={120} />
+        )}
       </span>
       <span className="lg-gold-name">{legend.name}</span>
       <span className="lg-gold-band">

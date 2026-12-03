@@ -41,6 +41,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "world-cup", "striker"],
     overall: 99,
     bio: "Satu-satunya pemain yang memenangi tiga Piala Dunia. Ikon sepak bola dunia.",
+    photoUrl: "/legends/pele-1970.jpg",
+    photoCredit: "Foto: El Gráfico, 1970 — domain publik",
+    photoLicense: "Domain publik",
     achievements: [
       a("Piala Dunia FIFA", "1958, 1962, 1970", "Wikipedia — Pelé", W("Pelé")),
       a("Pemain FIFA Abad ke-20", "2000", "Wikipedia — Pelé", W("Pelé")),
@@ -63,6 +66,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "world-cup", "striker"],
     overall: 98,
     bio: "Kapten Argentina juara Piala Dunia 1986; membawa Napoli juara Serie A dua kali.",
+    photoUrl: "/legends/maradona-1986.jpg",
+    photoCredit: "Foto: Piala Dunia 1986 — domain publik",
+    photoLicense: "Domain publik",
     achievements: [
       a("Piala Dunia FIFA", "1986", "Wikipedia — Diego Maradona", W("Diego Maradona")),
       a("Serie A Italia", "1987, 1990", "Wikipedia — Diego Maradona", W("Diego Maradona")),
@@ -554,6 +560,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "ucl", "ballon-dor", "golden-boot", "striker"],
     overall: 99,
     bio: "Lima Ballon d'Or; pencetak gol internasional terbanyak sepanjang masa; 5 UCL.",
+    photoUrl: "/legends/ronaldo.jpg",
+    photoCredit: "Foto: Bryan Berlin / WikiPortraits — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Ballon d'Or", "2008, 2013, 2014, 2016, 2017", "Wikipedia — Ballon d'Or", BALLON),
       a("Liga Champions UEFA", "2008, 2014, 2016, 2017, 2018", "Wikipedia — Cristiano Ronaldo", W("Cristiano Ronaldo")),

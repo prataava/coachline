@@ -4,12 +4,12 @@
 // Next Opposition + Data Hub + Budget + Training). SATU Continue di bar
 // atas (duplikasi Continue/Go To Match di bar bawah DIHAPUS — bar bawah
 // kini hanya "← Home" + aksi kontekstual seksi). Pesan yang butuh respons
-// ditandai "Response Needed" (badge di bel Inbox + banner di Home).
+// ditandai "Perlu respons" (badge di bel Inbox + banner di Home).
 // CATATAN KEJUJURAN (kontrak E2E): game-career.spec.ts + game-integration.
 // spec.ts mengharuskan hub-continue DAN hub-go-to-match ADA bersamaan —
 // hub-continue harus memajukan tanggal walau ada pesan belum dijawab —
 // jadi tombol Continue tidak diubah fungsinya menjadi "buka inbox".
-// "Response Needed" disalurkan lewat bel Inbox + banner Home + seksi Inbox.
+// "Perlu respons" disalurkan lewat bel Inbox + banner Home + seksi Inbox.
 // Seksi yang belum dibangun di Gelombang 1 menampilkan status jujur +
 // tautan ke rute Phase 1–2 yang masih berfungsi — bukan tombol dekoratif.
 "use client";
@@ -28,7 +28,7 @@ import {
   upcomingFixtures,
   type SeasonFixture,
 } from "@/lib/game/fixtures";
-import type { Club, Player } from "@/lib/data/types";
+import type { Club, Player, PlayerAttributes, PositionCode } from "@/lib/data/types";
 import { getRecruitment, type CompletedTransfer, type CareerRecruitment } from "@/lib/game/career-store";
 import InboxPanel, { needsResponse } from "./InboxPanel";
 import RecruitmentHub from "./RecruitmentHub";
@@ -63,12 +63,114 @@ const SECTIONS: HubSection[] = [
   "Manager",
 ];
 
+/** Info jujur seksi yang versi game-first-nya belum dibangun (N13):
+ *  nama seksi + satu kalimat isinya — bukan "Segera Hadir" generik. */
+const SECTION_INFO: Record<
+  "Tactics" | "Development" | "Search",
+  { title: string; desc: string }
+> = {
+  Tactics: {
+    title: "Taktik",
+    desc: "Atur formasi, peran pemain, dan instruksi tim untuk laga berikutnya.",
+  },
+  Development: {
+    title: "Pengembangan",
+    desc: "Latihan dan pengembangan pemain untuk menaikkan kemampuan skuad.",
+  },
+  Search: {
+    title: "Cari Pemain",
+    desc: "Cari pemain dari database 2026/27 berdasarkan posisi, klub, atau rating.",
+  },
+};
+
 function formatEur(value: number): string {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency: "EUR",
     maximumFractionDigits: 0,
   }).format(Math.round(value));
+}
+
+/** Detail posisi ("CB", "ST", ...) → kode grup posisi. */
+function positionForDetail(detail: string): PositionCode {
+  const d = detail.trim().toUpperCase();
+  if (d === "GK") return "GK";
+  if (["CB", "LB", "RB", "LWB", "RWB", "SW"].includes(d)) return "DF";
+  if (["CDM", "CM", "CAM", "LM", "RM", "DM", "AM"].includes(d)) return "MF";
+  return "FW"; // ST, CF, LW, RW, SS + detail tak dikenal
+}
+
+/**
+ * Rekrutan → Player cadangan bila catatan lengkapnya tidak termuat
+ * (mis. pemain generated yang tidak ada di database). Atribut diisi dari
+ * overall (estimasi game); fitness 100 — rekrutan baru datang fit.
+ * Jalur utama tetap getPlayerById di CareerHubRoute — builder ini hanya
+ * pengaman supaya rekrutan tidak hilang dari hitungan skuad. Dipakai
+ * juga oleh CareerHubRoute untuk fallback yang sama.
+ */
+export function transferToPlayer(
+  t: CompletedTransfer,
+  clubId: string | null,
+  leagueId: string | null,
+): Player {
+  const ovr = Math.max(1, Math.min(99, t.overall));
+  const attributes: PlayerAttributes = {
+    passing: ovr,
+    shortPassing: ovr,
+    longPassing: ovr,
+    vision: ovr,
+    ballControl: ovr,
+    dribbling: ovr,
+    finishing: ovr,
+    firstTouch: ovr,
+    crossing: ovr,
+    heading: ovr,
+    tackling: ovr,
+    marking: ovr,
+    positioning: ovr,
+    shooting: ovr,
+    setPieces: ovr,
+    pace: ovr,
+    acceleration: ovr,
+    sprintSpeed: ovr,
+    stamina: ovr,
+    strength: ovr,
+    agility: ovr,
+    balance: ovr,
+    jumping: ovr,
+    naturalFitness: ovr,
+    leadership: ovr,
+    decisions: ovr,
+    concentration: ovr,
+    composure: ovr,
+    anticipation: ovr,
+    workRate: ovr,
+    teamwork: ovr,
+    determination: ovr,
+    aggression: ovr,
+    professionalism: ovr,
+  };
+  return {
+    id: t.playerId,
+    name: t.playerName,
+    clubId,
+    leagueId,
+    position: positionForDetail(t.playerDetail),
+    detail: t.playerDetail,
+    number: null,
+    nationality: t.playerNationality,
+    dob: null,
+    age: null,
+    overall: ovr,
+    potential: ovr,
+    attributes,
+    fitness: 100,
+    morale: 65,
+    sharpness: 65,
+    marketValue: t.fee,
+    salary: t.wage,
+    provenance: { source: "Database COACHLINE 2026/27", isSimulated: false },
+  };
 }
 
 export default function CareerHub({
@@ -82,6 +184,7 @@ export default function CareerHub({
   onOpen,
   onMarkAllRead,
   onGoToMatch,
+  advanceNote,
   onRecruitment,
   onFinalise,
 }: {
@@ -96,6 +199,8 @@ export default function CareerHub({
   onOpen: (messageId: string) => void;
   onMarkAllRead: () => void;
   onGoToMatch: () => void;
+  /** Ringkasan inline sesudah Continue (F1) — null bila belum ada. */
+  advanceNote?: string | null;
   /** Simpan patch rekrutmen (shortlist / negosiasi). */
   onRecruitment?: (patch: Partial<CareerRecruitment>) => void;
   /** Finalisasi transfer (potong anggaran + log + inbox). */
@@ -155,13 +260,33 @@ export default function CareerHub({
     ? table.findIndex((r) => r.clubId === game.clubId) + 1
     : 0;
 
-  const fitCount = squad.filter((p) => p.fitness >= 70).length;
-  const topPlayers = [...squad].sort((a, b) => b.overall - a.overall).slice(0, 5);
+  const rec = getRecruitment(game);
+  // Skuad efektif (Batch 4): skuad klub + rekrutan musim ini — sumbernya
+  // sama dengan effectiveSquad di RecruitmentHub (squad + rec.completed
+  // yang belum ada di squad, dicocokkan per id). Bila route sudah
+  // menggabungkan rekrutan ke prop squad, filter !inSquad mencegah ganda.
+  const effectiveSquad = useMemo(() => {
+    const inSquad = new Set(squad.map((p) => p.id));
+    const recruited = rec.completed
+      .filter((t) => !inSquad.has(t.playerId))
+      .map((t) =>
+        transferToPlayer(t, game.clubId, game.leagueIds[0] ?? null),
+      );
+    return [...squad, ...recruited];
+  }, [squad, rec.completed, game.clubId, game.leagueIds]);
+  const recruitedIds = useMemo(
+    () => new Set(rec.completed.map((t) => t.playerId)),
+    [rec.completed],
+  );
+
+  const fitCount = effectiveSquad.filter((p) => p.fitness >= 70).length;
+  const topPlayers = [...effectiveSquad]
+    .sort((a, b) => b.overall - a.overall)
+    .slice(0, 5);
   // Mekanik game (bukan data resmi): moral skuad mengubah performa efektif.
   // Moral 65 = netral; tiap 5 poin moral = ±1 OVR efektif. Moral berubah
   // lewat pilihan respons inbox — jadi keputusan inbox terasa di lapangan.
   const moraleModifier = Math.round((game.squadMorale - 65) / 5);
-  const rec = getRecruitment(game);
   const clubCrest = game.clubName ? crestColorsForClub(game.clubName) : null;
   const oppCrest = opponent ? crestColorsForClub(opponent.name) : null;
   const ownRow = table.find((r) => r.clubId === game.clubId);
@@ -195,17 +320,17 @@ export default function CareerHub({
             {formatGameDate(game.currentDate)} · Musim {game.season}
           </p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-start gap-2">
           <button
             type="button"
             className="cl-btn-ghost relative"
             onClick={() => setSection("Inbox")}
-            aria-label={`Inbox, ${unread} belum dibaca`}
+            aria-label={`Kotak Masuk, ${unread} belum dibaca`}
             data-testid="hub-inbox-bell"
           >
-            Inbox {unread > 0 && <span data-testid="hub-unread-badge">({unread})</span>}
+            Kotak Masuk {unread > 0 && <span data-testid="hub-unread-badge">({unread})</span>}
             {responseNeeded > 0 && (
-              <span className="cl-response-pill">Response Needed ({responseNeeded})</span>
+              <span className="cl-response-pill">Perlu respons ({responseNeeded})</span>
             )}
           </button>
           <button
@@ -214,26 +339,72 @@ export default function CareerHub({
             onClick={onAdvance}
             data-testid="hub-continue"
           >
-            Continue ▸
+            Lanjutkan ▸
           </button>
-          <button
-            type="button"
-            className="cl-btn-primary"
-            onClick={onGoToMatch}
-            disabled={!isMatchDay}
-            title={
-              isMatchDay
-                ? "Hari pertandingan — buka Play Center"
-                : matchDate
-                  ? `Bukan hari pertandingan. Laga berikutnya ${formatGameDate(matchDate)}.`
-                  : "Belum ada jadwal pertandingan."
-            }
-            data-testid="hub-go-to-match"
-          >
-            Go To Match
-          </button>
+          {/* Go To Match: label jujur (G1) + alasan nonaktif TERLIHAT.
+              Temuan live: tombol nonaktif tampil hijau seperti aktif —
+              .cl-btn-primary tidak punya aturan :disabled, jadi gaya
+              nonaktif di-inline di sini + keterangan di bawah tombol
+              (bukan hanya title hover). */}
+          <div className="flex flex-col items-end gap-1">
+            <button
+              type="button"
+              className="cl-btn-primary"
+              onClick={onGoToMatch}
+              disabled={!isMatchDay}
+              style={
+                isMatchDay
+                  ? undefined
+                  : {
+                      opacity: 1,
+                      background: "#2a3a32",
+                      color: "#e8f2ec",
+                      border: "1px solid var(--cl-line-strong)",
+                      boxShadow: "none",
+                      cursor: "not-allowed",
+                    }
+              }
+              title={
+                isMatchDay
+                  ? "Hari pertandingan — buka daftar laga karier"
+                  : matchDate
+                    ? `Bukan hari pertandingan. Laga berikutnya ${formatGameDate(matchDate)}.`
+                    : "Belum ada jadwal pertandingan."
+              }
+              data-testid="hub-go-to-match"
+            >
+              {isMatchDay ? "Mainkan Laga Hari Ini" : "Laga Berikutnya"}
+            </button>
+            {!isMatchDay && (
+              <p
+                className="max-w-[240px] text-right text-[11px] leading-tight text-[var(--cl-text-2)]"
+                data-testid="hub-go-to-match-note"
+              >
+                {!game.clubId
+                  ? "Pilih klub dulu untuk mendapatkan jadwal."
+                  : next && opponent
+                    ? `Laga berikutnya: ${formatGameDate(next.date)} — vs ${opponent.name}`
+                    : next
+                      ? `Laga berikutnya: ${formatGameDate(next.date)}`
+                      : seasonFixtures.length > 0
+                        ? "Musim selesai — tidak ada laga berikutnya."
+                        : "Jadwal belum tersedia — data liga tidak termuat."}
+              </p>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Ringkasan inline sesudah Continue (F1): apa yang berubah. */}
+      {advanceNote ? (
+        <p
+          role="status"
+          data-testid="hub-advance-note"
+          className="mt-3 rounded-lg border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2 text-sm"
+        >
+          {advanceNote}
+        </p>
+      ) : null}
 
       {/* Navigasi internal game — tab sekunder ala FM Portal. */}
       <nav aria-label="Navigasi karier" className="mt-3">
@@ -254,7 +425,7 @@ export default function CareerHub({
           {responseNeeded > 0 && (
             <div className="cl-response-banner" role="alert">
               <span>
-                <strong>Response Needed</strong> — {responseNeeded} pesan di
+                <strong>Perlu respons</strong> — {responseNeeded} pesan di
                 Inbox menunggu responsmu. Keputusanmu mengubah moral skuad,
                 kepercayaan dewan, dan suporter.
               </span>
@@ -282,6 +453,9 @@ export default function CareerHub({
                   <h2 className="truncate text-xl font-black">{game.clubName ?? "Tanpa Klub"}</h2>
                   <p className="text-sm text-[var(--cl-text-2)]">
                     {joinWithSpaces(game.leagueName ?? "—", "·", club?.stadium ?? "—")}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--cl-text-2)]">
+                    Lambang original COACHLINE — bukan lambang resmi klub
                   </p>
                   <p className="mt-1 text-sm">
                     Target dewan: <strong>{club?.boardTarget ?? "—"}</strong>
@@ -361,7 +535,7 @@ export default function CareerHub({
                           </span>
                           {needsResponse(m) && (
                             <span className="cl-career-tag mt-1" style={{ background: "rgba(231,84,158,0.2)", color: "#f472b6" }}>
-                              Response Needed
+                              Perlu respons
                             </span>
                           )}
                         </span>
@@ -451,7 +625,7 @@ export default function CareerHub({
                     </p>
                     {isMatchDay ? (
                       <p className="mt-2 font-bold text-[var(--cl-pitch-bright)]">
-                        Hari ini hari pertandingan — tekan Go To Match.
+                        Hari ini hari pertandingan — tekan Mainkan Laga Hari Ini.
                       </p>
                     ) : (
                       <p className="mt-2 text-sm text-[var(--cl-text-2)]">
@@ -471,10 +645,20 @@ export default function CareerHub({
                       </ul>
                     )}
                   </div>
-                ) : (
-                  <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+                ) : !game.clubId ? (
+                  <p className="mt-2 text-sm text-[var(--cl-text-2)]" data-testid="hub-empty-no-club">
                     Kamu belum terikat klub. Terima tawaran pekerjaan dari Inbox
                     untuk mendapatkan jadwal pertandingan.
+                  </p>
+                ) : seasonFixtures.length === 0 ? (
+                  <p className="mt-2 text-sm text-[var(--cl-text-2)]" data-testid="hub-empty-fixtures">
+                    Jadwal pertandingan tidak termuat — data liga belum
+                    lengkap atau gagal dibaca. Muat ulang halaman; bila
+                    tetap kosong, mulai karier baru.
+                  </p>
+                ) : (
+                  <p className="mt-2 text-sm text-[var(--cl-text-2)]" data-testid="hub-empty-season">
+                    Musim selesai — tidak ada lagi laga di jadwal musim ini.
                   </p>
                 )}
               </section>
@@ -592,9 +776,9 @@ export default function CareerHub({
                   </div>
                 </div>
                 <p className="mt-2 text-sm" data-testid="hub-availability">
-                  {squad.length === 0
+                  {effectiveSquad.length === 0
                     ? "Skuad belum dimuat."
-                    : `${fitCount} dari ${squad.length} pemain fit (fitness ≥ 70).`}
+                    : `${fitCount} dari ${effectiveSquad.length} pemain fit (fitness ≥ 70).`}
                 </p>
                 <p className="mt-1 text-sm" data-testid="hub-morale-effect">
                   Efek moral skuad ({game.squadMorale}/100):{" "}
@@ -695,12 +879,14 @@ export default function CareerHub({
       {section === "Squad" && (
         <div className="mt-3 cl-career-panel">
           <h2 className="text-lg font-black">Skuad — {game.clubName ?? "Tanpa Klub"}</h2>
-          {squad.length === 0 ? (
+          {effectiveSquad.length === 0 ? (
             <p className="mt-3 text-sm text-[var(--cl-text-2)]">Skuad belum dimuat atau klub belum dipilih.</p>
           ) : (
             <ul className="mt-3 grid gap-1 sm:grid-cols-2">
-              {[...squad].sort((a, b) => b.overall - a.overall).map((p) => (
-                <li key={p.id} className="flex items-center gap-2 rounded-lg border border-[var(--cl-line)] px-3 py-2 text-sm">
+              {[...effectiveSquad].sort((a, b) => b.overall - a.overall).map((p) => {
+                const recruited = recruitedIds.has(p.id);
+                return (
+                <li key={p.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${recruited ? "border-[var(--cl-pitch-bright)]" : "border-[var(--cl-line)]"}`}>
                   <PlayerSilhouette
                     name={p.name}
                     number={p.number ?? undefined}
@@ -710,22 +896,10 @@ export default function CareerHub({
                     size={36}
                   />
                   <span className="min-w-0 flex-1 truncate">{p.number ? `#${p.number} ` : ""}{p.name} <span className="text-[var(--cl-text-3)]">({p.detail} · {p.nationality})</span></span>
-                  <span className="font-bold">OVR {p.overall} → efektif {Math.max(1, Math.min(99, p.overall + moraleModifier))} · Fit {p.fitness}</span>
+                  <span className="font-bold">OVR {p.overall} → efektif {Math.max(1, Math.min(99, p.overall + moraleModifier))} · Fit {p.fitness}{recruited ? (<> · <span className="text-[var(--cl-pitch-bright)]">Direkrut</span></>) : null}</span>
                 </li>
-              ))}
-              {rec.completed.map((t) => (
-                <li key={t.playerId} className="flex items-center gap-2 rounded-lg border border-[var(--cl-pitch-bright)] px-3 py-2 text-sm">
-                  <PlayerSilhouette
-                    name={t.playerName}
-                    position={t.playerDetail}
-                    primary={clubCrest?.primary ?? "#22b45c"}
-                    secondary={clubCrest?.secondary ?? "#0b3d24"}
-                    size={36}
-                  />
-                  <span className="min-w-0 flex-1 truncate">{t.playerName} <span className="text-[var(--cl-text-3)]">({t.playerDetail} · {t.playerNationality})</span></span>
-                  <span className="font-bold">OVR {t.overall} · <span className="text-[var(--cl-pitch-bright)]">Direkrut</span></span>
-                </li>
-              ))}
+                );
+              })}
             </ul>
           )}
           <p className="mt-2 text-xs text-[var(--cl-text-3)]">
@@ -758,7 +932,7 @@ export default function CareerHub({
             <table className="mt-3 w-full text-sm">
               <thead>
                 <tr className="text-left text-[var(--cl-text-2)]">
-                  <th className="py-1">#</th><th>Klub</th><th>M</th><th>M</th><th>S</th><th>K</th><th>Poin</th>
+                  <th className="py-1">#</th><th>Klub</th><th title="Main">Main</th><th title="Menang">Mng</th><th title="Seri">S</th><th title="Kalah">K</th><th>Poin</th>
                 </tr>
               </thead>
               <tbody>
@@ -846,12 +1020,11 @@ export default function CareerHub({
 
       {(section === "Tactics" || section === "Development" || section === "Search") && (
         <div className="mt-3 cl-career-panel">
-          <h2 className="text-lg font-black">{section} — Segera Hadir di Shell Game</h2>
+          <h2 className="text-lg font-black">{SECTION_INFO[section].title}</h2>
           <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-            Layar {section} versi game-first belum dibangun di Gelombang 1
-            (tugas agen INTEGRATE-A / Gelombang 2). Fitur lamanya tetap
-            berfungsi lewat rute Phase 1–2 di bawah ini — tidak ada tombol
-            dekoratif di sini.
+            {SECTION_INFO[section].desc} Versi game-first layar ini belum
+            dibangun — fitur lamanya tetap berfungsi lewat rute Phase 1–2
+            di bawah ini, bukan tombol dekoratif.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {section === "Tactics" && <Link href="/tactics?shell=1" prefetch className="cl-btn-primary">Buka Editor Taktik (Phase 2)</Link>}

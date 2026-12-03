@@ -86,6 +86,17 @@ export interface Legend {
   overall: number;
   /** 1–2 kalimat ringkas (fakta umum, bukan statistik karangan). */
   bio: string;
+  /**
+   * Foto asli berlisensi (path lokal di public/legends, BUKAN hotlink).
+   * Hanya diisi bila foto terverifikasi lisensinya di Wikimedia Commons
+   * (domain publik / CC). Bila kosong, kartu memakai avatar prosedural
+   * (siluet) — JANGAN pernah pasang foto tanpa lisensi terverifikasi.
+   */
+  photoUrl?: string;
+  /** Kredit foto, mis. "Bryan Berlin / WikiPortraits — CC BY-SA 4.0". */
+  photoCredit?: string;
+  /** Lisensi foto, mis. "CC BY-SA 4.0" atau "Domain publik". */
+  photoLicense?: string;
   achievements: Achievement[];
   verification: VerificationStatus;
 }
