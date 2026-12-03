@@ -67,6 +67,10 @@ import StadiumBackdrop from "./StadiumBackdrop";
 import ModeSelector from "./ModeSelector";
 import ChallengeScreen from "./challenge/ChallengeScreen";
 import TrainingScreen from "./training/TrainingScreen";
+import "@/components/game/training/training.css";
+import "@/components/game/challenge/challenge.css";
+import PhotoBackdrop from "./PhotoBackdrop";
+import "@/components/game/photo-screen.css";
 import SettingsScreen from "./SettingsScreen";
 import LoadScreen from "./LoadScreen";
 import ProfileScreen from "./ProfileScreen";
@@ -385,13 +389,38 @@ export default function GameScreen() {
         // dynamics, talk to player. Dibangun dari TeamTalkModal +
         // lib/coach/tweaks; efeknya dicatat di log ruang ganti (lihat
         // layar untuk batasan jujur vs engine live).
-        return <DressingRoomScreen />;
+        // Latar foto (ITEM 2, 3 Des 2026): sama seperti rute
+        // /game/dressing-room — shell sebelumnya me-render layar
+        // langsung tanpa pembungkus PhotoBackdrop.
+        return (
+          <div className="cl-photo-screen">
+            <PhotoBackdrop
+              src="/modes/locker-room-empty.jpg"
+              credit="Foto: ubeyde oral / Pexels"
+            />
+            <div className="cl-photo-screen-content">
+              <DressingRoomScreen />
+            </div>
+          </div>
+        );
       case "quickplay":
         // F3: Quick Play NYATA di dalam shell (QUICKPLAY-WATCH).
         // START MATCH membuka match shell Phase 2 (/match/[id] atau
         // /match/direct/[id]) — matchday shell belum ada (dependensi
         // Gelombang 2/3), dicatat jujur di layar Quick Play.
-        return <QuickPlayScreen />;
+        // Latar foto (ITEM 2, 3 Des 2026): sama seperti rute
+        // /game/quickplay.
+        return (
+          <div className="cl-photo-screen">
+            <PhotoBackdrop
+              src="/modes/free-kick.jpg"
+              credit="Foto: Franco Monsalvo / Pexels"
+            />
+            <div className="cl-photo-screen-content">
+              <QuickPlayScreen />
+            </div>
+          </div>
+        );
       case "myclub":
         // F3 (INTEGRATE-A): My Club NYATA di dalam shell — wizard 10
         // langkah + Club Hub (bukan placeholder). Bila sudah ada klub
@@ -402,9 +431,33 @@ export default function GameScreen() {
         // 3D + Hub (latihan, transfer, timnas).
         return <GamePlayerCareerRoute />;
       case "challenge":
-        return <ChallengeScreen />;
+        // Latar foto (ITEM 2, 3 Des 2026): sama seperti rute
+        // /game/challenge.
+        return (
+          <div className="cl-photo-screen">
+            <PhotoBackdrop
+              src="/modes/trophy-team.jpg"
+              credit="Foto: Anastasia Shuraeva / Pexels"
+            />
+            <div className="cl-photo-screen-content">
+              <ChallengeScreen />
+            </div>
+          </div>
+        );
       case "training":
-        return <TrainingScreen />;
+        // Latar foto (ITEM 2, 3 Des 2026): sama seperti rute
+        // /game/training.
+        return (
+          <div className="cl-photo-screen">
+            <PhotoBackdrop
+              src="/modes/training-team.jpg"
+              credit="Foto: Franco Monsalvo / Pexels"
+            />
+            <div className="cl-photo-screen-content">
+              <TrainingScreen />
+            </div>
+          </div>
+        );
       case "watch":
         // F3 (INTEGRATE-A): Watch Match NYATA di dalam shell — replay +
         // highlights + statistik dari laga tersimpan (bila belum ada laga,
@@ -415,7 +468,19 @@ export default function GameScreen() {
         // lokal + Private Room. Vs pemain nyata tetap jujur "Segera
         // Hadir — Butuh Server" DI DALAM layar ini (tanpa server nyata
         // tidak ada matchmaking palsu).
-        return <OnlineScreen />;
+        // Latar foto (ITEM 2, 3 Des 2026): sama seperti rute
+        // /game/online.
+        return (
+          <div className="cl-photo-screen">
+            <PhotoBackdrop
+              src="/modes/fans-stadium.jpg"
+              credit="Foto: Sami TÜRK / Pexels"
+            />
+            <div className="cl-photo-screen-content">
+              <OnlineScreen />
+            </div>
+          </div>
+        );
       case "legends":
         // F3 (INTEGRATE-A): Legends Collection NYATA di dalam shell —
         // 63 legenda + 10 skuad historis + Classic Match playable.

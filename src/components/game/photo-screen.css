@@ -4,10 +4,12 @@
    - .cl-photo-screen: pembungkus relatif; PhotoBackdrop (absolute,
      inset 0) mengisi seluruh tinggi layar.
    - .cl-photo-screen-content: konten layar di atas foto (z-index 1).
-   - Aturan latar transparan di bawah ini HANYA berlaku bila layar
-     dirender di dalam .cl-photo-screen (rute /game/*) — bila layar
-     yang sama dirender di dalam shell game (GameScreen), gradasi
-     lamanya tetap dipakai karena pembungkus ini tidak ada.
+   - Aturan latar transparan di bawah ini berlaku di mana pun layar
+     dirender di dalam .cl-photo-screen — rute /game/* maupun shell
+     game (GameScreen membungkus case training/online/challenge/
+     dressing-room/quickplay dengan pembungkus yang sama sejak
+     ITEM 2, 3 Des 2026; sebelumnya shell me-render layar langsung
+     tanpa pembungkus sehingga gradasi lamanya tetap dipakai).
    - Tidak ada logika yang diubah di sini, hanya latar. */
 
 .cl-photo-screen {
