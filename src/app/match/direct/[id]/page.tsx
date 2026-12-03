@@ -139,6 +139,11 @@ export default function DirectMatchPage() {
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
   const [resultSaved, setResultSaved] = useState(false);
+  // Kontrak dengan agen B2 (sama seperti layar laga Coach Mode):
+  // dibuka dari Career Hub dengan `?return=hub` — tombol kembali di
+  // layar hasil mengarah ke hub.
+  const [returnToHub, setReturnToHub] = useState(false);
+  const [hubShell, setHubShell] = useState(false);
   const [controlledId, setControlledId] = useState<string | null>(null);
   const [numbers, setNumbers] = useState<Map<string, number | null>>(
     new Map(),
@@ -177,6 +182,15 @@ export default function DirectMatchPage() {
     () => (config ? opponentTactics(config.away.clubId) : null),
     [config],
   );
+  // Kontrak B2: baca `return`/`shell` dari URL. Dibaca dari
+  // window.location (bukan useSearchParams) supaya tidak butuh Suspense
+  // boundary saat prerender.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setReturnToHub(q.get("return") === "hub");
+    setHubShell(q.get("shell") === "1");
+  }, []);
+
   useEffect(() => {
     if (!opponent || opponentAiRef.current) return;
     opponentAiRef.current = {
@@ -988,20 +1002,37 @@ export default function DirectMatchPage() {
       {isFinished && (
         <div className="mt-4 rounded-2xl border border-pitch-500 bg-pitch-600/10 p-4">
           <p className="font-bold">
-            Full-time: {formatFixture(config.home.name, config.away.name)}{" "}
+            Pertandingan selesai: {formatFixture(config.home.name, config.away.name)}{" "}
             {score[0]} – {score[1]}
           </p>
           <p className="mt-1 text-sm text-zinc-400">
             {resultSaved
-              ? "Hasil tersimpan dengan ID pertandingan ini (satu matchId = satu hasil)."
+              ? "Hasil sudah tersimpan dan tidak bisa dimainkan ulang."
               : "Hasil sedang disimpan…"}
           </p>
-          <Link
-            href="/play"
-            className="mt-3 inline-block rounded-xl bg-pitch-600 px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            Kembali ke Play Center →
-          </Link>
+          {resultSaved && (
+            <p className="mt-1 text-sm text-zinc-300">
+              Hasil tercatat di riwayat pertandingan.
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {returnToHub && (
+              <Link
+                href={hubShell ? "/game/career/hub?shell=1" : "/game/career/hub"}
+                className="inline-block rounded-xl bg-pitch-600 px-5 py-2.5 text-sm font-semibold text-white"
+              >
+                Kembali ke Career Hub →
+              </Link>
+            )}
+            <Link
+              href="/play"
+              className={`inline-block rounded-xl px-5 py-2.5 text-sm font-semibold text-white ${
+                returnToHub ? "bg-night-700" : "bg-pitch-600"
+              }`}
+            >
+              Kembali ke Play Center →
+            </Link>
+          </div>
         </div>
       )}
 

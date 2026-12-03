@@ -11,6 +11,7 @@
 // daftar "Direkrut musim ini" + Skuad (tag "Direkrut"), bukan di database.
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { getClubs, loadPlayersIndex } from "@/lib/data/loader";
 import type { Club, Player, PlayerSummary } from "@/lib/data/types";
@@ -113,12 +114,28 @@ export default function RecruitmentHub({
     return map;
   }, [index]);
 
+  // Skuad efektif: skuad klub + pemain yang sudah direkrut musim ini
+  // (diambil dari database via index) — rekrutan ikut dihitung di
+  // Recruitment Focuses, bukan hanya di daftar "Direkrut musim ini".
+  const effectiveSquad = useMemo(() => {
+    const inSquad = new Set(squad.map((p) => p.id));
+    const recruited = rec.completed
+      .map((t) => playersById.get(t.playerId))
+      .filter(
+        (p): p is PlayerSummary => p !== undefined && !inSquad.has(p.id),
+      );
+    return [
+      ...squad.map((p) => ({ position: p.position, overall: p.overall })),
+      ...recruited.map((p) => ({ position: p.position, overall: p.overall })),
+    ];
+  }, [squad, rec.completed, playersById]);
+
   // Fokus rekrutmen: 3 grup posisi terlemah di skuad (rata-rata OVR nyata).
   const focuses = useMemo(() => {
     const groups: FocusGroup[] = ["GK", "DF", "MF", "FW"];
     return groups
       .map((g) => {
-        const members = squad.filter((p) => p.position === g);
+        const members = effectiveSquad.filter((p) => p.position === g);
         const avg =
           members.length > 0
             ? members.reduce((s, p) => s + p.overall, 0) / members.length
@@ -127,7 +144,7 @@ export default function RecruitmentHub({
       })
       .sort((a, b) => a.avg - b.avg)
       .slice(0, 3);
-  }, [squad]);
+  }, [effectiveSquad]);
 
   // Rekomendasi: pemain luar klub, harga estimasi dalam jangkauan anggaran.
   const recommendations = useMemo(() => {
@@ -184,6 +201,19 @@ export default function RecruitmentHub({
   const activeNegotiation = activePlayer
     ? rec.negotiations.find((n) => n.playerId === activePlayer.id) ?? null
     : null;
+
+  // Validasi finalisasi (fee + gaji) — dihitung di sini supaya tombol
+  // dan pesan error selalu konsisten. UI menolak sebelum sampai ke store;
+  // finaliseTransfer di store juga menolak keras (throw) bila anggaran
+  // terlampaui, jadi tidak ada lagi clamp diam-diam ke 0.
+  const finalFee = activeNegotiation
+    ? (activeNegotiation.lastOffer ?? activeNegotiation.askingPrice)
+    : 0;
+  const finalWage = activePlayer
+    ? (contractWage ?? activePlayer.salary)
+    : 0;
+  const feeTooHigh = finalFee > game.transferBudget;
+  const wageTooHigh = finalWage > game.wageBudget;
 
   function upsertNegotiation(next: CareerNegotiation) {
     const others = rec.negotiations.filter((n) => n.playerId !== next.playerId);
@@ -390,7 +420,8 @@ export default function RecruitmentHub({
           </ul>
           <p className="mt-2 text-xs text-[var(--cl-text-2)]">
             Dihitung dari rata-rata OVR skuadmu per posisi — posisi terlemah
-            jadi prioritas rekrutmen.
+            jadi prioritas rekrutmen. Pemain yang direkrut musim ini ikut
+            dihitung.
           </p>
         </section>
         <section className="cl-career-panel">
@@ -423,7 +454,7 @@ export default function RecruitmentHub({
               <p className="mt-2 text-sm text-[var(--cl-text-2)]">
                 Tidak ada rekomendasi dalam jangkauan anggaranmu saat ini.
                 Naikkan anggaran (naik kesulitan tidak menambah anggaran —
-                reputasi klub yang menentukan) atau jual pemain.
+                reputasi klub yang menentukan).
               </p>
             ) : (
               <ul className="mt-2 grid gap-2">{recommendations.map(playerRow)}</ul>
@@ -437,6 +468,10 @@ export default function RecruitmentHub({
             </p>
             {!index ? (
               <p className="mt-2 text-sm text-[var(--cl-text-2)]">Memuat…</p>
+            ) : agentOffers.length === 0 ? (
+              <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+                Tidak ada tawaran agen dalam jangkauan anggaranmu saat ini.
+              </p>
             ) : (
               <ul className="mt-2 grid gap-2">{agentOffers.map(playerRow)}</ul>
             )}
@@ -564,7 +599,7 @@ export default function RecruitmentHub({
                     <button
                       type="button"
                       className="cl-btn-primary mt-3 w-full justify-center"
-                      disabled={(activeNegotiation.lastOffer ?? 0) > game.transferBudget}
+                      disabled={feeTooHigh || wageTooHigh}
                       onClick={() =>
                         onFinalise({
                           playerId: activePlayer.id,
@@ -579,21 +614,44 @@ export default function RecruitmentHub({
                       }
                       data-testid="finalise-deal"
                     >
-                      Finalise Deal — {formatEur(activeNegotiation.lastOffer ?? activeNegotiation.askingPrice)}
+                      Selesaikan transfer — {formatEur(activeNegotiation.lastOffer ?? activeNegotiation.askingPrice)}
                     </button>
-                    {(activeNegotiation.lastOffer ?? 0) > game.transferBudget && (
+                    <p className="mt-2 text-xs text-[var(--cl-text-2)]">
+                      Menyelesaikan transfer memotong anggaran transfer sebesar{" "}
+                      {formatEur(finalFee)} dan gaji {formatEur(finalWage)}/tahun
+                      dari anggaran gaji ({formatEur(game.wageBudget)} tersisa).
+                      {` ${activePlayer.name} langsung bergabung dengan ${club?.name ?? game.clubName ?? "klubmu"}.`}
+                    </p>
+                    {feeTooHigh && (
                       <p className="mt-2 text-sm text-red-300">
                         Anggaran transfermu tidak cukup untuk biaya ini.
+                      </p>
+                    )}
+                    {wageTooHigh && (
+                      <p className="mt-2 text-sm text-red-300">
+                        Gaji {formatEur(finalWage)}/tahun melebihi anggaran gaji
+                        tersisa ({formatEur(game.wageBudget)}). Pilih gaji lebih
+                        rendah di atas, atau batalkan transfer ini.
                       </p>
                     )}
                   </div>
                 )}
                 {activeNegotiation.stage === "selesai" && (
-                  <p className="mt-3 rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] p-3 text-sm font-semibold">
-                    Deal selesai — {activePlayer.name} resmi direkrut
-                    {activeNegotiation.finalFee !== undefined ? ` (${formatEur(activeNegotiation.finalFee)})` : ""}.
-                    Lihat daftar &quot;Direkrut musim ini&quot; di atas.
-                  </p>
+                  <div className="mt-3 rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] p-3">
+                    <p className="text-sm font-semibold">
+                      Transfer selesai: {activePlayer.name} bergabung dengan{" "}
+                      {club?.name ?? game.clubName ?? "klubmu"} seharga{" "}
+                      {formatEur(activeNegotiation.finalFee ?? activeNegotiation.lastOffer ?? activeNegotiation.askingPrice)}.
+                    </p>
+                    <p className="mt-2 flex flex-wrap gap-4 text-sm">
+                      <Link href="/squad?shell=1" className="font-bold underline">
+                        Lihat skuad →
+                      </Link>
+                      <Link href="/game/career/hub" className="font-bold underline">
+                        Lihat log transfer →
+                      </Link>
+                    </p>
+                  </div>
                 )}
                 {activeNegotiation.stage === "gagal" && (
                   <div className="mt-3">

@@ -9,10 +9,43 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { CareerGame, InboxCategory, InboxMessage } from "@/lib/game/career-store";
+import type {
+  CareerGame,
+  InboxCategory,
+  InboxChoiceEffect,
+  InboxMessage,
+} from "@/lib/game/career-store";
 import { formatGameDate } from "@/lib/game/career-store";
 import { GameTabs } from "@/components/game/ui-kit";
 import { INBOX_SENDERS, TOPIC_COLORS } from "@/components/game/career/club-visual";
+
+const EFFECT_LABELS: Record<keyof InboxChoiceEffect, string> = {
+  squadMorale: "Moral skuad",
+  boardConfidence: "Kepercayaan dewan",
+  supporterConfidence: "Kepercayaan suporter",
+  transferBudget: "Anggaran transfer",
+};
+
+function formatEffectValue(key: keyof InboxChoiceEffect, value: number): string {
+  if (key === "transferBudget") {
+    const sign = value > 0 ? "+" : "-";
+    return `${sign}€${Math.abs(value).toLocaleString("id-ID")}`;
+  }
+  return value > 0 ? `+${value}` : `${value}`;
+}
+
+/** Ringkasan efek pilihan — ditampilkan SEBELUM memilih (preview) dan
+ * sesudah memilih (ringkasan hasil). */
+function describeEffects(effects: InboxChoiceEffect): string {
+  const parts = (Object.keys(EFFECT_LABELS) as (keyof InboxChoiceEffect)[])
+    .map((k) => {
+      const v = effects[k];
+      if (v === undefined || v === 0) return null;
+      return `${EFFECT_LABELS[k]} ${formatEffectValue(k, v)}`;
+    })
+    .filter((p): p is string => p !== null);
+  return parts.length > 0 ? parts.join(" · ") : "Tidak ada efek langsung";
+}
 
 const CATEGORIES: ("Semua" | InboxCategory)[] = [
   "Semua",
@@ -65,6 +98,11 @@ export default function InboxPanel({
   const selectedIndex = selected
     ? filtered.findIndex((m) => m.id === selected.id)
     : -1;
+  // Pilihan yang sudah diambil pada pesan terpilih (untuk ringkasan
+  // efek sesudah memilih — F5).
+  const resolvedChoice = selected
+    ? selected.choices?.find((c) => c.id === selected.resolvedChoiceId) ?? null
+    : null;
 
   function openMessage(m: InboxMessage) {
     setSelectedId(m.id);
@@ -246,7 +284,10 @@ export default function InboxPanel({
                         onClick={() => onChoose(selected.id, c.id)}
                         data-testid={`inbox-choice-${c.id}`}
                       >
-                        {c.label}
+                        <span className="block font-bold">{c.label}</span>
+                        <span className="mt-0.5 block text-xs font-normal text-[var(--cl-text-2)]">
+                          Efek: {describeEffects(c.effects)}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -258,6 +299,11 @@ export default function InboxPanel({
                     Responsmu
                   </p>
                   <p className="mt-1 text-sm font-semibold">{selected.resolvedText}</p>
+                  {resolvedChoice && (
+                    <p className="mt-2 text-xs text-[var(--cl-text-2)]">
+                      Efek: {describeEffects(resolvedChoice.effects)}
+                    </p>
+                  )}
                 </div>
               )}
               <div className="mt-5 flex justify-between gap-2 border-t border-[var(--cl-line)] pt-3">
@@ -266,6 +312,11 @@ export default function InboxPanel({
                   className="cl-btn-ghost"
                   onClick={() => stepMessage(-1)}
                   disabled={filtered.length <= 1}
+                  title={
+                    filtered.length <= 1
+                      ? "Tidak ada berita lain untuk filter ini"
+                      : "Buka berita sebelumnya"
+                  }
                   data-testid="inbox-prev"
                 >
                   ← Sebelumnya
@@ -275,6 +326,11 @@ export default function InboxPanel({
                   className="cl-btn-ghost"
                   onClick={() => stepMessage(1)}
                   disabled={filtered.length <= 1}
+                  title={
+                    filtered.length <= 1
+                      ? "Tidak ada berita lain untuk filter ini"
+                      : "Buka berita berikutnya"
+                  }
                   data-testid="inbox-next"
                 >
                   Berikutnya →
