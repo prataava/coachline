@@ -168,6 +168,17 @@ export default function ScoutPage() {
           Tim kandang dan tim tandang tidak boleh sama.
         </p>
       )}
+      {!canScout && homeId !== awayId && (
+        <p className="mt-3 text-sm text-amber-300">
+          Pilih klub kandang dan klub lawan dulu untuk membuat laporan.
+        </p>
+      )}
+      {!loadError && (homeClubs.length === 0 || awayClubs.length === 0) && (
+        <p className="mt-3 text-sm text-zinc-400">
+          Daftar klub masih dimuat — tunggu sebentar, atau muat ulang halaman
+          bila daftar tak kunjung muncul.
+        </p>
+      )}
       {error && (
         <p className="mt-4 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {error}

@@ -50,6 +50,11 @@ export function GameStepper({
                 data-active={active}
                 data-done={done}
                 disabled={!canJump}
+                title={
+                  !canJump
+                    ? "Langkah ini terkunci — selesaikan langkah saat ini dulu."
+                    : undefined
+                }
                 onClick={() => onJump?.(i)}
                 aria-current={active ? "step" : undefined}
                 aria-label={`Langkah ${i + 1}: ${label}${done ? " (selesai)" : ""}${active ? " (saat ini)" : ""}`}
@@ -64,6 +69,12 @@ export function GameStepper({
       <p className="mt-1 text-xs font-semibold text-[var(--cl-text-2,#a7b8ad)]">
         Langkah {current + 1} dari {total}: {steps[current] ?? "—"}
       </p>
+      {steps.some((_, i) => !(visited.includes(i) || i < current)) && (
+        <p className="mt-1 text-xs text-[var(--cl-text-2,#a7b8ad)]">
+          Langkah yang belum dikunjungi terkunci — selesaikan langkah saat ini
+          untuk membukanya.
+        </p>
+      )}
     </div>
   );
 }

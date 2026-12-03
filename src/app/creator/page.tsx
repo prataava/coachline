@@ -245,6 +245,11 @@ export default function CreatorPage() {
               <button
                 type="button"
                 disabled={!canJump}
+                title={
+                  !canJump
+                    ? "Langkah ini terkunci — selesaikan langkah saat ini dulu."
+                    : undefined
+                }
                 onClick={() => goTo(i)}
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition ${
                   active
@@ -270,6 +275,12 @@ export default function CreatorPage() {
           );
         })}
       </ol>
+      {STEP_LABELS.some((_, i) => !(visited.includes(i) || i < step)) && (
+        <p className="mt-2 text-xs text-[var(--cl-text-2)]">
+          Langkah yang belum dikunjungi terkunci — selesaikan langkah saat ini
+          untuk membukanya.
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="mt-4 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm text-red-300">

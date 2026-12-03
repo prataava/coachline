@@ -104,6 +104,13 @@ export default function ControlsSettingsPage() {
 
       <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-5">
         <h2 className="text-lg font-bold">Keyboard</h2>
+        {capturing !== null && (
+          <p className="mt-2 text-sm font-semibold text-amber-300" role="status">
+            Mengubah {CONTROL_ACTIONS.find((a) => a.id === capturing)?.label}:
+            tekan tombol baru, atau Esc untuk batal. Tombol “Ubah” lain
+            nonaktif sampai selesai.
+          </p>
+        )}
         <ul className="mt-4 space-y-2">
           {CONTROL_ACTIONS.map((a) => (
             <li
@@ -125,6 +132,11 @@ export default function ControlsSettingsPage() {
                   type="button"
                   onClick={() => setCapturing(a.id)}
                   disabled={capturing !== null}
+                  title={
+                    capturing !== null && capturing !== a.id
+                      ? `Tombol "Ubah" nonaktif — sedang mengubah ${CONTROL_ACTIONS.find((x) => x.id === capturing)?.label}.`
+                      : undefined
+                  }
                   data-testid={`remap-${a.id}`}
                   className="rounded-lg bg-night-700 px-3 py-1.5 text-sm font-semibold hover:bg-night-600 disabled:opacity-40"
                 >
