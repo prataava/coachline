@@ -30,7 +30,19 @@ export default function PlayerCard({ player, club, condition, actions }: PlayerC
   const flag = nationalityCode(player.nationality);
   return (
     <article className="rounded-xl border border-night-600 bg-night-800 p-4 transition hover:-translate-y-0.5 hover:border-pitch-500">
-      <Link href={`/players/${encodeURIComponent(player.id)}`} className="block">
+      {/* SATU klik di mana pun pada kartu langsung membuka profil:
+          dulu hanya blok atas (avatar + nama) yang berupa Link, jadi klik
+          pada bar kondisi / footer sumber tidak menavigasi apa-apa dan
+          hanya menampilkan bingkai hijau hover — terasa seperti kartu
+          "terseleksi". Tidak ada mode pilih/banding di halaman ini, jadi
+          seluruh isi kartu kini menjadi Link. `actions` (bila ada)
+          sengaja tetap DI LUAR Link supaya tidak ada elemen interaktif
+          bersarang di dalam <a>. */}
+      <Link
+        href={`/players/${encodeURIComponent(player.id)}`}
+        className="block"
+        aria-label={`Buka profil ${player.name}`}
+      >
         <div className="flex items-start gap-3">
           <PlayerAvatar name={player.name} position={player.position} size={56} playerId={player.id} number={player.number ?? undefined} />
           <div className="min-w-0 flex-1">
@@ -69,41 +81,41 @@ export default function PlayerCard({ player, club, condition, actions }: PlayerC
             </p>
           </div>
         </div>
-      </Link>
 
-      {condition && (
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          {(
-            [
-              ["Kebugaran", condition.fitness],
-              ["Moral", condition.morale],
-              ["Ketajaman", condition.sharpness],
-            ] as const
-          ).map(([label, value]) => (
-            <div key={label} className="rounded-lg bg-night-700 px-2 py-1.5">
-              <p className="text-[11px] text-zinc-400">{label}</p>
-              <p className="text-sm font-bold tabular-nums text-white">{value}</p>
-              <div className="b2-minibar mt-1" style={{ width: "100%" }} data-tone={value >= 70 ? "good" : value >= 45 ? "warn" : "bad"}>
-                <span style={{ width: `${value}%` }} />
+        {condition && (
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            {(
+              [
+                ["Kebugaran", condition.fitness],
+                ["Moral", condition.morale],
+                ["Ketajaman", condition.sharpness],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="rounded-lg bg-night-700 px-2 py-1.5">
+                <p className="text-[11px] text-zinc-400">{label}</p>
+                <p className="text-sm font-bold tabular-nums text-white">{value}</p>
+                <div className="b2-minibar mt-1" style={{ width: "100%" }} data-tone={value >= 70 ? "good" : value >= 45 ? "warn" : "bad"}>
+                  <span style={{ width: `${value}%` }} />
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-night-600 pt-2">
-        {simulated && (
-          <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-400">
-            SIMULASI — data belum terverifikasi
-          </span>
+            ))}
+          </div>
         )}
-        <span className="text-[11px] leading-snug text-zinc-500" title={player.provenance.source}>
-          Sumber: {player.provenance.source.length > 60
-            ? `${player.provenance.source.slice(0, 60)}…`
-            : player.provenance.source}{" "}
-          · diverifikasi {formatDateId(player.provenance.asOf)}
-        </span>
-      </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-night-600 pt-2">
+          {simulated && (
+            <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-400">
+              SIMULASI — data belum terverifikasi
+            </span>
+          )}
+          <span className="text-[11px] leading-snug text-zinc-500" title={player.provenance.source}>
+            Sumber: {player.provenance.source.length > 60
+              ? `${player.provenance.source.slice(0, 60)}…`
+              : player.provenance.source}{" "}
+            · diverifikasi {formatDateId(player.provenance.asOf)}
+          </span>
+        </div>
+      </Link>
 
       {actions && <div className="mt-3">{actions}</div>}
     </article>

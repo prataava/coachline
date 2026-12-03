@@ -8,6 +8,7 @@
 "use client";
 import "@/components/game/b2/b2.css";
 
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -198,7 +199,7 @@ const SUB_TABS = [
   { id: "history", label: "Riwayat" },
 ];
 
-export default function PlayerDetailPage() {
+function PlayerDetailPageInner() {
   const params = useParams();
   const id = typeof params.id === "string" ? decodeURIComponent(params.id) : "";
 
@@ -209,6 +210,15 @@ export default function PlayerDetailPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState("profile");
   const [possession, setPossession] = useState("in");
+  // Dukungan shell (cermin kontrak B2 di match/[id]): bila profil dibuka
+  // dari shell (?shell=1), tautan kembali mempertahankan ?shell=1 supaya
+  // tidak keluar dari shell (Nav website muncul lagi). Dibaca dari
+  // window.location supaya tidak butuh Suspense boundary saat prerender.
+  const [inShell, setInShell] = useState(false);
+  useEffect(() => {
+    setInShell(new URLSearchParams(window.location.search).get("shell") === "1");
+  }, []);
+  const shellSuffix = inShell ? "?shell=1" : "";
   // Batch 7: profil game-first — karier game aktif dulu (via konversi
   // game→legacy), fallback karier klasik. Dulu hanya loadCareer() sehingga
   // karier game-only tidak dikenali (badge Starter/Reserve + data latihan
@@ -294,7 +304,7 @@ export default function PlayerDetailPage() {
         <h1 className="b2-title mt-2">Profil Gagal Dimuat</h1>
         <p className="b2-sub">{loadError}</p>
         <div className="mt-6">
-          <Link href="/players" className="cl-btn-primary">
+          <Link href={`/players${shellSuffix}`} className="cl-btn-primary">
             Kembali ke Database Pemain
           </Link>
         </div>
@@ -318,10 +328,10 @@ export default function PlayerDetailPage() {
           Kemungkinan penyebabnya: tautan sudah kedaluwarsa, ID salah ketik, atau pemain tersebut belum masuk dalam 13 liga terverifikasi musim 2026/27. Database ini hanya berisi pemain yang sudah diriset dan terverifikasi — pemain yang belum terverifikasi tidak ditampilkan.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/players" className="cl-btn-primary">
+          <Link href={`/players${shellSuffix}`} className="cl-btn-primary">
             Kembali ke Database Pemain
           </Link>
-          <Link href="/squad" className="cl-btn-ghost">
+          <Link href={`/squad${shellSuffix}`} className="cl-btn-ghost">
             Lihat Skuad Saya
           </Link>
         </div>
@@ -394,7 +404,7 @@ export default function PlayerDetailPage() {
 
   return (
     <main className="b2-wrap">
-      <Link href="/players" className="text-sm font-semibold text-[var(--cl-pitch-bright)] hover:text-[var(--cl-pitch-bright)]">
+      <Link href={`/players${shellSuffix}`} className="text-sm font-semibold text-[var(--cl-pitch-bright)] hover:text-[var(--cl-pitch-bright)]">
         ← Kembali ke Database Pemain
       </Link>
 
@@ -812,5 +822,17 @@ export default function PlayerDetailPage() {
         </p>
       </section>
     </main>
+  );
+}
+
+// Dukungan shell minimal (cermin pola /squad dan /players): halaman
+// profil dibungkus GameLegacyWrapper supaya, bila dibuka dari shell
+// (?shell=1), tampil bar "Back to Title" yang sama seperti rute legacy
+// lain — bukan halaman telanjang tanpa jalan kembali ke shell.
+export default function PlayerDetailPage() {
+  return (
+    <GameLegacyWrapper title="Profil Pemain">
+      <PlayerDetailPageInner />
+    </GameLegacyWrapper>
   );
 }

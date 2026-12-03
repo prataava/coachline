@@ -19,6 +19,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import CoachAvatar from "@/components/CoachAvatar";
+import PlayerAvatar from "@/components/PlayerAvatar";
 import type { CareerGame } from "@/lib/game/career-store";
 import { formatGameDate } from "@/lib/game/career-store";
 import { formatFixture, formatLeaguePosition, joinWithSpaces } from "@/lib/game/format";
@@ -36,7 +37,7 @@ import { getRecruitment, type CompletedTransfer, type CareerRecruitment } from "
 import InboxPanel, { needsResponse } from "./InboxPanel";
 import RecruitmentHub from "./RecruitmentHub";
 import { GameGauge, GameTabs } from "@/components/game/ui-kit";
-import { ClubCrest, FlagChip, PlayerSilhouette } from "@/components/game/identity";
+import { ClubCrest, FlagChip } from "@/components/game/identity";
 import { INBOX_SENDERS, TOPIC_COLORS, countryCodeFor, crestColorsForClub, STADIUM_PHOTO_GENERIC, stadiumPhotoForClub } from "@/components/game/career/club-visual";
 
 /** Foto stadion kandang di strip identitas hub — bila file foto spesifik
@@ -639,14 +640,20 @@ export default function CareerHub({
                 <h2 className="text-sm font-black uppercase tracking-wide text-[var(--cl-text-2)]">Berita Klub Terbaru</h2>
                 {game.inbox.length > 0 && topPlayers.length > 0 && (
                   <div className="cl-news-feature mt-2">
-                    <PlayerSilhouette
-                      name={topPlayers[0].name}
-                      number={topPlayers[0].number ?? undefined}
-                      position={topPlayers[0].detail}
-                      primary={clubCrest?.primary ?? "#22b45c"}
-                      secondary={clubCrest?.secondary ?? "#0b3d24"}
-                      size={120}
-                    />
+                    <Link
+                      href={`/players/${encodeURIComponent(topPlayers[0].id)}?shell=1`}
+                      className="inline-block"
+                      title={`Buka profil ${topPlayers[0].name}`}
+                      aria-label={`Buka profil ${topPlayers[0].name}`}
+                    >
+                      <PlayerAvatar
+                        name={topPlayers[0].name}
+                        playerId={topPlayers[0].id}
+                        position={positionForDetail(topPlayers[0].detail)}
+                        number={topPlayers[0].number ?? undefined}
+                        size={120}
+                      />
+                    </Link>
                     <p className="mt-2 text-sm font-bold">{game.inbox[0].title}</p>
                     <p className="text-xs text-[var(--cl-text-2)]">
                       {joinWithSpaces(game.inbox[0].category, "·", formatGameDate(game.inbox[0].date))}
@@ -773,20 +780,26 @@ export default function CareerHub({
                 ) : (
                   <ul className="mt-2 grid gap-2">
                     {topPlayers.map((p) => (
-                      <li key={p.id} className="flex items-center gap-2 text-sm">
-                        <PlayerSilhouette
-                          name={p.name}
-                          number={p.number ?? undefined}
-                          position={p.detail}
-                          primary={clubCrest?.primary ?? "#22b45c"}
-                          secondary={clubCrest?.secondary ?? "#0b3d24"}
-                          size={40}
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {p.name}{" "}
-                          <span className="text-[var(--cl-text-3)]">({p.detail})</span>
-                        </span>
-                        <span className="font-bold">OVR {p.overall} → efektif {Math.max(1, Math.min(99, p.overall + moraleModifier))}</span>
+                      <li key={p.id} className="text-sm">
+                        <Link
+                          href={`/players/${encodeURIComponent(p.id)}?shell=1`}
+                          className="flex items-center gap-2"
+                          title={`Buka profil ${p.name}`}
+                          aria-label={`Buka profil ${p.name}`}
+                        >
+                          <PlayerAvatar
+                            name={p.name}
+                            playerId={p.id}
+                            position={positionForDetail(p.detail)}
+                            number={p.number ?? undefined}
+                            size={40}
+                          />
+                          <span className="min-w-0 flex-1 truncate">
+                            {p.name}{" "}
+                            <span className="text-[var(--cl-text-3)]">({p.detail})</span>
+                          </span>
+                          <span className="font-bold">OVR {p.overall} → efektif {Math.max(1, Math.min(99, p.overall + moraleModifier))}</span>
+                        </Link>
                       </li>
                     ))}
                   </ul>
@@ -951,17 +964,23 @@ export default function CareerHub({
               {[...effectiveSquad].sort((a, b) => b.overall - a.overall).map((p) => {
                 const recruited = recruitedIds.has(p.id);
                 return (
-                <li key={p.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${recruited ? "border-[var(--cl-pitch-bright)]" : "border-[var(--cl-line)]"}`}>
-                  <PlayerSilhouette
-                    name={p.name}
-                    number={p.number ?? undefined}
-                    position={p.detail}
-                    primary={clubCrest?.primary ?? "#22b45c"}
-                    secondary={clubCrest?.secondary ?? "#0b3d24"}
-                    size={36}
-                  />
-                  <span className="min-w-0 flex-1 truncate">{p.number ? `#${p.number} ` : ""}{p.name} <span className="text-[var(--cl-text-3)]">({p.detail} · {p.nationality})</span></span>
-                  <span className="font-bold">OVR {p.overall} → efektif {Math.max(1, Math.min(99, p.overall + moraleModifier))} · Fit {p.fitness}{recruited ? (<> · <span className="text-[var(--cl-pitch-bright)]">Direkrut</span></>) : null}</span>
+                <li key={p.id}>
+                  <Link
+                    href={`/players/${encodeURIComponent(p.id)}?shell=1`}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${recruited ? "border-[var(--cl-pitch-bright)]" : "border-[var(--cl-line)]"}`}
+                    title={`Buka profil ${p.name}`}
+                    aria-label={`Buka profil ${p.name}`}
+                  >
+                    <PlayerAvatar
+                      name={p.name}
+                      playerId={p.id}
+                      position={positionForDetail(p.detail)}
+                      number={p.number ?? undefined}
+                      size={36}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{p.number ? `#${p.number} ` : ""}{p.name} <span className="text-[var(--cl-text-3)]">({p.detail} · {p.nationality})</span></span>
+                    <span className="font-bold">OVR {p.overall} → efektif {Math.max(1, Math.min(99, p.overall + moraleModifier))} · Fit {p.fitness}{recruited ? (<> · <span className="text-[var(--cl-pitch-bright)]">Direkrut</span></>) : null}</span>
+                  </Link>
                 </li>
                 );
               })}
