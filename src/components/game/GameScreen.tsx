@@ -462,7 +462,19 @@ export default function GameScreen() {
         // F3 (INTEGRATE-A): Watch Match NYATA di dalam shell — replay +
         // highlights + statistik dari laga tersimpan (bila belum ada laga,
         // state kosong yang jujur, bukan dummy).
-        return <WatchScreen />;
+        // Latar foto (Sisa Visual, 3 Des 2026): sama seperti kartu mode
+        // Watch (ModeArt: /modes/stadium-night-crowd.jpg).
+        return (
+          <div className="cl-photo-screen">
+            <PhotoBackdrop
+              src="/modes/stadium-night-crowd.jpg"
+              credit="Foto: Pexels"
+            />
+            <div className="cl-photo-screen-content">
+              <WatchScreen />
+            </div>
+          </div>
+        );
       case "online":
         // F3 (INTEGRATE-A): Online NYATA di dalam shell — Draft Arena
         // lokal + Private Room. Vs pemain nyata tetap jujur "Segera
