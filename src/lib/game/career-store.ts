@@ -10,17 +10,23 @@
 // ditandai source: "simulated" dan UI WAJIB melabelinya SIMULASI.
 
 import type {
+  Club,
   LeadershipStyle,
   LicenseLevel,
   Manager,
   PhilosophyId,
+  Tactic,
 } from "@/lib/data/types";
 import { boardTargetFor } from "@/lib/engine/career-engine";
-import type { Club } from "@/lib/data/types";
+import { loadCareer } from "@/lib/store/career-store";
+import type { CareerState } from "@/lib/data/types";
+import type { SeasonFixture } from "./fixtures";
 
 export const GAME_CAREER_PREFIX = "coachline:game:career:";
 export const GAME_CAREER_SLOTS_KEY = "coachline:game:career:slots";
 export const GAME_CAREER_ACTIVE_KEY = "coachline:game:career:active";
+/** Event yang dipancarkan tiap kali karier game berubah (simpan/aktif/hapus). */
+export const CAREER_CHANGED_EVENT = "coachline:career-changed";
 export const MAX_GAME_CAREER_SLOTS = 5;
 
 export type GameCareerType =
@@ -175,6 +181,32 @@ export interface CareerGame {
   matchesPlayed: number;
   /** Hasil laga nyata manajer (F4 — klasemen hanya berubah dari ini). */
   results: CareerMatchResult[];
+  /**
+   * Kalender musim karier ini (audit live #4, 3 Des 2026): dibuat
+   * SEKALI (hub, saat pertama load) dan TERSIMPAN bersama karier —
+   * jangan di-generate ulang tiap load. Tanpa ini lawan pekan 1 bisa
+   * berubah antar kunjungan bila daftar klub sumbernya berubah.
+   * Karier lama (dibuat sebelum field ini ada) tidak punya fixtures —
+   * hub membuatnya sekali lalu menyimpan.
+   */
+  fixtures?: SeasonFixture[];
+  /** matchId yang SUDAH di-settlement ke karier game ini (ledger
+   * idempotency, cermin `settledMatchIds` legacy — Batch 1 ROOT).
+   * `results` idempotent per fixtureId; ledger ini idempotent per
+   * matchId (satu laga tersimpan = satu settlement, walau fixtureId
+   * tidak ada / berbeda format). */
+  settledMatchIds?: string[];
+  /**
+   * State editor legacy (lineup/taktik) untuk karier game — ditulis
+   * DULU ke sini oleh halaman Skuad/Taktik (Batch 1 ROOT), supaya
+   * karier game jadi sumber kebenaran dan key legacy tidak lagi
+   * ditulis diam-diam. `gameCareerToLegacyCareer` membawanya kembali
+   * saat halaman legacy butuh CareerState.
+   */
+  lineup?: Record<number, string | null>;
+  bench?: string[];
+  tactics?: Tactic[];
+  activeTacticId?: string | null;
   /** true bila karier ini hasil migrasi dari coachline:career (F1). */
   migratedFromLegacy?: boolean;
   /** Klasemen parsial bawaan karier lama (F1) — titik awal klasemen. */
@@ -454,20 +486,44 @@ function clamp(n: number, min = 0, max = 100): number {
   return Math.min(max, Math.max(min, Math.round(n)));
 }
 
+/**
+ * Parse tanggal ISO (YYYY-MM-DD) sebagai UTC tengah malam.
+ *
+ * JANGAN pakai `new Date("YYYY-MM-DDT00:00:00")` (local) lalu
+ * `toISOString()` (UTC): di WIB (UTC+7) hasilnya mundur sehari.
+ * Temuan audit live 3 Des 2026: Continue 1 Jul → 12 Agu lalu MACET
+ * (klik 2/3/4 tanggal tidak berubah) dan Go To Match tidak pernah
+ * aktif — karena `addDays` + `addDaysIso`/`firstSaturdayOnOrAfter`
+ * memakai pola local→UTC itu. Semua aritmetika tanggal game WAJIB
+ * UTC dari parse sampai serialisasi.
+ */
+export function parseIsoDateUtc(iso: string): Date {
+  return new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+}
+
+/** Tanggal hari ini (lokal perangkat) sebagai YYYY-MM-DD. */
+export function todayIso(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
 export function formatGameDate(iso: string): string {
-  const d = new Date(`${iso}T00:00:00`);
+  const d = parseIsoDateUtc(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return new Intl.DateTimeFormat("id-ID", {
     weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   }).format(d);
 }
 
 export function addDays(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setDate(d.getDate() + days);
+  const d = parseIsoDateUtc(iso);
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
@@ -475,7 +531,10 @@ export function addDays(iso: string, days: number): string {
 // Validasi wizard (murni, bisa diuji).
 // ---------------------------------------------------------------------------
 
-export function validateDraft(draft: CareerDraft): ValidationError[] {
+export function validateDraft(
+  draft: CareerDraft,
+  opts?: { validClubIds?: string[] },
+): ValidationError[] {
   const errors: ValidationError[] = [];
   const type = draft.careerType;
   if (!type) {
@@ -508,23 +567,62 @@ export function validateDraft(draft: CareerDraft): ValidationError[] {
   if (type !== "unemployed" && !draft.clubId) {
     errors.push({ step: 4, message: "Pilih klub yang akan kamu latih." });
   }
+  // Jaring pengaman silang (Batch 1 ROOT, F-W1): klub harus berasal dari
+  // liga yang dipilih — bukan hanya "clubId ada". Pemanggil (wizard)
+  // mengisi `validClubIds` dari daftar klub yang difilter per liga;
+  // tanpa daftar itu pemeriksaan ini dilewati (kompatibilitas lama).
+  if (
+    draft.clubId &&
+    opts?.validClubIds &&
+    !opts.validClubIds.includes(draft.clubId)
+  ) {
+    errors.push({
+      step: 4,
+      message:
+        "Klub yang dipilih tidak ada di liga yang kamu pilih. Pilih ulang klub dari daftar.",
+    });
+  }
+  // F-W5 (Batch 6): dunia tanpa pemain — kedua toggle pemain OFF.
+  // Default: pemain asli ON, generated OFF; hanya error bila keduanya
+  // eksplisit OFF. Langkah 5 = "Dunia Game".
+  const world = draft.worldConfig;
+  if (
+    world &&
+    (world.useRealPlayers ?? true) === false &&
+    (world.useGeneratedPlayers ?? false) === false
+  ) {
+    errors.push({
+      step: 5,
+      message:
+        "Pilih minimal satu jenis pemain — pemain asli atau pemain generated. Dunia tanpa pemain tidak bisa dimainkan.",
+    });
+  }
   const name = draft.manager?.name?.trim() ?? "";
   if (!name) {
     errors.push({ step: 6, message: "Nama pelatih wajib diisi." });
   }
   const age = draft.manager?.age ?? 0;
-  if (age < 25 || age > 70) {
+  // F-W8 (Batch 6): NaN tidak boleh lolos — NaN < 25 dan NaN > 70
+  // sama-sama false, jadi tanpa isFinite umur NaN lolos validasi.
+  if (!Number.isFinite(age) || age < 25 || age > 70) {
     errors.push({ step: 6, message: "Umur pelatih harus 25–70 tahun." });
   }
   return errors;
 }
 
-export function canProceed(draft: CareerDraft, step: number): boolean {
-  return !validateDraft(draft).some((e) => e.step === step);
+export function canProceed(
+  draft: CareerDraft,
+  step: number,
+  opts?: { validClubIds?: string[] },
+): boolean {
+  return !validateDraft(draft, opts).some((e) => e.step === step);
 }
 
-export function firstInvalidStep(draft: CareerDraft): number | null {
-  const errors = validateDraft(draft);
+export function firstInvalidStep(
+  draft: CareerDraft,
+  opts?: { validClubIds?: string[] },
+): number | null {
+  const errors = validateDraft(draft, opts);
   return errors.length ? Math.min(...errors.map((e) => e.step)) : null;
 }
 
@@ -546,6 +644,9 @@ export interface CreateCareerOptions {
   jobOffers?: JobOffer[];
   /** Target dewan klub (bila klub dipilih). */
   boardTarget?: string;
+  /** Daftar clubId yang valid (klub terfilter per liga) — diteruskan
+   * ke validateDraft untuk jaring pengaman silang F-W1. Opsional. */
+  validClubIds?: string[];
 }
 
 function seedInbox(
@@ -811,7 +912,7 @@ export function createCareerGame(
   draft: CareerDraft,
   opts: CreateCareerOptions,
 ): CareerGame {
-  const errors = validateDraft(draft);
+  const errors = validateDraft(draft, { validClubIds: opts.validClubIds });
   if (errors.length) {
     throw new Error(
       `Career tidak valid: ${errors.map((e) => e.message).join(" ")}`,
@@ -946,10 +1047,50 @@ function write(key: string, value: string): void {
   }
 }
 
+/**
+ * Tulis yang TIDAK menelan error (Batch 1 ROOT): kuota penuh / storage
+ * tidak tersedia melempar Error berbahasa Indonesia yang jelas — pemanggil
+ * (saveGameCareer) tidak boleh diam-diam menganggap save berhasil.
+ */
+function writeStrict(key: string, value: string): void {
+  if (typeof window === "undefined") {
+    throw new Error("Penyimpanan tidak tersedia (bukan di browser).");
+  }
+  try {
+    window.localStorage.setItem(key, value);
+  } catch (err) {
+    const name =
+      err instanceof Error ? err.name : "";
+    if (
+      name === "QuotaExceededError" ||
+      name === "NS_ERROR_DOM_QUOTA_REACHED"
+    ) {
+      throw new Error(
+        "Penyimpanan penuh — karier TIDAK tersimpan. Hapus salah satu karier/slot lama, lalu coba simpan lagi.",
+      );
+    }
+    throw new Error(
+      `Gagal menyimpan karier (${err instanceof Error ? err.message : "penyimpanan tidak tersedia"}). Karier TIDAK tersimpan.`,
+    );
+  }
+}
+
 function remove(key: string): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(key);
+  } catch {
+    // abaikan
+  }
+}
+
+/** Pancarkan `coachline:career-changed` agar Continue / menu tidak basi. */
+export function emitCareerChanged(slot: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent(CAREER_CHANGED_EVENT, { detail: { slot } }),
+    );
   } catch {
     // abaikan
   }
@@ -964,31 +1105,224 @@ export interface GameCareerSlotSummary {
   careerType: GameCareerType;
 }
 
-export function saveGameCareer(game: CareerGame): void {
-  const saved: CareerGame = { ...game, updatedAt: new Date().toISOString() };
-  write(`${GAME_CAREER_PREFIX}${game.slot}`, JSON.stringify(saved));
-  const summaries = listGameCareerSlots().filter((s) => s.slot !== game.slot);
-  summaries.push({
+export function slotSummaryFor(game: CareerGame): GameCareerSlotSummary {
+  return {
     slot: game.slot,
     label: `${game.manager.name} — ${game.clubName ?? "Tanpa Klub"} (${game.season})`,
-    updatedAt: saved.updatedAt,
+    updatedAt: game.updatedAt,
     clubName: game.clubName,
     managerName: game.manager.name,
     careerType: game.careerType,
-  });
+  };
+}
+
+/**
+ * Validasi + normalisasi satu CareerGame hasil parse JSON (murni).
+ * Field inti yang hilang/rusak → corrupt (alasan jelas, bukan null
+ * diam-diam). Field opsional yang hilang diisi default yang aman
+ * (results/inbox/log kosong) supaya save lama tetap bisa dibuka.
+ */
+export function parseGameCareerData(
+  raw: string,
+  slot: number,
+): { ok: true; game: CareerGame } | { ok: false; reason: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: `Slot ${slot}: JSON rusak, tidak bisa dibaca.` };
+  }
+  if (!parsed || typeof parsed !== "object") {
+    return { ok: false, reason: `Slot ${slot}: isi save bukan objek karier.` };
+  }
+  const v = parsed as Record<string, unknown>;
+  const manager = v.manager as Record<string, unknown> | undefined;
+  if (!manager || typeof manager.name !== "string" || !manager.name.trim()) {
+    return { ok: false, reason: `Slot ${slot}: nama manajer hilang/rusak.` };
+  }
+  if (typeof v.season !== "string" || !v.season) {
+    return { ok: false, reason: `Slot ${slot}: musim hilang/rusak.` };
+  }
+  if (typeof v.currentDate !== "string" || !v.currentDate) {
+    return { ok: false, reason: `Slot ${slot}: tanggal game hilang/rusak.` };
+  }
+  if (v.results !== undefined && !Array.isArray(v.results)) {
+    return { ok: false, reason: `Slot ${slot}: daftar hasil rusak.` };
+  }
+  if (v.inbox !== undefined && !Array.isArray(v.inbox)) {
+    return { ok: false, reason: `Slot ${slot}: inbox rusak.` };
+  }
+  if (v.clubId !== undefined && v.clubId !== null && typeof v.clubId !== "string") {
+    return { ok: false, reason: `Slot ${slot}: clubId rusak.` };
+  }
+  if (v.fixtures !== undefined && !Array.isArray(v.fixtures)) {
+    return { ok: false, reason: `Slot ${slot}: jadwal fixture rusak.` };
+  }
+  const game = parsed as CareerGame;
+  // Normalisasi ringan: slot mengikuti key penyimpanan; array opsional
+  // yang hilang diisi default agar kode lama tidak crash.
+  game.slot = slot;
+  game.results = Array.isArray(game.results) ? game.results : [];
+  game.fixtures = Array.isArray(game.fixtures) ? game.fixtures : undefined;
+  game.inbox = Array.isArray(game.inbox) ? game.inbox : [];
+  game.log = Array.isArray(game.log) ? game.log : [];
+  game.objectives = Array.isArray(game.objectives) ? game.objectives : [];
+  game.matchesPlayed =
+    typeof game.matchesPlayed === "number" &&
+    Number.isFinite(game.matchesPlayed)
+      ? game.matchesPlayed
+      : game.results.length;
+  return { ok: true, game };
+}
+
+/** Pindai slot 1–5: status tiap slot (dipakai perbaikan + UI Load). */
+export function scanGameCareerSlots(): {
+  slot: number;
+  status: "ok" | "empty" | "corrupt";
+  reason?: string;
+}[] {
+  const out: {
+    slot: number;
+    status: "ok" | "empty" | "corrupt";
+    reason?: string;
+  }[] = [];
+  for (let slot = 1; slot <= MAX_GAME_CAREER_SLOTS; slot++) {
+    const raw = read(`${GAME_CAREER_PREFIX}${slot}`);
+    if (!raw) {
+      out.push({ slot, status: "empty" });
+      continue;
+    }
+    const parsed = parseGameCareerData(raw, slot);
+    out.push(
+      parsed.ok
+        ? { slot, status: "ok" }
+        : { slot, status: "corrupt", reason: parsed.reason },
+    );
+  }
+  return out;
+}
+
+/**
+ * Perbaiki pointer/index karier game (Batch 1 ROOT): pindai slot 1–5,
+ * bangun ulang index dari data per-slot yang VALID, buang entri index
+ * orphan (tidak ada data slotnya) dan entri slot rusak dari index.
+ * Data per-slot TIDAK PERNAH dihapus — slot rusak dibiarkan apa adanya
+ * supaya masih bisa diperbaiki/diperiksa manual.
+ */
+export function repairGameCareerIndex(): {
+  repaired: boolean;
+  orphansRemoved: number;
+  corrupt: { slot: number; reason: string }[];
+} {
+  const scanned = scanGameCareerSlots();
+  const corrupt = scanned
+    .filter((s) => s.status === "corrupt")
+    .map((s) => ({ slot: s.slot, reason: s.reason ?? "Data rusak." }));
+  const valid: GameCareerSlotSummary[] = [];
+  for (const s of scanned) {
+    if (s.status !== "ok") continue;
+    const game = loadGameCareer(s.slot);
+    if (game) valid.push(slotSummaryFor(game));
+  }
+  valid.sort((a, b) => a.slot - b.slot);
+  const previous = listGameCareerSlots();
+  const orphansRemoved = previous.filter(
+    (p) => !valid.some((v) => v.slot === p.slot),
+  ).length;
+  const sameShape =
+    previous.length === valid.length &&
+    previous.every(
+      (p, i) =>
+        p.slot === valid[i].slot && p.updatedAt === valid[i].updatedAt,
+    );
+  if (!sameShape) {
+    write(GAME_CAREER_SLOTS_KEY, JSON.stringify(valid));
+  }
+  return {
+    repaired: !sameShape || orphansRemoved > 0,
+    orphansRemoved,
+    corrupt,
+  };
+}
+
+/**
+ * SATU-SATUNYA sumber kebenaran karier (Batch 1 ROOT): karier game
+ * aktif → slot game mana pun (bila pointer `:active` hilang/rusak,
+ * slot terbaru jadi aktif) → karier legacy (hanya dibaca; tawaran
+ * migrasi ditampilkan pemanggil). Tidak pernah mengembalikan null
+ * diam-diam saat slot berisi data: `corruptSlots` melaporkan slot
+ * rusak agar UI bisa menampilkan pesan, bukan "no save".
+ */
+export function loadUnifiedCareer(): {
+  game: CareerGame | null;
+  source: "active" | "slot" | "legacy" | "none";
+  legacy: CareerState | null;
+  corruptSlots: { slot: number; reason: string }[];
+} {
+  const repair = repairGameCareerIndex();
+  let game = loadActiveGameCareer();
+  if (game) {
+    return { game, source: "active", legacy: null, corruptSlots: repair.corrupt };
+  }
+  // Pointer hilang / menunjuk slot kosong/rusak → pindai semua slot,
+  // ambil yang terakhir diubah, dan perbaiki pointer-nya.
+  const slots = listGameCareerSlots().sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt),
+  );
+  for (const s of slots) {
+    const candidate = loadGameCareer(s.slot);
+    if (candidate) {
+      game = candidate;
+      setActiveGameCareer(candidate.slot);
+      return {
+        game,
+        source: "slot",
+        legacy: null,
+        corruptSlots: repair.corrupt,
+      };
+    }
+  }
+  let legacy: CareerState | null = null;
+  try {
+    legacy = loadCareer();
+  } catch {
+    legacy = null;
+  }
+  return {
+    game: null,
+    source: legacy ? "legacy" : "none",
+    legacy,
+    corruptSlots: repair.corrupt,
+  };
+}
+
+export function saveGameCareer(game: CareerGame): void {
+  const saved: CareerGame = { ...game, updatedAt: new Date().toISOString() };
+  const payload = JSON.stringify(saved);
+  // Error kuota/penyimpanan DILEMPAR (bukan ditelan) — pemanggil wajib
+  // menampilkannya ke pengguna.
+  writeStrict(`${GAME_CAREER_PREFIX}${game.slot}`, payload);
+  const summaries = listGameCareerSlots().filter((s) => s.slot !== game.slot);
+  summaries.push(slotSummaryFor(saved));
   summaries.sort((a, b) => a.slot - b.slot);
-  write(GAME_CAREER_SLOTS_KEY, JSON.stringify(summaries));
+  writeStrict(GAME_CAREER_SLOTS_KEY, JSON.stringify(summaries));
   write(GAME_CAREER_ACTIVE_KEY, String(game.slot));
+  emitCareerChanged(game.slot);
 }
 
 export function loadGameCareer(slot: number): CareerGame | null {
   const raw = read(`${GAME_CAREER_PREFIX}${slot}`);
   if (!raw) return null;
-  try {
-    return JSON.parse(raw) as CareerGame;
-  } catch {
-    return null;
-  }
+  const parsed = parseGameCareerData(raw, slot);
+  return parsed.ok ? parsed.game : null;
+}
+
+/** Alasan kerusakan satu slot (null bila slot kosong/valid). */
+export function getGameCareerLoadError(slot: number): string | null {
+  const raw = read(`${GAME_CAREER_PREFIX}${slot}`);
+  if (!raw) return null;
+  const parsed = parseGameCareerData(raw, slot);
+  return parsed.ok ? null : parsed.reason;
 }
 
 export function loadActiveGameCareer(): CareerGame | null {
@@ -1000,6 +1334,7 @@ export function loadActiveGameCareer(): CareerGame | null {
 
 export function setActiveGameCareer(slot: number): void {
   write(GAME_CAREER_ACTIVE_KEY, String(slot));
+  emitCareerChanged(slot);
 }
 
 export function listGameCareerSlots(): GameCareerSlotSummary[] {
@@ -1021,6 +1356,7 @@ export function deleteGameCareer(slot: number): void {
   );
   const active = read(GAME_CAREER_ACTIVE_KEY);
   if (active === String(slot)) remove(GAME_CAREER_ACTIVE_KEY);
+  emitCareerChanged(slot);
 }
 
 // ---------------------------------------------------------------------------
@@ -1150,9 +1486,10 @@ export function updateRecruitment(
 /**
  * Finalisasi transfer yang sudah sepakat: potong anggaran transfer + gaji
  * tahunan dari wageBudget, catat di log + inbox, simpan pemain ke daftar
- * "Direkrut musim ini". JUJUR: skuad laga memakai database klub statis,
- * jadi pemain rekrutan tampil di daftar rekrutan + Skuad (tag "Direkrut"),
- * bukan di database klub — itu batasan yang ditampilkan di UI.
+ * "Direkrut musim ini". Rekrutan digabungkan ke skuad laga (buildSquads di
+ * /play/career, loadData di CareerHubRoute, effectiveSquad di CareerHub) —
+ * bukan hanya tampil di daftar rekrutan. Menolak keras (throw) bila fee
+ * melebihi anggaran transfer atau gaji melebihi anggaran gaji.
  */
 export function finaliseTransfer(
   game: CareerGame,
@@ -1160,11 +1497,20 @@ export function finaliseTransfer(
 ): CareerGame {
   const rec = getRecruitment(game);
   if (rec.completed.some((t) => t.playerId === transfer.playerId)) return game;
-  if (transfer.fee > game.transferBudget) return game;
+  if (transfer.fee > game.transferBudget) {
+    throw new Error(
+      `Biaya transfer ${transfer.fee.toLocaleString("id-ID")} EUR melebihi anggaran transfer tersisa ${game.transferBudget.toLocaleString("id-ID")} EUR.`,
+    );
+  }
+  if (transfer.wage > game.wageBudget) {
+    throw new Error(
+      `Gaji ${transfer.wage.toLocaleString("id-ID")} EUR/tahun melebihi anggaran gaji tersisa ${game.wageBudget.toLocaleString("id-ID")} EUR/tahun.`,
+    );
+  }
   return {
     ...game,
-    transferBudget: Math.max(0, game.transferBudget - transfer.fee),
-    wageBudget: Math.max(0, game.wageBudget - transfer.wage),
+    transferBudget: game.transferBudget - transfer.fee,
+    wageBudget: game.wageBudget - transfer.wage,
     recruitment: {
       ...rec,
       completed: [...rec.completed, transfer],
@@ -1263,8 +1609,8 @@ export function recordMatchResult(
 
 /** Jumlah hari dari tanggal game saat ini ke tanggal tujuan (>= 0). */
 export function daysUntil(currentDate: string, targetDate: string): number {
-  const a = new Date(`${currentDate}T00:00:00`).getTime();
-  const b = new Date(`${targetDate}T00:00:00`).getTime();
+  const a = parseIsoDateUtc(currentDate).getTime();
+  const b = parseIsoDateUtc(targetDate).getTime();
   if (Number.isNaN(a) || Number.isNaN(b)) return 0;
   return Math.max(0, Math.round((b - a) / 86400000));
 }

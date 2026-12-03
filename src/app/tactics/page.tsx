@@ -19,8 +19,9 @@ import type {
 } from "@/lib/data/types";
 import { getPlayersByClub } from "@/lib/data/loader";
 import { loadCareer, saveCareer } from "@/lib/store/career-store";
-import { loadActiveGameCareer } from "@/lib/game/career-store";
+import { loadActiveGameCareer, saveGameCareer } from "@/lib/game/career-store";
 import { gameCareerToLegacyCareer } from "@/lib/game/game-career-legacy";
+import { loadTrainingState } from "@/lib/game/training-store";
 import {
   FORMATIONS,
   INDIVIDUAL_INSTRUCTIONS,
@@ -107,19 +108,93 @@ async function loadCareerSafe(): Promise<{ career: CareerState | null; key: stri
   return { career: null, key: null };
 }
 
-async function persistCareerSafe(career: CareerState, key: string | null): Promise<void> {
+/** Hasil simpan — dipakai agar notice "tersimpan" hanya muncul bila
+ * penyimpanan benar-benar berhasil (Batch 7: error kuota jangan ditelan).
+ * saveCareer legacy menelan error (write() catch), jadi legacy
+ * diverifikasi dengan membaca kembali key-nya. */
+interface PersistResult {
+  gameOk: boolean;
+  legacyOk: boolean | null;
+  error: string | null;
+}
+
+function isQuotaError(err: unknown): boolean {
+  return (
+    err instanceof DOMException &&
+    (err.name === "QuotaExceededError" ||
+      err.name === "NS_ERROR_DOM_QUOTA_REACHED")
+  );
+}
+
+async function persistCareerSafe(
+  career: CareerState,
+  key: string | null,
+): Promise<PersistResult> {
+  // Batch 1 ROOT: tulis ke GAME dulu (sumber kebenaran — lineup/taktik
+  // disimpan di CareerGame). Write-back legacy hanya bila key legacy
+  // ASLI ada; key null = karier turunan game → JANGAN buat key legacy
+  // baru diam-diam.
+  let gameOk = false;
+  let gameError: string | null = null;
+  try {
+    const activeGame = loadActiveGameCareer();
+    if (activeGame && activeGame.clubId === career.contract.clubId) {
+      saveGameCareer({
+        ...activeGame,
+        lineup: { ...career.lineup },
+        bench: [...career.bench],
+        tactics: career.tactics,
+        activeTacticId: career.activeTacticId,
+      });
+      gameOk = true;
+    }
+  } catch (err) {
+    // saveGameCareer MELEMPAR error kuota (writeStrict) — jangan ditelan:
+    // pemanggil wajib menampilkannya, bukan mengklaim sukses.
+    gameError = isQuotaError(err)
+      ? "Penyimpanan perangkat penuh (kuota localStorage habis)."
+      : "Gagal menyimpan ke karier game.";
+  }
+  if (key === null) {
+    return { gameOk, legacyOk: null, error: gameOk ? null : gameError };
+  }
+  let legacyOk = false;
   try {
     saveCareer(career);
-    return;
+    // saveCareer menelan error — verifikasi dengan membaca kembali.
+    const raw =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem(CAREER_KEY)
+        : null;
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    legacyOk =
+      !!parsed &&
+      typeof parsed === "object" &&
+      Array.isArray((parsed as { tactics?: unknown }).tactics) &&
+      ((parsed as { tactics: unknown[] }).tactics.length ===
+        career.tactics.length) &&
+      (parsed as { activeTacticId?: unknown }).activeTacticId ===
+        career.activeTacticId;
   } catch {
-    // Lanjut ke fallback localStorage.
+    legacyOk = false;
   }
-  if (typeof window !== "undefined") {
-    // Dulu fallback ini menulis ke key "coachline-career" yang salah
-    // (key asli "coachline:career") sehingga karier tidak pernah terbaca
-    // lagi — diperbaiki 30 Nov 2026.
-    localStorage.setItem(key ?? CAREER_KEY, JSON.stringify(career));
+  if (!legacyOk && key !== CAREER_KEY && typeof window !== "undefined") {
+    try {
+      localStorage.setItem(key, JSON.stringify(career));
+      legacyOk = true;
+    } catch {
+      // Tetap false — error jujur di bawah.
+    }
   }
+  const ok = gameOk || legacyOk;
+  return {
+    gameOk,
+    legacyOk,
+    error: ok
+      ? null
+      : (gameError ??
+        "Gagal menyimpan — penyimpanan perangkat penuh atau tidak tersedia."),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -322,6 +397,9 @@ function TacticsPageInner() {
   const [presetName, setPresetName] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Batch 7: indikator "tersimpan pada" + error simpan yang jujur. */
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [manualName, setManualName] = useState("");
   const [manualDetail, setManualDetail] = useState("ST");
   const [manualOverall, setManualOverall] = useState(70);
@@ -372,8 +450,25 @@ function TacticsPageInner() {
 
   function applyCareer(next: CareerState, note?: string) {
     setCareer(next);
-    void persistCareerSafe(next, careerKey);
-    if (note) setNotice(note);
+    // Batch 7: klaim "tersimpan" hanya bila persist benar-benar berhasil;
+    // bila gagal (mis. kuota habis), tampilkan error — jangan klaim sukses.
+    void persistCareerSafe(next, careerKey).then((res) => {
+      if (res.gameOk || res.legacyOk) {
+        setSavedAt(
+          new Date().toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          }),
+        );
+        setSaveError(null);
+        if (note) setNotice(note);
+      } else {
+        setSaveError(
+          `${res.error ?? "Gagal menyimpan."} Perubahan hanya ada di layar ini dan hilang bila halaman dimuat ulang.`,
+        );
+      }
+    });
   }
 
   function updateTactic(next: Tactic, note?: string) {
@@ -487,18 +582,39 @@ function TacticsPageInner() {
   const benchPlayers: (Player | null)[] = career.bench.map(
     (id) => rosterById.get(id) ?? assignable.find((p) => p.id === id) ?? null,
   );
+  // Batch 7: pemain placeholder = ID lineup yang tidak ditemukan di
+  // database (nama = ID mentah, OVR 60, SIMULASI) — beri penjelasan.
+  const placeholderCount = lineupPlayers.filter(
+    (p) => p !== undefined && p.provenance.isSimulated && p.name === p.id,
+  ).length;
 
   // Efektivitas taktik — 4 gauge ala FM27 (V01 2:40–2:51), dihitung dari
   // keadaan nyata XI: kecocokan role, OVR, moral, dan kelengkapan susunan.
+  // Batch 7: drill taktik dari TrainingScreen menaikkan Pemahaman Taktik
+  // (+2 per drill taktik, maks. +20, dari 50 sesi latihan terakhir klub
+  // ini) — taktik yang dilatih benar-benar terasa di gauge ini.
   const assignedCount = lineupPlayers.filter((p) => p !== undefined).length;
+  let tacticalDrillCount = 0;
+  try {
+    tacticalDrillCount = (
+      loadTrainingState(career.contract.clubId)?.sessions ?? []
+    ).filter((s) => s.kind === "tactical").length;
+  } catch {
+    tacticalDrillCount = 0;
+  }
+  const tacticalBonus = Math.min(20, tacticalDrillCount * 2);
   const effectiveness = {
     understanding:
       assignedCount > 0
-        ? Math.round(
-            lineupPlayers.reduce(
-              (sum, p, i) => sum + (p ? roleSuitability(p, roleIds[i]) : 0),
-              0,
-            ) / assignedCount,
+        ? clamp(
+            Math.round(
+              lineupPlayers.reduce(
+                (sum, p, i) => sum + (p ? roleSuitability(p, roleIds[i]) : 0),
+                0,
+              ) / assignedCount,
+            ) + tacticalBonus,
+            0,
+            100,
           )
         : 0,
     ability:
@@ -522,13 +638,15 @@ function TacticsPageInner() {
               assignedCount,
           )
         : 0,
-    nextMatch: Math.round((assignedCount / 11) * 100),
+    // Batch 7: dulu berlabel "Info Laga Berikut" padahal isinya
+    // kelengkapan lineup — label diperbaiki.
+    lineupCompleteness: Math.round((assignedCount / 11) * 100),
   };
   const effectivenessOverall = Math.round(
     (effectiveness.understanding +
       effectiveness.ability +
       effectiveness.buyIn +
-      effectiveness.nextMatch) /
+      effectiveness.lineupCompleteness) /
       4,
   );
 
@@ -555,9 +673,23 @@ function TacticsPageInner() {
   };
 
   const applyPhilosophy = (philosophy: PhilosophyId) => {
-    updateTactic(
-      { ...activeTactic, teamInstructions: defaultInstructions(philosophy) },
-      `Instruksi tim diatur mengikuti filosofi ${PHILOSOPHY_LABELS[philosophy]}.`,
+    // Batch 7: filosofi disimpan ke manager.philosophy (header menampilkan
+    // filosofi dari sini) — dulu hanya instruksi tim yang berubah sehingga
+    // header tak pernah berubah.
+    if (!career) return;
+    const nextTactic = {
+      ...activeTactic,
+      teamInstructions: defaultInstructions(philosophy),
+    };
+    applyCareer(
+      {
+        ...career,
+        manager: { ...career.manager, philosophy },
+        tactics: career.tactics.map((t) =>
+          t.id === nextTactic.id ? nextTactic : t,
+        ),
+      },
+      `Filosofi diubah ke ${PHILOSOPHY_LABELS[philosophy]} — instruksi tim mengikuti filosofi ini.`,
     );
   };
 
@@ -699,12 +831,24 @@ function TacticsPageInner() {
         </div>
       )}
 
+      {saveError && (
+        <div className="mt-4 rounded-xl border border-red-500/50 bg-red-500/10 px-4 py-2 text-sm text-red-300" role="alert">
+          {saveError}
+        </div>
+      )}
+
+      {savedAt && !saveError && (
+        <p className="mt-2 text-xs text-[var(--cl-text-3)]">
+          Tersimpan pukul {savedAt} — formasi, posisi kustom, dan role tersimpan ke karier game dan dipakai di laga.
+        </p>
+      )}
+
       {derivedFromGame && (
         <div className="mt-4 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200" role="note">
-          Taktik dimuat dari karier game aktif — kamu belum punya karier
-          klasik. Perubahan yang kamu simpan di sini akan tersimpan sebagai
-          karier klasik agar editor ini bisa dipakai; karier game-mu tidak
-          diubah.
+          Taktik dimuat dari karier game aktif — perubahan yang kamu simpan di sini
+          langsung tersimpan ke karier game (formasi, posisi kustom, dan role
+          dipakai di laga). Kamu belum punya karier klasik, jadi tidak ada
+          write-back legacy.
         </div>
       )}
 
@@ -821,6 +965,14 @@ function TacticsPageInner() {
               Belum ada pemain cadangan — atur skuad dan bangku cadangan dari layar Skuad.
             </p>
           )}
+          {placeholderCount > 0 && (
+            <p className="mt-3 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-xs leading-relaxed text-amber-200" role="note">
+              {placeholderCount} pemain di XI ini adalah placeholder (nama = ID mentah, OVR 60,
+              SIMULASI) karena ID tersebut tidak ditemukan di database musim 2026/27 —
+              atributnya estimasi game, bukan data resmi. Ganti lewat dropdown pemain di
+              panel Slot Terpilih.
+            </p>
+          )}
 
           {/* Pilih formasi — grid visual: mini lapangan + titik slot (bukan dropdown) */}
           <h2 className="mt-5 text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
@@ -872,12 +1024,23 @@ function TacticsPageInner() {
             {isCustom && (
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  // Batch 7: reset ke formasi bawaan JUGA mereset role ke
+                  // bawaan formasi — dulu role lama tertinggal (CB bisa
+                  // tetap ber-role Striker).
+                  const fresh = createTactic(
+                    activeTactic.name,
+                    activeTactic.formationId,
+                  );
                   updateTactic(
-                    { ...activeTactic, customSlots: undefined },
-                    `Kembali ke formasi bawaan ${activeTactic.formationId}.`,
-                  )
-                }
+                    {
+                      ...activeTactic,
+                      customSlots: undefined,
+                      roles: fresh.roles,
+                    },
+                    `Kembali ke formasi bawaan ${getFormation(activeTactic.formationId)?.name ?? activeTactic.formationId} — posisi kustom dan role direset ke bawaan.`,
+                  );
+                }}
                 className="cl-btn-ghost"
               >
                 Kembalikan ke Formasi Bawaan
@@ -907,11 +1070,14 @@ function TacticsPageInner() {
               <GameGauge label="Pemahaman Taktik" value={effectiveness.understanding} showValue />
               <GameGauge label="Kemampuan Pemain" value={effectiveness.ability} showValue />
               <GameGauge label="Dukungan Pemain" value={effectiveness.buyIn} showValue />
-              <GameGauge label="Info Laga Berikut" value={effectiveness.nextMatch} showValue />
+              <GameGauge label="Kelengkapan Lineup" value={effectiveness.lineupCompleteness} showValue />
             </div>
             <p className="mt-3 text-xs leading-relaxed text-[var(--cl-text-3)]">
-              Dihitung dari susunan XI, kecocokan role, moral pemain, dan kelengkapan skuad
-              {formatLabelValue("", `(${assignedCount} dari 11 slot terisi)`)}.
+              Dihitung dari susunan XI, kecocokan role, moral pemain, dan kelengkapan lineup
+              {formatLabelValue("", `(${assignedCount} dari 11 slot terisi)`)}
+              {tacticalBonus > 0
+                ? ` — termasuk +${tacticalBonus} Pemahaman Taktik dari ${tacticalDrillCount} drill taktik (latihan, 50 sesi terakhir).`
+                : "."}
             </p>
           </section>
 
@@ -1030,6 +1196,9 @@ function TacticsPageInner() {
             >
               + Taktik Baru (4-3-3)
             </button>
+            <p className="mt-2 text-xs text-[var(--cl-text-3)]">
+              Minimal 1 taktik harus tersisa — tombol Hapus nonaktif bila hanya ada 1 taktik.
+            </p>
           </section>
 
           {/* Panel slot terpilih: pemain + role */}
@@ -1071,7 +1240,9 @@ function TacticsPageInner() {
                     <StatBar label="Ketajaman" value={selectedPlayer.sharpness} display={`${selectedPlayer.sharpness}`} />
                     {selectedPlayer.provenance.isSimulated && (
                       <p className="text-xs text-[var(--cl-text-2)]">
-                        Atribut adalah estimasi game.
+                        {selectedPlayer.name === selectedPlayer.id
+                          ? "Pemain placeholder — ID ini tidak ditemukan di database musim 2026/27; OVR 60 adalah nilai awal game, bukan rating resmi."
+                          : "Atribut adalah estimasi game."}
                       </p>
                     )}
                   </div>
@@ -1205,7 +1376,12 @@ function TacticsPageInner() {
                     key={p}
                     type="button"
                     onClick={() => applyPhilosophy(p)}
-                    className="rounded-full border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:border-pitch-400 hover:text-[var(--cl-pitch-bright)]"
+                    aria-pressed={career.manager.philosophy === p}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                      career.manager.philosophy === p
+                        ? "border-pitch-400 bg-pitch-500 text-white"
+                        : "border-[var(--cl-line)] bg-[var(--cl-surface-2)] text-[var(--cl-text)] hover:border-pitch-400 hover:text-[var(--cl-pitch-bright)]"
+                    }`}
                   >
                     {PHILOSOPHY_LABELS[p]}
                   </button>
@@ -1313,9 +1489,9 @@ function TacticsPageInner() {
               Pemain Manual (SIMULASI)
             </h2>
             <p className="mt-2 text-xs leading-relaxed text-[var(--cl-text-2)]">
-              Database pemain dunia (Impl-1) belum tersedia — sementara itu kamu bisa
-              menambahkan pemain dengan data yang kamu isi sendiri untuk menguji editor
-              taktik. Pemain manual ditandai SIMULASI dan bukan data resmi.
+              Database pemain musim 2026/27 sudah tersedia — pemain manual di bawah ini
+              hanya untuk menguji editor dengan data yang kamu isi sendiri. Pemain manual
+              ditandai SIMULASI dan bukan data resmi.
             </p>
             <div className="mt-3 space-y-2">
               <input

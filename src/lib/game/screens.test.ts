@@ -55,6 +55,14 @@ describe("navigate / goBack", () => {
     expect(s2.current).toBe("menu");
   });
 
+  it("goBack dari load kembali ke menu (audit live 3 Des 2026 — klik Kembali Load Game)", () => {
+    // Parent load = menu; klik pertama HARUS sudah kembali, bukan
+    // tanpa reaksi.
+    expect(goBack(createInitialState("load")).current).toBe("menu");
+    const fromMenu = navigate(createInitialState("menu"), "load");
+    expect(goBack(fromMenu).current).toBe("menu");
+  });
+
   it("goBack di title/intro tetap (tidak ada induk)", () => {
     expect(goBack(createInitialState("title")).current).toBe("title");
     expect(goBack(createInitialState("intro")).current).toBe("intro");

@@ -15,9 +15,10 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getClub, getPlayersByClub } from "@/lib/data/loader";
 import { loadCareer, saveCareer } from "@/lib/store/career-store";
-import { loadActiveGameCareer } from "@/lib/game/career-store";
+import { loadActiveGameCareer, saveGameCareer } from "@/lib/game/career-store";
 import { gameCareerToLegacyCareer } from "@/lib/game/game-career-legacy";
-import type { CareerState, Club, Player, PositionCode } from "@/lib/data/types";
+import { loadTrainingState } from "@/lib/game/training-store";
+import type { CareerState, Club, Player, PlayerDevelopmentState, PositionCode } from "@/lib/data/types";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import {
   ATTRIBUTE_LABELS,
@@ -44,6 +45,72 @@ import { nationalityCode } from "@/components/game/identity/nationality";
 import { joinWithSeparator } from "@/lib/game/format";
 
 type LineupDraft = Record<number, string | null>;
+
+/** Kapten yang ditunjuk — disimpan per klub (dipakai juga profil pemain).
+ * CareerState/CareerGame tidak punya field kapten, jadi disimpan di key
+ * ini (bukan fitur baru: hanya cara menunjuk kapten yang selama ini
+ * disarankan tanpa tombol). */
+const CAPTAIN_KEY = "coachline:captain";
+
+interface AppointedCaptain {
+  clubId: string;
+  playerId: string;
+  playerName: string;
+  appointedAt: string;
+}
+
+function loadAppointedCaptain(): AppointedCaptain | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(CAPTAIN_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      typeof (parsed as AppointedCaptain).clubId === "string" &&
+      typeof (parsed as AppointedCaptain).playerId === "string"
+    ) {
+      return parsed as AppointedCaptain;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Satukan perkembangan pemain dari dua sistem latihan (Batch 7):
+ * legacy `career.playerDevelopment` (halaman /training) + game
+ * `coachline:game:training:states` (TrainingScreen). Gain atribut
+ * dijumlahkan (sesi di kedua sistem berbeda — tidak double-count);
+ * kondisi (fitness/moral/ketajaman) memakai sistem game bila ada,
+ * cedera memakai yang terlama.
+ */
+function mergePlayerDev(
+  legacyDev: PlayerDevelopmentState | undefined,
+  gameDev: PlayerDevelopmentState | undefined,
+): PlayerDevelopmentState | undefined {
+  if (!legacyDev) return gameDev;
+  if (!gameDev) return legacyDev;
+  const attributeGains = { ...(legacyDev.attributeGains ?? {}) };
+  for (const [key, gain] of Object.entries(gameDev.attributeGains ?? {})) {
+    const attr = key as keyof typeof attributeGains;
+    attributeGains[attr] =
+      Math.round(((attributeGains[attr] ?? 0) + (gain ?? 0)) * 100) / 100;
+  }
+  return {
+    fitness: gameDev.fitness,
+    morale: gameDev.morale,
+    sharpness: gameDev.sharpness,
+    fatigue: gameDev.fatigue ?? legacyDev.fatigue,
+    injuryWeeksLeft: Math.max(
+      legacyDev.injuryWeeksLeft ?? 0,
+      gameDev.injuryWeeksLeft ?? 0,
+    ),
+    attributeGains,
+  };
+}
 
 function emptyLineup(): LineupDraft {
   const l: LineupDraft = {};
@@ -95,6 +162,8 @@ function SquadPageInner() {
   const [suggestionApplied, setSuggestionApplied] = useState(false);
   /** Karier turunan karier game (FIX-4): tidak ada karier klasik. */
   const [derivedFromGame, setDerivedFromGame] = useState(false);
+  /** Kapten yang ditunjuk (Batch 7) — dibaca dari CAPTAIN_KEY. */
+  const [captain, setCaptain] = useState<AppointedCaptain | null>(null);
 
   useEffect(() => {
     // FIX-4 (V2 §7): karier game tanpa karier klasik tidak lagi
@@ -103,6 +172,7 @@ function SquadPageInner() {
     const c = legacy ?? gameCareerToLegacyCareer(loadActiveGameCareer());
     setCareer(c);
     setDerivedFromGame(legacy === null && c !== null);
+    setCaptain(loadAppointedCaptain());
     if (c) {
       setLineup(c.lineup);
       setBench(c.bench);
@@ -159,10 +229,27 @@ function SquadPageInner() {
     [activeTactic],
   );
 
-  const devById = useMemo(
-    () => career?.playerDevelopment ?? {},
-    [career],
-  );
+  // Batch 7: perkembangan pemain dibaca dari DUA sistem latihan —
+  // legacy career.playerDevelopment (/training) + game training states
+  // (TrainingScreen /game/training) — supaya gain latihan terlihat di
+  // skuad apa pun sistem yang dipakai.
+  const devById = useMemo(() => {
+    const legacyDev = career?.playerDevelopment ?? {};
+    let gameDev: Record<string, PlayerDevelopmentState> = {};
+    try {
+      gameDev =
+        loadTrainingState(career?.contract.clubId ?? "")?.dev ?? {};
+    } catch {
+      gameDev = {};
+    }
+    if (Object.keys(gameDev).length === 0) return legacyDev;
+    const merged: Record<string, PlayerDevelopmentState> = { ...legacyDev };
+    for (const [pid, g] of Object.entries(gameDev)) {
+      const next = mergePlayerDev(legacyDev[pid], g);
+      if (next) merged[pid] = next;
+    }
+    return merged;
+  }, [career]);
 
   // XI Saran — peran + atribut kunci + kondisi (bukan overall buta).
   const suggestion = useMemo(
@@ -334,10 +421,54 @@ function SquadPageInner() {
   function save() {
     if (!career) return;
     const updated: CareerState = { ...career, lineup: { ...lineup }, bench: [...bench] };
-    saveCareer(updated);
+    // Batch 1 ROOT: tulis ke GAME dulu (sumber kebenaran). Write-back
+    // legacy hanya bila karier legacy ASLI ada (bukan turunan game) —
+    // dan diberi label eksplisit di notice. Karier turunan game TIDAK
+    // lagi membuat key legacy diam-diam.
+    let gameSaved = false;
+    const activeGame = loadActiveGameCareer();
+    if (activeGame && activeGame.clubId === career.contract.clubId) {
+      try {
+        saveGameCareer({
+          ...activeGame,
+          lineup: { ...lineup },
+          bench: [...bench],
+        });
+        gameSaved = true;
+      } catch {
+        gameSaved = false;
+      }
+    }
+    if (!derivedFromGame) {
+      saveCareer(updated);
+      // saveCareer menelan error kuota — verifikasi dengan membaca kembali.
+      let legacyOk = true;
+      try {
+        const back = loadCareer();
+        legacyOk =
+          !!back &&
+          JSON.stringify(back.lineup) === JSON.stringify(lineup) &&
+          JSON.stringify([...back.bench].sort()) ===
+            JSON.stringify([...bench].sort());
+      } catch {
+        legacyOk = false;
+      }
+      setNotice(
+        gameSaved
+          ? "Lineup disimpan ke karier game + karier lama (write-back legacy)."
+          : legacyOk
+            ? "Lineup disimpan ke karier lama."
+            : "Gagal menyimpan lineup — penyimpanan perangkat penuh? Perubahan hanya ada di layar ini.",
+      );
+    } else {
+      setNotice(
+        gameSaved
+          ? "Lineup disimpan ke karier game."
+          : "Karier game tidak aktif — lineup hanya tersimpan di halaman ini.",
+      );
+    }
     setCareer(updated);
     setSavedAt(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
-    setNotice(null);
   }
 
   function resetDraft() {
@@ -404,9 +535,8 @@ function SquadPageInner() {
       {derivedFromGame && (
         <p className="mt-3 rounded-lg border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200" role="note">
           Skuad dimuat dari karier game aktif — kamu belum punya karier
-          klasik. Lineup &amp; cadangan yang kamu simpan di sini akan
-          tersimpan sebagai karier klasik agar editor ini bisa dipakai;
-          karier game-mu tidak diubah.
+          klasik. Lineup &amp; cadangan yang kamu simpan di sini langsung
+          tersimpan ke karier game dan dipakai di laga.
         </p>
       )}
       {savedAt && (
@@ -629,6 +759,13 @@ function SquadPageInner() {
                                     className="rounded-md border border-[var(--cl-line)] px-2 py-1 text-[11px] font-semibold text-[var(--cl-text)] disabled:opacity-40"
                                     disabled={isStarter}
                                     onClick={() => toggleBench(p.id)}
+                                    title={
+                                      isStarter
+                                        ? "Starter tidak bisa dicadangkan dari tombol ini — lepas dulu dari Starting XI (tab Starting XI → Lepas dari Slot)"
+                                        : isBench
+                                          ? "Lepas dari cadangan"
+                                          : "Masukkan ke cadangan"
+                                    }
                                   >
                                     {isBench ? "Lepas" : "Cadangkan"}
                                   </button>
@@ -649,6 +786,12 @@ function SquadPageInner() {
                 )}
                 <p className="mt-3 text-xs text-[var(--cl-text-3)]">
                   Kon = kebugaran, Tajam = ketajaman, Lelah = kelelahan (mekanik game). Forma = estimasi game dari ketajaman + moral, bukan rating laga nyata. Kontrak: durasi kontrak tidak tersedia di data riset musim 2026/27.
+                </p>
+                <p className="mt-1 text-xs text-[var(--cl-text-3)]">
+                  Tombol “Cadangkan” nonaktif untuk starter — starter harus dilepas dulu dari Starting XI (tab Starting XI → Lepas dari Slot).
+                  {squadFilter === "GK" && filteredSquad.length === 0
+                    ? " Klub ini tidak punya kiper (GK) di database musim 2026/27."
+                    : ""}
                 </p>
                 <p className="mt-1 text-xs text-[var(--cl-text-3)]">
                   Status: Inj = cedera (tidak bisa dipasang), Llh = kelelahan tinggi. Suspensi / tidak bahagia / diminati klub lain belum tercatat di karier ini — tidak ditampilkan agar tidak dikarang.
@@ -836,9 +979,24 @@ function SquadPageInner() {
               )}
               {railTab === "captains" && (
                 <div className="mt-3">
-                  <p className="text-xs text-[var(--cl-text-2)]">
-                    Belum ada kapten yang ditunjuk di karier ini. Saran game berdasarkan atribut Kepemimpinan (estimasi game):
-                  </p>
+                  {captain && captain.clubId === career.contract.clubId ? (
+                    <p className="text-sm text-[var(--cl-text)]">
+                      Kapten:{" "}
+                      <strong className="text-white">
+                        {squadById.get(captain.playerId)?.name ??
+                          captain.playerName}
+                      </strong>{" "}
+                      — ditunjuk{" "}
+                      {new Date(captain.appointedAt).toLocaleDateString("id-ID")}.
+                      Ganti kapten lewat tombol di profil pemain.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[var(--cl-text-2)]">
+                      Belum ada kapten yang ditunjuk di karier ini. Buka profil
+                      pemain lalu tekan “Tunjuk sebagai Kapten”. Saran game
+                      berdasarkan atribut Kepemimpinan (estimasi game):
+                    </p>
+                  )}
                   <ul className="mt-2 space-y-1.5 text-sm">
                     {captains.map((c, i) => (
                       <li key={c.p.id} className="flex justify-between gap-2">

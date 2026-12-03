@@ -80,6 +80,13 @@ import type {
   PlayerSeasonStats,
 } from "@/lib/data/types";
 import type { StoredMatchResult } from "@/app/play/types";
+import {
+  loadUnifiedCareer,
+  recordMatchResult,
+  saveGameCareer,
+  todayIso,
+  type CareerGame,
+} from "@/lib/game/career-store";
 
 /** Input settlement — superset StoredMatchResult + data pencetak opsional. */
 export interface SettlementMatchInput {
@@ -88,6 +95,8 @@ export interface SettlementMatchInput {
   fixtureId?: string;
   homeClubId?: string;
   awayClubId?: string;
+  /** Tanggal laga (YYYY-MM-DD) — bila kosong dipakai tanggal hari ini. */
+  date?: string;
   homeName: string;
   awayName: string;
   score: [number, number];
@@ -189,6 +198,66 @@ export function parseFixtureClubs(
     opponentClubId,
     week,
   };
+}
+
+/**
+ * Parse fixtureId game `${season}|r${round}|${homeClubId}-vs-${awayClubId}`
+ * (lihat src/lib/game/fixtures.ts). Mengembalikan null bila format
+ * tidak cocok.
+ */
+export function parseGameFixtureId(fixtureId: string): {
+  season: string;
+  round: number;
+  homeClubId: string;
+  awayClubId: string;
+} | null {
+  const parts = fixtureId.split("|");
+  if (parts.length !== 3) return null;
+  const [season, roundPart, clubsPart] = parts;
+  const rm = /^r(\d+)$/.exec(roundPart);
+  if (!rm || !season) return null;
+  const idx = clubsPart.lastIndexOf("-vs-");
+  if (idx <= 0) return null;
+  const homeClubId = clubsPart.slice(0, idx);
+  const awayClubId = clubsPart.slice(idx + 4);
+  if (!homeClubId || !awayClubId) return null;
+  return { season, round: Number(rm[1]), homeClubId, awayClubId };
+}
+
+/**
+ * Mapping fixtureId game ↔ legacy (Batch 1 ROOT): kedua format
+ * di-parse ke pasangan (homeClubId, awayClubId) yang sama. Format
+ * fixtureId TIDAK disamakan (keduanya stabil di jalurnya masing-masing)
+ * — settlement mengunci pada `matchId`, bukan pada format fixtureId.
+ * Coba format game dulu, lalu format legacy
+ * `${managerClubId}-vs-${opponentId}-w${week}`.
+ */
+export function parseFixtureClubsForGame(
+  fixtureId: string,
+  managerClubId: string | null,
+): {
+  homeClubId: string;
+  awayClubId: string;
+  opponentClubId: string;
+  week?: number;
+} | null {
+  const gameParsed = parseGameFixtureId(fixtureId);
+  if (gameParsed) {
+    const opponentClubId =
+      managerClubId === gameParsed.homeClubId
+        ? gameParsed.awayClubId
+        : gameParsed.homeClubId;
+    return {
+      homeClubId: gameParsed.homeClubId,
+      awayClubId: gameParsed.awayClubId,
+      opponentClubId,
+    };
+  }
+  if (managerClubId) {
+    const legacy = parseFixtureClubs(fixtureId, managerClubId);
+    if (legacy) return legacy;
+  }
+  return null;
 }
 
 /** Hasil W/D/L dari sudut pandang klub manajer. */
@@ -440,6 +509,131 @@ export function settleMatchResult(
   };
 }
 
+export interface GameSettlementOutcome {
+  status: SettlementStatus;
+  /** CareerGame hasil settlement (objek yang sama bila sudah settled). */
+  game: CareerGame;
+  /** Alasan bila status bukan "settled"/"already-settled". */
+  reason?: string;
+  /** Karier game tidak menyimpan statistik pemain — selalu false. */
+  goalsApplied: boolean;
+  summary?: {
+    homeClubId: string;
+    awayClubId: string;
+    resultForManager: "win" | "draw" | "loss";
+  };
+}
+
+/**
+ * Settlement untuk CareerGame (Batch 1 ROOT) — cermin
+ * `settleMatchResult` untuk karier legacy, tapi menulis ke
+ * `game.results` + ledger `game.settledMatchIds`. Murni + idempotent:
+ * kunci = matchId (ledger) DAN fixtureId (results) — pemanggilan ulang
+ * dengan matchId yang sama ATAU fixtureId yang sama mengembalikan
+ * "already-settled" dan game TIDAK BERUBAH. Reputasi/board/moral
+ * mengikuti delta yang sama dengan legacy (aturan 7 + moral aturan 6).
+ * Gol/assist tidak diterapkan (karier game tidak punya
+ * playerSeasonStats) — `goalsApplied` selalu false.
+ */
+export function settleGameMatchResult(
+  game: CareerGame,
+  input: SettlementMatchInput,
+): GameSettlementOutcome {
+  if (input.source !== "career") {
+    return {
+      status: "not-career",
+      game,
+      reason: "Quick Match tidak masuk career.",
+      goalsApplied: false,
+    };
+  }
+  const settled = game.settledMatchIds ?? [];
+  if (settled.includes(input.matchId)) {
+    return { status: "already-settled", game, goalsApplied: false };
+  }
+  if (
+    input.fixtureId &&
+    (game.results ?? []).some((r) => r.fixtureId === input.fixtureId)
+  ) {
+    return { status: "already-settled", game, goalsApplied: false };
+  }
+
+  let homeClubId = input.homeClubId;
+  let awayClubId = input.awayClubId;
+  if ((!homeClubId || !awayClubId) && input.fixtureId) {
+    const parsed = parseFixtureClubsForGame(input.fixtureId, game.clubId);
+    if (parsed) {
+      homeClubId = parsed.homeClubId;
+      awayClubId = parsed.awayClubId;
+    }
+  }
+  if (!homeClubId || !awayClubId) {
+    return {
+      status: "invalid",
+      game,
+      reason:
+        "Klub kandang/tandang tidak bisa ditentukan dari fixtureId maupun input.",
+      goalsApplied: false,
+    };
+  }
+  const managerClubId = game.clubId;
+  const managerIsHome =
+    managerClubId !== null && homeClubId === managerClubId;
+  const outcome = resultForManager(input.score, managerIsHome);
+  // Fallback tanggal = hari ini (lokal perangkat, bukan UTC — di WIB
+  // toISOString() bisa mengembalikan tanggal kemarin).
+  const date = input.date ?? todayIso();
+  const fixtureId = input.fixtureId ?? `manual|${input.matchId}`;
+  const [hg, ag] = input.score;
+
+  const withResult = recordMatchResult(game, {
+    fixtureId,
+    date,
+    homeClubId,
+    awayClubId,
+    homeGoals: hg,
+    awayGoals: ag,
+  });
+  const repDelta = outcome === "win" ? 2 : outcome === "draw" ? 1 : -2;
+  const boardDelta = outcome === "win" ? 3 : outcome === "draw" ? 1 : -4;
+  const moraleDelta = outcome === "win" ? 6 : outcome === "draw" ? 2 : -5;
+  const next: CareerGame = {
+    ...withResult,
+    settledMatchIds: [...settled, input.matchId],
+    manager: {
+      ...withResult.manager,
+      reputation: clamp100(withResult.manager.reputation + repDelta),
+    },
+    boardConfidence: clamp100(withResult.boardConfidence + boardDelta),
+    squadMorale: clamp100(withResult.squadMorale + moraleDelta),
+    log: [
+      ...withResult.log,
+      {
+        date,
+        text:
+          `Laga dimainkan: ${input.homeName} ${hg}–${ag} ${input.awayName} ` +
+          `(${input.mode === "direct" ? "Direct Play" : input.engine === "simulated" ? "Simulasi" : "Coach Match"}) — ` +
+          (outcome === "win"
+            ? "menang"
+            : outcome === "draw"
+              ? "seri"
+              : "kalah") +
+          `.`,
+      },
+    ],
+  };
+  return {
+    status: "settled",
+    game: next,
+    goalsApplied: false,
+    summary: {
+      homeClubId,
+      awayClubId,
+      resultForManager: outcome,
+    },
+  };
+}
+
 /**
  * Lengkapi gol/assist untuk pertandingan yang SUDAH settled di level
  * skor (mis. setelah laporan analisis merekonstruksi event log live).
@@ -487,23 +681,31 @@ export function settleMatchScorers(
 
 /**
  * Hook sinkron untuk match-store: dipanggil SETELAH hasil tersimpan
- * (saveMatchResult). Memuat career aktif, menjalankan settlement murni,
- * dan menyimpan kembali HANYA bila status "settled". Mengembalikan
- * outcome atau null bila tidak ada career / bukan career match.
- * TIDAK PERNAH melempar — kegagalan settlement tidak boleh menggagalkan
- * penyimpanan hasil pertandingan.
+ * (saveMatchResult). Men-settlement ke karier GAME dulu (sumber
+ * kebenaran — `game.results` + `settledMatchIds`), lalu tetap
+ * write-back ke karier LEGACY bila ada (key legacy TIDAK dihapus).
+ * Mengembalikan outcome game + legacy (salah satunya boleh null bila
+ * kariernya tidak ada), atau null bila bukan career match / tidak ada
+ * karier sama sekali. TIDAK PERNAH melempar — kegagalan settlement
+ * tidak boleh menggagalkan penyimpanan hasil pertandingan.
  */
+export interface CareerSettlementResult {
+  game: GameSettlementOutcome | null;
+  legacy: SettlementOutcome | null;
+}
+
 export function trySettleCareerMatch(
   result: StoredMatchResult,
-): SettlementOutcome | null {
+): CareerSettlementResult | null {
   try {
     if (result.source !== "career") return null;
-    const career = loadCareer();
-    if (!career) return null;
-    const outcome = settleMatchResult(career, {
+    const input: SettlementMatchInput = {
       matchId: result.matchId,
       source: result.source,
       fixtureId: result.fixtureId,
+      homeClubId: result.homeClubId,
+      awayClubId: result.awayClubId,
+      date: result.date ?? result.playedAt.slice(0, 10),
       homeName: result.homeName,
       awayName: result.awayName,
       score: result.score,
@@ -513,9 +715,45 @@ export function trySettleCareerMatch(
       scorers: result.detail
         ? extractScorersFromDetail(result.detail)
         : undefined,
-    });
-    if (outcome.status === "settled") saveCareer(outcome.career);
-    return outcome;
+    };
+    // Lengkapi home/away dari fixtureId (format game ATAU legacy)
+    // sebelum settlement legacy — parse legacy saja tidak bisa membaca
+    // fixtureId game.
+    const unified = loadUnifiedCareer();
+    if ((!input.homeClubId || !input.awayClubId) && input.fixtureId) {
+      const anchorGame = unified.game;
+      const anchorLegacy = anchorGame ? null : loadCareer();
+      const anchorClubId =
+        anchorGame?.clubId ?? anchorLegacy?.contract.clubId ?? null;
+      const parsed =
+        parseGameFixtureId(input.fixtureId) ??
+        (anchorClubId
+          ? parseFixtureClubs(input.fixtureId, anchorClubId)
+          : null);
+      if (parsed) {
+        input.homeClubId = parsed.homeClubId;
+        input.awayClubId = parsed.awayClubId;
+      }
+    }
+
+    let gameOutcome: GameSettlementOutcome | null = null;
+    let legacyOutcome: SettlementOutcome | null = null;
+
+    if (unified.game) {
+      gameOutcome = settleGameMatchResult(unified.game, input);
+      if (gameOutcome.status === "settled") {
+        saveGameCareer(gameOutcome.game);
+      }
+    }
+    const legacy = loadCareer();
+    if (legacy) {
+      legacyOutcome = settleMatchResult(legacy, input);
+      if (legacyOutcome.status === "settled") {
+        saveCareer(legacyOutcome.career);
+      }
+    }
+    if (!gameOutcome && !legacyOutcome) return null;
+    return { game: gameOutcome, legacy: legacyOutcome };
   } catch {
     return null;
   }

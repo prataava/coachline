@@ -16,7 +16,12 @@
 // per musim — tidak berubah bila di-render ulang, hanya bertambah saat
 // pekan baru lewat). Laga manajer yang belum dimainkan TIDAK pernah
 // disimulasikan — klasemen manajer hanya berubah dari hasil nyata.
-import { hashString, seededRandom, type CareerMatchResult } from "./career-store";
+import {
+  hashString,
+  parseIsoDateUtc,
+  seededRandom,
+  type CareerMatchResult,
+} from "./career-store";
 
 /** Sabtu pertama musim game (pekan 1). Bukan tanggal resmi liga. */
 export const SEASON_START_DATE = "2026-08-15";
@@ -48,16 +53,19 @@ export interface FixtureTableRow {
 }
 
 export function addDaysIso(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setDate(d.getDate() + days);
+  // UTC penuh (lihat parseIsoDateUtc di career-store): pola local→UTC
+  // menggeser semua tanggal fixture sehari di WIB (audit live 3 Des
+  // 2026 — pekan 1 jadi 13 Agu, bukan 15 Agu).
+  const d = parseIsoDateUtc(iso);
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
 /** Sabtu pertama pada/setelah tanggal tertentu. */
 export function firstSaturdayOnOrAfter(iso: string): string {
-  const d = new Date(`${iso}T00:00:00`);
-  const add = (6 - d.getDay() + 7) % 7;
-  d.setDate(d.getDate() + add);
+  const d = parseIsoDateUtc(iso);
+  const add = (6 - d.getUTCDay() + 7) % 7;
+  d.setUTCDate(d.getUTCDate() + add);
   return d.toISOString().slice(0, 10);
 }
 
@@ -132,14 +140,49 @@ export function fixturesForClub(
   );
 }
 
-/** Fixture klub berikutnya pada/setelah tanggal game (termasuk hari ini). */
+/**
+ * ID fixture yang sudah dimainkan, dari hasil nyata karier game
+ * (`game.results`). Dipakai pemanggil untuk membangun set yang
+ * diteruskan ke `nextFixture` / `upcomingFixtures` agar "laga berikut"
+ * tidak pernah menampilkan laga yang sudah dimainkan.
+ */
+export function fixtureIdsFromResults(
+  results: CareerMatchResult[],
+): Set<string> {
+  return new Set(results.map((r) => r.fixtureId));
+}
+
+/**
+ * Fixture klub berikutnya pada/setelah tanggal game (termasuk hari ini),
+ * MENGECUALIKAN laga yang sudah dimainkan (audit live #13, 3 Des 2026).
+ * `playedFixtureIds` = gabungan ID fixture yang sudah ada hasilnya —
+ * dari `game.results` (format game) + match-results store legacy
+ * (format legacy) — karena satu laga yang sudah dimainkan tidak boleh
+ * muncul lagi sebagai "laga berikut" walau tanggalnya belum lewat.
+ *
+ * BATAS PENYATUAN ID (Wave 2 Batch 2): ID legacy
+ * (`{club}-vs-{lawan}-w{pekan}`, dari `deriveFixtures`) dan ID game
+ * (`{season}|r{round}|{home}-vs-{away}`) SENGAJA tidak disatukan —
+ * settlement Batch 1 mengunci idempotency pada `matchId` + `fixtureId`,
+ * dan hasil lama yang tersimpan memakai formatnya masing-masing.
+ * Kedua format sudah bisa di-parse (`parseFixtureClubsForGame`), dan
+ * pengecualian laga yang dimainkan bekerja lewat set gabungan di atas.
+ * Untuk karier hasil migrasi, laga legacy yang sudah dimainkan TIDAK
+ * bisa dipetakan andal ke fixture game (jadwal legacy = single
+ * round-robin per lawan, jadwal game = double round-robin 38 pekan),
+ * jadi fixture game melawan lawan yang sama bisa tampil sebagai belum
+ * dimainkan — itu batas yang diketahui, bukan bug pengecualian.
+ */
 export function nextFixture(
   fixtures: SeasonFixture[],
   clubId: string,
   currentDate: string,
+  playedFixtureIds?: ReadonlySet<string>,
 ): SeasonFixture | null {
   const mine = fixturesForClub(fixtures, clubId)
-    .filter((f) => f.date >= currentDate)
+    .filter(
+      (f) => f.date >= currentDate && !playedFixtureIds?.has(f.id),
+    )
     .sort((a, b) => a.date.localeCompare(b.date) || a.round - b.round);
   return mine[0] ?? null;
 }
@@ -164,15 +207,21 @@ export function isMatchDay(
   return fixtureOnDate(fixtures, clubId, currentDate) !== null;
 }
 
-/** N fixture berikutnya (termasuk hari ini), terurut tanggal. */
+/**
+ * N fixture berikutnya (termasuk hari ini), terurut tanggal —
+ * MENGECUALIKAN laga yang sudah dimainkan (lihat `nextFixture`).
+ */
 export function upcomingFixtures(
   fixtures: SeasonFixture[],
   clubId: string,
   currentDate: string,
   count = 5,
+  playedFixtureIds?: ReadonlySet<string>,
 ): SeasonFixture[] {
   return fixturesForClub(fixtures, clubId)
-    .filter((f) => f.date >= currentDate)
+    .filter(
+      (f) => f.date >= currentDate && !playedFixtureIds?.has(f.id),
+    )
     .sort((a, b) => a.date.localeCompare(b.date) || a.round - b.round)
     .slice(0, count);
 }
@@ -300,7 +349,11 @@ export function computeLeagueTable(
   }
   const realByFixture = new Map(results.map((r) => [r.fixtureId, r]));
   for (const fixture of fixtures) {
-    if (fixture.date >= currentDate) continue; // pekan belum lewat
+    // Batch 1 ROOT: hasil HARI INI ikut dihitung (date <= currentDate).
+    // Dulu `date >= currentDate` dikecualikan, jadi hasil laga hari ini
+    // baru tampil setelah Continue — klasemen hub tidak pernah bergerak
+    // di hari pertandingan.
+    if (fixture.date > currentDate) continue; // pekan belum lewat
     const real = realByFixture.get(fixture.id);
     if (real) {
       applyResult(rows, real.homeClubId, real.awayClubId, real.homeGoals, real.awayGoals);

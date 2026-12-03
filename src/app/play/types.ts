@@ -47,8 +47,8 @@ export type MatchMode = "coach" | "direct";
  * asal pertandingan (untuk penyimpanan hasil + anti double-counting).
  */
 export interface MatchConfig extends EngineMatchConfig {
-  /** "quick" | "career" — asal pertandingan. */
-  source: "quick" | "career";
+  /** "quick" | "career" | "classic" — asal pertandingan. */
+  source: "quick" | "career" | "classic";
   /** ID fixture career bila source = "career". */
   fixtureId?: string;
 }
@@ -122,8 +122,15 @@ export const GENERIC_STADIUMS: string[] = [
 
 export interface StoredMatchResult {
   matchId: string;
-  source: "quick" | "career";
+  source: "quick" | "career" | "classic";
   fixtureId?: string;
+  /** ID klub kandang/tandang (Batch 1 ROOT — settlement game + legacy
+   * memakainya bila fixtureId tidak bisa di-parse; opsional agar hasil
+   * lama tetap valid). */
+  homeClubId?: string;
+  awayClubId?: string;
+  /** Tanggal laga (YYYY-MM-DD) — bila kosong dipakai playedAt. */
+  date?: string;
   homeName: string;
   awayName: string;
   score: [number, number];

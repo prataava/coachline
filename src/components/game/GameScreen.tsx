@@ -38,10 +38,12 @@ import {
   type GameScreen,
   type ScreenState,
 } from "@/lib/game/screens";
-import { loadCareer, loadSaves } from "@/lib/store/career-store";
+import { loadSaves } from "@/lib/store/career-store";
+import { getClub } from "@/lib/data/loader";
 import {
+  CAREER_CHANGED_EVENT,
   listGameCareerSlots,
-  loadActiveGameCareer,
+  loadUnifiedCareer,
 } from "@/lib/game/career-store";
 import {
   loadGameGraphicsSettings,
@@ -61,6 +63,7 @@ import LegendsCollection from "@/components/game/legends/LegendsCollection";
 import { HISTORICAL_SQUADS, LEGENDS } from "@/lib/data/legends";
 import Intro from "./Intro";
 import MainMenu from "./MainMenu";
+import StadiumBackdrop from "./StadiumBackdrop";
 import ModeSelector from "./ModeSelector";
 import ChallengeScreen from "./challenge/ChallengeScreen";
 import TrainingScreen from "./training/TrainingScreen";
@@ -88,7 +91,17 @@ export function useGameScreens() {
   }, []);
 
   const back = useCallback(() => {
-    gameSound.playBack();
+    // Suara TIDAK BOLEH menggagalkan navigasi: bila playBack melempar
+    // (mis. AudioContext di browser tertentu), back tetap jalan.
+    // Temuan audit live 3 Des 2026: klik "Kembali" pertama di Load
+    // Game sekali tanpa reaksi — logika goBack-nya sendiri benar
+    // (parent load = menu, teruji), jadi pastikan tidak ada yang bisa
+    // mencegatnya di tengah jalan.
+    try {
+      gameSound.playBack();
+    } catch {
+      // abaikan — navigasi tetap jalan
+    }
     setState((s) => goBack(s));
   }, []);
 
@@ -98,15 +111,23 @@ export function useGameScreens() {
 /** Save karier terdeteksi dari key BARU dulu, lalu key lama (F1).
  *  Continue aktif bila ada karier yang benar-benar bisa dibuka hub:
  *  karier game aktif/slot game, ATAU karier legacy (hub menawarkan
- *  migrasi satu klik). Key lama dibaca, TIDAK dihapus/diubah. */
+ *  migrasi satu klik). Key lama dibaca, TIDAK dihapus/diubah.
+ *  Batch 1 ROOT: baca lewat loadUnifiedCareer (pointer hilang pun
+ *  slot tetap ketemu), refresh otomatis saat karier berubah
+ *  (event `coachline:career-changed` dari wizard/migrasi/save) dan
+ *  saat storage berubah di tab lain — Continue tidak lagi disabled
+ *  sampai reload. Ringkasan legacy menampilkan NAMA klub, bukan raw
+ *  contract.clubId. */
 function useSaveInfo() {
   const [info, setInfo] = useState<{
     hasSave: boolean;
     summary: string | null;
   }>({ hasSave: false, summary: null });
-  useEffect(() => {
+
+  const refresh = useCallback(() => {
     try {
-      const active = loadActiveGameCareer();
+      const unified = loadUnifiedCareer();
+      const active = unified.game;
       if (active) {
         setInfo({
           hasSave: true,
@@ -122,21 +143,58 @@ function useSaveInfo() {
         });
         return;
       }
-      const career = loadCareer();
+      if (unified.corruptSlots.length > 0) {
+        setInfo({
+          hasSave: false,
+          summary: `Slot karier rusak (${unified.corruptSlots.map((s) => s.slot).join(", ")}) — buka Load Game untuk detailnya.`,
+        });
+        return;
+      }
+      const career = unified.legacy;
       const saves = loadSaves();
       if (career) {
+        const clubId = career.contract.clubId;
         setInfo({
           hasSave: true,
-          summary: `${career.manager.name} · ${career.contract.clubId} · ${career.season} (lama — bisa dimigrasikan)`,
+          summary: `${career.manager.name} · ${clubId} · ${career.season} (lama — bisa dimigrasikan)`,
         });
+        // Resolve nama klub async (best-effort) — ringkasan menampilkan
+        // nama, bukan raw ID.
+        void getClub(clubId)
+          .then((club) => {
+            if (!club) return;
+            setInfo({
+              hasSave: true,
+              summary: `${career.manager.name} · ${club.name} · ${career.season} (lama — bisa dimigrasikan)`,
+            });
+          })
+          .catch(() => undefined);
       } else if (saves.length > 0) {
         setInfo({ hasSave: true, summary: `${saves.length} slot save lama` });
+      } else {
+        setInfo({ hasSave: false, summary: null });
       }
     } catch {
       setInfo({ hasSave: false, summary: null });
     }
   }, []);
-  return info;
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onChange = () => refresh();
+    window.addEventListener(CAREER_CHANGED_EVENT, onChange);
+    window.addEventListener("storage", onChange);
+    return () => {
+      window.removeEventListener(CAREER_CHANGED_EVENT, onChange);
+      window.removeEventListener("storage", onChange);
+    };
+  }, [refresh]);
+
+  return { ...info, refresh };
 }
 
 function LegacyScreen() {
@@ -176,12 +234,84 @@ function LegacyScreen() {
 
 /* ---------------- wrapper ---------------- */
 
+/**
+ * Layar judul (title) — BENAR-BENAR berbeda dari main menu (temuan live
+ * #2, diagnosis Batch 12): dulu "title" dan "menu" me-render MainMenu
+ * yang sama persis, jadi onNavigate("title") ("Back to Title") tidak
+ * mengubah apa pun yang terlihat. Layar ini hanya logo + ajakan masuk —
+ * tanpa tile menu, tanpa Continue, tanpa banner — dan klik di mana saja
+ * / Enter / tombol "Masuk" → main menu. Memakai kelas .cl-menu yang
+ * sama (background stadion + scrim) supaya tampil konsisten, tapi
+ * kontennya jelas bukan menu.
+ */
+function TitleScreen({ onEnter }: { onEnter: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onEnter();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onEnter]);
+
+  return (
+    <div
+      className="cl-menu"
+      role="region"
+      aria-label="Layar judul COACHLINE"
+      data-testid="title-screen"
+      onClick={onEnter}
+      style={{ cursor: "pointer" }}
+    >
+      <div aria-hidden className="cl-menu-bg">
+        <StadiumBackdrop variant="night" className="cl-menu-backdrop" />
+        <div className="cl-menu-scrim" />
+      </div>
+      <div
+        className="cl-menu-inner"
+        style={{ alignItems: "center", textAlign: "center" }}
+      >
+        <p className="cl-menu-eyebrow">Real Football Manager</p>
+        <h1 className="cl-menu-logo">
+          Coach<span>line</span>
+        </h1>
+        <p className="cl-menu-season">
+          Musim 2026/27 · 7.977 pemain · 250 klub · 13 liga
+        </p>
+        <button
+          type="button"
+          className="cl-menu-play"
+          data-testid="title-enter"
+          style={{ width: "auto", minWidth: 320 }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onEnter();
+          }}
+        >
+          Masuk ke Menu Utama →
+        </button>
+        <p className="cl-menu-season">
+          Tekan di mana saja atau Enter untuk masuk
+        </p>
+      </div>
+    </div>
+  );
+}
+
 const NO_BACK: readonly GameScreen[] = ["intro", "title", "menu"];
 
 export default function GameScreen() {
   const { state, ready, goTo, back } = useGameScreens();
   const saveInfo = useSaveInfo();
   const screen = state.current;
+  // Batch 1 ROOT: tiap ganti layar (mis. kembali ke menu setelah wizard
+  // / migrasi) baca ulang save info — Continue tidak basi.
+  useEffect(() => {
+    saveInfo.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen]);
   // Kepadatan UI game-wide (F3 Settings): dibaca sekali saat mount,
   // diubah dari SettingsScreen, dipasang sebagai kelas di root.
   const [gfx, setGfx] = useState<GameGraphicsSettings>(() =>
@@ -225,6 +355,8 @@ export default function GameScreen() {
           />
         );
       case "title":
+        // Layar judul tersendiri — BUKAN MainMenu (temuan live #2).
+        return <TitleScreen onEnter={() => goTo("menu")} />;
       case "menu":
         return (
           <MainMenu

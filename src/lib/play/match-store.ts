@@ -101,6 +101,8 @@ export function saveMatchResult(
   // `settlement` hanya disertakan bila hook career benar-benar berjalan,
   // agar bentuk return untuk non-career tetap { saved, duplicate } persis
   // seperti sebelumnya (kompatibilitas dengan test Play Center).
+  // Batch 1 ROOT: settlement game didahulukan — status game yang
+  // dilaporkan; bila tidak ada karier game, status legacy.
   const out: {
     saved: boolean;
     duplicate: boolean;
@@ -108,7 +110,10 @@ export function saveMatchResult(
   } = { saved: true, duplicate: false };
   if (result.source === "career") {
     const outcome = trySettleCareerMatch(result);
-    if (outcome) out.settlement = outcome.status;
+    if (outcome) {
+      out.settlement =
+        outcome.game?.status ?? outcome.legacy?.status ?? null;
+    }
   }
   return out;
 }

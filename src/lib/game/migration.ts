@@ -12,6 +12,8 @@ import {
   defaultFinancialRules,
   defaultOptions,
   defaultWorldConfig,
+  listGameCareerSlots,
+  loadGameCareer,
   type CareerGame,
   type CareerMatchResult,
 } from "./career-store";
@@ -21,6 +23,9 @@ import type { CareerState, SaveSlotData } from "@/lib/data/types";
 export interface LegacyCareerSummary {
   managerName: string;
   clubId: string;
+  /** Nama klub hasil lookup DB (bila pemanggil menyediakannya) — UI
+   * menampilkan ini, bukan raw clubId (Batch 1 ROOT). */
+  clubName?: string;
   season: string;
   week: number;
   boardConfidence: number | null;
@@ -30,16 +35,120 @@ export interface LegacyCareerSummary {
 
 export function summarizeLegacyCareer(
   legacy: CareerState,
+  clubName?: string,
 ): LegacyCareerSummary {
   return {
     managerName: legacy.manager?.name ?? "Manajer",
     clubId: legacy.contract?.clubId ?? "",
+    clubName: clubName ?? undefined,
     season: legacy.season ?? "2026/27",
     week: legacy.week ?? 1,
     boardConfidence: legacy.boardConfidence ?? null,
     settledMatches: legacy.settledMatchIds?.length ?? 0,
     logEntries: legacy.log?.length ?? 0,
   };
+}
+
+/**
+ * Kunci dedup migrasi (Batch 1 ROOT): manajer + klub + musim. Dua
+ * migrasi dari karier legacy yang sama TIDAK BOLEH membuat dua CareerGame.
+ */
+export function migrationDedupKey(
+  managerName: string,
+  clubId: string,
+  season: string,
+): string {
+  return `${managerName.trim().toLowerCase()}|${clubId}|${season}`;
+}
+
+/**
+ * Cari CareerGame hasil migrasi dari karier legacy tertentu (bila sudah
+ * pernah dimigrasikan). Dipakai sebelum migrasi ulang — kembalikan game
+ * yang sudah ada, jangan buat duplikat.
+ */
+export function findMigratedGame(
+  managerName: string,
+  clubId: string,
+  season: string,
+): CareerGame | null {
+  const key = migrationDedupKey(managerName, clubId, season);
+  for (const s of listGameCareerSlots()) {
+    const game = loadGameCareer(s.slot);
+    if (!game || !game.migratedFromLegacy) continue;
+    if (
+      migrationDedupKey(
+        game.manager.name,
+        game.clubId ?? "",
+        game.season,
+      ) === key
+    ) {
+      return game;
+    }
+  }
+  return null;
+}
+
+/**
+ * Migrasi dengan dedup (Batch 1 ROOT): bila karier legacy ini SUDAH
+ * pernah dimigrasikan (kunci manajer+klub+musim cocok), kembalikan game
+ * yang sudah ada dengan `alreadyMigrated: true` — TIDAK membuat slot
+ * baru. Tawaran migrasi jadi permanen + aman diulang.
+ */
+export function migrateLegacyCareerOnce(
+  legacy: CareerState,
+  opts: MigrateOptions,
+): MigrationResult & { alreadyMigrated?: boolean } {
+  const managerName = legacy.manager?.name?.trim() ?? "";
+  const clubId = legacy.contract?.clubId ?? "";
+  const season = legacy.season ?? "2026/27";
+  if (managerName && clubId) {
+    const existing = findMigratedGame(managerName, clubId, season);
+    if (existing) {
+      return { ok: true, game: existing, alreadyMigrated: true };
+    }
+  }
+  return migrateLegacyCareer(legacy, opts);
+}
+
+export interface LegacyMigrationCandidate {
+  /** "active" = key coachline:career; "slot" = satu entri coachline:saves. */
+  source: "active" | "slot";
+  slot?: number;
+  career: CareerState;
+  summary: LegacyCareerSummary;
+  /** true bila karier ini sudah punya CareerGame hasil migrasi. */
+  alreadyMigrated: boolean;
+}
+
+/**
+ * Semua karier legacy yang bisa dimigrasikan — aktif + tiap slot
+ * `coachline:saves` — beserta status dedup-nya. Tawaran migrasi
+ * permanen: pemanggil menampilkan kandidat yang belum dimigrasikan
+ * selama masih ada; yang sudah dimigrasikan tidak ditawarkan lagi.
+ */
+export function listLegacyMigrationCandidates(): LegacyMigrationCandidate[] {
+  const out: LegacyMigrationCandidate[] = [];
+  const push = (source: "active" | "slot", career: CareerState, slot?: number) => {
+    const managerName = career.manager?.name?.trim() ?? "";
+    const clubId = career.contract?.clubId ?? "";
+    const season = career.season ?? "2026/27";
+    out.push({
+      source,
+      slot,
+      career,
+      summary: summarizeLegacyCareer(career),
+      alreadyMigrated:
+        managerName !== "" &&
+        clubId !== "" &&
+        findMigratedGame(managerName, clubId, season) !== null,
+    });
+  };
+  const detected = detectLegacyCareer();
+  if (detected.career) push("active", detected.career);
+  for (const s of detected.saves) {
+    if (s.career) push("slot", s.career, s.slot);
+  }
+  return out;
 }
 
 export interface MigrateOptions {

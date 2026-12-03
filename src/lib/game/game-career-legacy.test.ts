@@ -87,4 +87,45 @@ describe("gameCareerToLegacyCareer", () => {
       goalsFor: 4, goalsAgainst: 1, points: 6,
     });
   });
+
+  it("Batch 1 ROOT: lineup/taktik dari karier game dibawa kembali (tidak lagi kosong)", () => {
+    const converted = gameCareerToLegacyCareer(
+      makeGame({
+        lineup: { 0: "p-1", 1: "p-2" },
+        bench: ["p-9"],
+        tactics: [{ id: "t-1" }] as never,
+        activeTacticId: "t-1",
+      }),
+    );
+    expect(converted!.lineup).toEqual({ 0: "p-1", 1: "p-2" });
+    expect(converted!.bench).toEqual(["p-9"]);
+    expect(converted!.activeTacticId).toBe("t-1");
+    expect(converted!.tactics).toHaveLength(1);
+  });
+
+  it("Batch 1 ROOT: hasil laga game diterapkan ke klasemen + ledger game digabung", () => {
+    const converted = gameCareerToLegacyCareer(
+      makeGame({
+        legacySettledMatchIds: ["m-1"],
+        settledMatchIds: ["m-9"],
+        results: [
+          {
+            fixtureId: "2026/27|r1|premier-league:arsenal-vs-premier-league:liverpool",
+            date: "2026-08-15",
+            homeClubId: "premier-league:arsenal",
+            awayClubId: "premier-league:liverpool",
+            homeGoals: 2,
+            awayGoals: 0,
+          },
+        ],
+      }),
+    );
+    expect(converted!.settledMatchIds).toEqual(["m-1", "m-9"]);
+    expect(converted!.leagueTable?.["premier-league:arsenal"]).toMatchObject({
+      played: 1, won: 1, points: 3, goalsFor: 2, goalsAgainst: 0,
+    });
+    expect(converted!.leagueTable?.["premier-league:liverpool"]).toMatchObject({
+      played: 1, lost: 1, points: 0, goalsFor: 0, goalsAgainst: 2,
+    });
+  });
 });
