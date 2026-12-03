@@ -21,7 +21,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { getPlayersByClub } from "@/lib/data/loader";
 import type { PlayerSummary } from "@/lib/data/types";
 import { loadActiveGameCareer } from "@/lib/game/career-store";
@@ -148,6 +147,8 @@ export default function DressingRoomScreen() {
   const [moment, setMoment] = useState<Moment>("prematch");
   const [mood, setMood] = useState<Mood>("balanced");
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerSummary | null>(null);
+  /** D1: daftar "Bicara dengan Pemain" default 12 pertama + tombol lihat semua. */
+  const [showAllPlayers, setShowAllPlayers] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [log, setLog] = useState<LogEntry[]>(() => loadLog());
   const [shoutTimes, setShoutTimes] = useState<Record<string, number>>(() => loadShoutTimes());
@@ -282,9 +283,12 @@ export default function DressingRoomScreen() {
               New Game dulu — skuad, hierarki, dan pesan moral akan muncul di
               sini.
             </p>
-            <Link href="/" className="cl-dr-cta">
+            {/* <a> biasa (bukan Next Link): layar ini hidup di dalam shell
+                game di URL "/" — Link ke URL yang sama tidak me-remount
+                shell sehingga klik tidak terlihat hasilnya. */}
+            <a href="/" className="cl-dr-cta">
               Buka Menu Utama →
-            </Link>
+            </a>
           </div>
         </div>
       </div>
@@ -383,7 +387,7 @@ export default function DressingRoomScreen() {
               <p className="cl-dr-hint">Skuad belum termuat — periksa database klub.</p>
             ) : (
               <ul className="cl-dr-players">
-                {squad.slice(0, 12).map((p) => (
+                {(showAllPlayers ? squad : squad.slice(0, 12)).map((p) => (
                   <li key={p.id}>
                     <button
                       type="button"
@@ -411,6 +415,18 @@ export default function DressingRoomScreen() {
                   </li>
                 ))}
               </ul>
+            )}
+            {squad.length > 12 && (
+              <button
+                type="button"
+                className="cl-dr-response"
+                data-testid="dressing-room-show-all"
+                onClick={() => setShowAllPlayers((v) => !v)}
+              >
+                {showAllPlayers
+                  ? "Tampilkan lebih sedikit"
+                  : `Tampilkan semua pemain (${squad.length})`}
+              </button>
             )}
 
             {selectedPlayer && (

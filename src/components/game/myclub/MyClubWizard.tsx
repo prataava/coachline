@@ -7,7 +7,7 @@
 // tiruan crest klub nyata. Pemain "generated" selalu berlabel GENERATED.
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   getClubs,
@@ -68,6 +68,36 @@ const LICENSES = [
 ] as const;
 
 const BALANCE_PRESETS = [5_000_000, 10_000_000, 20_000_000, 40_000_000];
+
+/** M2: nama warna dari palet CLUB_COLORS (hex mentah → label, mis. "#b91c1c" → "Merah"). */
+function kitColorName(hex?: string): string {
+  if (!hex) return "—";
+  return (
+    CLUB_COLORS.find((c) => c.value.toLowerCase() === hex.toLowerCase())
+      ?.label ?? hex
+  );
+}
+
+/** M2: ringkasan kit sebagai swatch warna + nama warna (bukan string hex mentah). */
+function kitSummary(primary?: string, secondary?: string): ReactNode {
+  const swatch = (hex?: string) =>
+    hex ? (
+      <span
+        aria-hidden="true"
+        className="inline-block h-4 w-4 shrink-0 rounded-full border border-[var(--cl-line)] align-middle"
+        style={{ backgroundColor: hex }}
+      />
+    ) : null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      {swatch(primary)}
+      <span>{kitColorName(primary)}</span>
+      <span aria-hidden="true">/</span>
+      {swatch(secondary)}
+      <span>{kitColorName(secondary)}</span>
+    </span>
+  );
+}
 
 export default function MyClubWizard() {
   const router = useRouter();
@@ -648,6 +678,7 @@ export default function MyClubWizard() {
                     type="button"
                     className="cl-btn-primary"
                     disabled={!sourceClubId || importing}
+                    title={!sourceClubId ? "Pilih klub sumber dulu untuk mengimpor skuadnya." : undefined}
                     onClick={importSourceSquad}
                     data-testid="squad-import"
                   >
@@ -665,12 +696,24 @@ export default function MyClubWizard() {
                     type="button"
                     className="cl-btn-ghost"
                     disabled={squad.length >= MAX_SQUAD_SIZE}
+                    title={squad.length >= MAX_SQUAD_SIZE ? "Skuad sudah penuh." : undefined}
                     onClick={fillWithGenerated}
                     data-testid="squad-fill-generated"
                   >
                     Isi kekurangan dengan pemain generated
                   </button>
                 </div>
+                {!sourceClubId && (
+                  <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+                    Pilih klub sumber dulu untuk mengimpor skuadnya.
+                  </p>
+                )}
+                {squad.length >= MAX_SQUAD_SIZE && (
+                  <p className="mt-2 text-sm font-semibold text-amber-300">
+                    Skuad sudah penuh ({squad.length}/{MAX_SQUAD_SIZE}) — hapus
+                    pemain dulu untuk menambah pemain baru.
+                  </p>
+                )}
                 {squadError && (
                   <p role="alert" className="mt-2 text-sm text-red-300">{squadError}</p>
                 )}
@@ -705,6 +748,13 @@ export default function MyClubWizard() {
                           type="button"
                           className="cl-btn-ghost"
                           disabled={squad.length >= MAX_SQUAD_SIZE || squad.some((s) => s.realPlayerId === p.id)}
+                          title={
+                            squad.length >= MAX_SQUAD_SIZE
+                              ? "Skuad sudah penuh."
+                              : squad.some((s) => s.realPlayerId === p.id)
+                                ? "Pemain ini sudah ada di skuad."
+                                : undefined
+                          }
                           onClick={() => addRealPlayer(p)}
                           data-testid={`squad-add-${p.id}`}
                         >
@@ -835,16 +885,18 @@ export default function MyClubWizard() {
                 </div>
               </div>
               <dl className="grid gap-2 sm:grid-cols-2">
-                {[
-                  ["Kit kandang", `${draft.kit?.homePrimary ?? "—"} / ${draft.kit?.homeSecondary ?? "—"}`],
-                  ["Kit tandang", `${draft.kit?.awayPrimary ?? "—"} / ${draft.kit?.awaySecondary ?? "—"}`],
-                  ["Kas awal", formatEur(draft.startingBalance ?? DIFFICULTY_META[draft.difficulty ?? "normal"].startingBalance)],
-                  ["Anggaran transfer", formatEur(Math.round((draft.startingBalance ?? DIFFICULTY_META[draft.difficulty ?? "normal"].startingBalance) * 0.5))],
-                  ["Gaji skuad/tahun", formatEur(annualWages(squad))],
-                  ["Kesulitan", DIFFICULTY_META[draft.difficulty ?? "normal"].label],
-                  ["Pemain nyata", String(squad.filter((p) => p.source === "real").length)],
-                  ["Pemain generated", String(squad.filter((p) => p.source === "generated").length)],
-                ].map(([k, v]) => (
+                {(
+                  [
+                    ["Kit kandang", kitSummary(draft.kit?.homePrimary, draft.kit?.homeSecondary)],
+                    ["Kit tandang", kitSummary(draft.kit?.awayPrimary, draft.kit?.awaySecondary)],
+                    ["Kas awal", formatEur(draft.startingBalance ?? DIFFICULTY_META[draft.difficulty ?? "normal"].startingBalance)],
+                    ["Anggaran transfer", formatEur(Math.round((draft.startingBalance ?? DIFFICULTY_META[draft.difficulty ?? "normal"].startingBalance) * 0.5))],
+                    ["Gaji skuad/tahun", formatEur(annualWages(squad))],
+                    ["Kesulitan", DIFFICULTY_META[draft.difficulty ?? "normal"].label],
+                    ["Pemain nyata", String(squad.filter((p) => p.source === "real").length)],
+                    ["Pemain generated", String(squad.filter((p) => p.source === "generated").length)],
+                  ] as [string, ReactNode][]
+                ).map(([k, v]) => (
                   <div key={k} className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] px-3 py-2">
                     <dt className="text-xs text-[var(--cl-text-3)]">{k}</dt>
                     <dd className="text-sm font-semibold">{v}</dd>

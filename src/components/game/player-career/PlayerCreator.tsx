@@ -51,11 +51,15 @@ export default function PlayerCreator({
   const [draft, setDraft] = useState<PlayerCareerDraft>(defaultDraft());
   const [leagues, setLeagues] = useState<League[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
+  /** P1: gagal muat liga/klub tidak lagi diam-diam jadi [] + "Memuat liga…" selamanya. */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [slot, setSlot] = useState(1);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setLoadError(null);
     (async () => {
       try {
         const [ls, cs] = await Promise.all([getLeagues(), getClubs()]);
@@ -67,13 +71,14 @@ export default function PlayerCreator({
         if (!cancelled) {
           setLeagues([]);
           setClubs([]);
+          setLoadError("Data liga & klub gagal dimuat. Periksa koneksi lalu coba lagi.");
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   const patch = (p: Partial<PlayerCareerDraft>) =>
     setDraft((d) => ({ ...d, ...p }));
@@ -440,8 +445,23 @@ export default function PlayerCreator({
           <div className="cl-pc-field" style={{ marginTop: 12 }}>
             <label>Liga</label>
             <div className="cl-pc-choices">
-              {leagues.length === 0 && (
-                <span className="cl-pc-muted">Memuat liga…</span>
+              {loadError ? (
+                <div>
+                  <span className="cl-pc-muted" role="alert">{loadError}</span>
+                  <button
+                    type="button"
+                    className="cl-pc-btn"
+                    data-testid="pc-retry-leagues"
+                    style={{ marginLeft: 8 }}
+                    onClick={() => setLoadAttempt((n) => n + 1)}
+                  >
+                    Coba lagi
+                  </button>
+                </div>
+              ) : (
+                leagues.length === 0 && (
+                  <span className="cl-pc-muted">Memuat liga…</span>
+                )
               )}
               {leagues.map((l) => (
                 <button
@@ -595,6 +615,7 @@ export default function PlayerCreator({
             data-primary="true"
             data-testid="pc-next"
             disabled={!canNext}
+            title={!canNext ? (stepErrors[0]?.message ?? "Lengkapi langkah ini dulu.") : undefined}
             onClick={next}
           >
             Lanjut →
@@ -612,6 +633,11 @@ export default function PlayerCreator({
           </button>
         )}
       </div>
+      {step < STEPS.length - 1 && !canNext && stepErrors[0] && (
+        <p className="cl-pc-small" role="status" style={{ marginTop: 10 }}>
+          Lengkapi langkah ini dulu: {stepErrors[0].message}
+        </p>
+      )}
     </div>
   );
 }

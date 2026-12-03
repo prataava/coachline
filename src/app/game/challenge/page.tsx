@@ -8,7 +8,7 @@ import "@/components/game/challenge/challenge.css";
 export const metadata: Metadata = {
   title: "Challenge — COACHLINE",
   description:
-    "Mode Challenge COACHLINE: 5 skenario bisa dimainkan (Avoid Relegation, Injury Crisis, Win the League, Underdog Champion, Financial Crisis) dengan kondisi awal nyata dari database 2026/27 — tiap pekan disimulasikan match engine.",
+    "Mode Challenge COACHLINE: 8 skenario bisa dimainkan (Avoid Relegation, Injury Crisis, Win the League, Underdog Champion, Financial Crisis, Clean Sheet Streak, Top Scorer Race, Comeback) dengan kondisi awal nyata dari database 2026/27 — tiap pekan disimulasikan match engine.",
 };
 
 export default function GameChallengePage() {

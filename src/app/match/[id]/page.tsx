@@ -85,6 +85,9 @@ import {
   saveMatchConfig,
   saveMatchResult,
 } from "@/lib/play/match-store";
+import { loadActiveGameCareer } from "@/lib/game/career-store";
+import { buildSeasonFixtures, computeLeagueTable } from "@/lib/game/fixtures";
+import { getClubs } from "@/lib/data/loader";
 import {
   difficultyLabel,
   formatClock,
@@ -159,8 +162,20 @@ export default function MatchPage() {
   const [liveState, setLiveState] = useState<MatchState | null>(null);
   const [matchReady, setMatchReady] = useState(false);
   const [paused, setPaused] = useState(false);
+  // Jeda karena replay gol terbuka (MatchdayOverlay melapor lewat
+  // onReplayOpenChange): jam laga DIJEDA selama replay agar replay tidak
+  // menutupi layar sementara pertandingan terus berjalan. Terpisah dari
+  // `paused` (tombol pengguna) supaya menutup replay melanjutkan laga
+  // — kecuali pengguna memang menekan Pause sendiri.
+  const [replayPaused, setReplayPaused] = useState(false);
   const [speed, setSpeed] = useState<1 | 2 | 4>(1);
   const [resultSaved, setResultSaved] = useState(false);
+  // Kontrak dengan agen B2: layar laga dibuka dari Career Hub dengan
+  // `?return=hub` — tombol kembali di layar hasil mengarah ke hub.
+  const [returnToHub, setReturnToHub] = useState(false);
+  const [hubShell, setHubShell] = useState(false);
+  // Ringkasan pasca-laga (F3): posisi klasemen / pencatatan hasil.
+  const [tableLine, setTableLine] = useState<string | null>(null);
   const [prematchDots, setPrematchDots] = useState<PrematchDot[]>([]);
   const [squads, setSquads] = useState<{
     home: Player[];
@@ -209,6 +224,11 @@ export default function MatchPage() {
   // engine + perintah) — ditulis ke konfigurasi tersimpan saat
   // full-time agar replay deterministik bisa mengulanginya persis.
   const opponentCommandsRef = useRef<RecordedOpponentCommand[]>([]);
+  // Perintah PELATIH yang tercatat selama laga (jam internal engine +
+  // perintah) — ditulis ke konfigurasi tersimpan saat full-time agar
+  // replay deterministik bisa mengulanginya persis (sama seperti
+  // opponentCommandsRef di atas, hanya sisi yang beda).
+  const coachCommandsRef = useRef<RecordedOpponentCommand[]>([]);
   const replayHistoryRef = useRef<MatchState[]>([]);
   // Filosofi lawan (memo — dipakai taktik away + dots prematch + info UI).
   const opponent = useMemo(
@@ -293,6 +313,15 @@ export default function MatchPage() {
     setView3dError(msg);
     setView("2d");
     saveMatchView("2d");
+  }, []);
+
+  // Kontrak B2: baca `return`/`shell` dari URL. Dibaca dari
+  // window.location (bukan useSearchParams) supaya tidak butuh Suspense
+  // boundary saat prerender.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setReturnToHub(q.get("return") === "hub");
+    setHubShell(q.get("shell") === "1");
   }, []);
 
   useEffect(() => {
@@ -437,6 +466,11 @@ export default function MatchPage() {
       try {
         engine.applyCoachCommand(matchRef.current, cmd);
         const clock = engine.getState(matchRef.current).clockSeconds;
+        // Rekam perintah pelatih yang berhasil diterapkan — replay
+        // analisis membutuhkannya agar tidak menyimpang dari laga asli.
+        // Jam dibaca sesudah apply (jam tidak maju saat apply, jadi sama
+        // dengan jam saat perintah dikeluarkan).
+        coachCommandsRef.current.push({ clockSeconds: clock, command: cmd });
         setCoachLog((log) => [
           ...log.slice(-19),
           { clock, text: label },
@@ -459,7 +493,7 @@ export default function MatchPage() {
   // sebelum pengguna sempat membaca modal (efek React saja terlalu lambat
   // pada kecepatan 4x).
   useEffect(() => {
-    if (!engine || !matchRef.current || !matchReady || paused || !started)
+    if (!engine || !matchRef.current || !matchReady || paused || replayPaused || !started)
       return;
     const match = matchRef.current;
     const timer = window.setInterval(() => {
@@ -489,7 +523,7 @@ export default function MatchPage() {
       }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [engine, paused, speed, matchReady, started, runAdaptation]);
+  }, [engine, paused, replayPaused, speed, matchReady, started, runAdaptation]);
 
   // Simpan hasil sekali saat full-time / ended (idempotent per matchId).
   useEffect(() => {
@@ -517,6 +551,7 @@ export default function MatchPage() {
         ? { ...opponent.tactics }
         : config.awayTactics,
       opponentCommands: opponentCommandsRef.current,
+      coachCommands: coachCommandsRef.current,
     });
     saveMatchResult({
       matchId,
@@ -532,6 +567,14 @@ export default function MatchPage() {
       mode: config.mode ?? "coach",
       engine: "live",
       playedAt: new Date().toISOString(),
+      // W1: simpan MatchState final bersama hasil — Watch Match bisa
+      // langsung memakai detail tersimpan ("stored") tanpa replay.
+      detail: {
+        matchId,
+        source: "stored",
+        state: liveState,
+        capturedAt: new Date().toISOString(),
+      },
     });
     setResultSaved(true);
   }, [liveState, config, matchId]);
@@ -604,6 +647,89 @@ export default function MatchPage() {
   const clock = liveState ? formatClock(liveState.clockSeconds) : "00:00";
   const phase = liveState?.phase ?? "prematch";
   const isFinished = phase === "fulltime" || phase === "ended";
+
+  // F3: ringkasan pasca-laga — posisi klasemen sesudah vs sebelum laga
+  // ini (bila karier), atau pencatatan hasil (bila bukan karier).
+  // Hasil sudah di-settlement ke karier game oleh saveMatchResult
+  // (trySettleCareerMatch), jadi game.results sudah memuat laga ini
+  // saat resultSaved true. Perhitungan memakai computeLeagueTable yang
+  // sama dengan Career Hub, jadi angkanya konsisten dengan hub.
+  useEffect(() => {
+    if (!isFinished || !resultSaved || !config) return;
+    if (config.source !== "career" || !config.fixtureId) {
+      setTableLine("Hasil tercatat di riwayat pertandingan.");
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const game = loadActiveGameCareer();
+        if (!game || !game.clubId) {
+          if (!cancelled)
+            setTableLine(
+              "Klasemen diperbarui — buka Career Hub untuk melihat posisi terbaru.",
+            );
+          return;
+        }
+        const allClubs = await getClubs();
+        const leagueClubs = allClubs.filter((c) =>
+          game.leagueIds.includes(c.leagueId),
+        );
+        if (leagueClubs.length < 2) {
+          if (!cancelled)
+            setTableLine(
+              "Klasemen diperbarui — buka Career Hub untuk melihat posisi terbaru.",
+            );
+          return;
+        }
+        const fixtures =
+          game.fixtures ?? buildSeasonFixtures(leagueClubs, game.season);
+        const results = game.results ?? [];
+        const after = computeLeagueTable(
+          leagueClubs,
+          fixtures,
+          results,
+          game.currentDate,
+          game.clubId,
+          game.legacyLeagueTable,
+        );
+        const before = computeLeagueTable(
+          leagueClubs,
+          fixtures,
+          results.filter((r) => r.fixtureId !== config.fixtureId),
+          game.currentDate,
+          game.clubId,
+          game.legacyLeagueTable,
+        );
+        const posAfter =
+          after.findIndex((r) => r.clubId === game.clubId) + 1;
+        const posBefore =
+          before.findIndex((r) => r.clubId === game.clubId) + 1;
+        if (cancelled || posAfter === 0) return;
+        const clubName = game.clubName ?? config.home.name;
+        const move =
+          posBefore > 0 && posAfter < posBefore
+            ? "naik"
+            : posBefore > 0 && posAfter > posBefore
+              ? "turun"
+              : "tetap";
+        const posText =
+          move === "tetap"
+            ? `tetap di posisi ${posAfter}`
+            : `${move} ke posisi ${posAfter}`;
+        if (!cancelled)
+          setTableLine(`Klasemen diperbarui: ${clubName} ${posText}.`);
+      } catch {
+        if (!cancelled)
+          setTableLine(
+            "Klasemen diperbarui — buka Career Hub untuk melihat posisi terbaru.",
+          );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isFinished, resultSaved, config]);
 
   // V3 (V2 must-fix #10, lanjutan F3): laga live harus mendarat di atas
   // (pitch terlihat). Transisi prematch → live TIDAK mengganti rute dan
@@ -1071,6 +1197,8 @@ export default function MatchPage() {
               homeLineup={xiPlayers.map((p) => p.name)}
               awayLineup={awayLineupNames}
               replayHistory={replayHistoryRef.current}
+              // Jeda jam laga selama replay gol terbuka (Batch 12).
+              onReplayOpenChange={setReplayPaused}
             />
           </div>
 
@@ -1080,9 +1208,10 @@ export default function MatchPage() {
               type="button"
               onClick={() => setPaused((p) => !p)}
               disabled={!engine || isFinished}
+              title={replayPaused ? "Dijeda otomatis — replay gol sedang terbuka" : undefined}
               className="rounded-xl bg-night-700 px-5 py-2.5 text-sm font-semibold disabled:opacity-40"
             >
-              {paused ? "▶ Lanjutkan" : "⏸ Pause"}
+              {paused || replayPaused ? "▶ Lanjutkan" : "⏸ Pause"}
             </button>
             <div
               className="flex rounded-xl border border-night-600"
@@ -1283,20 +1412,37 @@ export default function MatchPage() {
       {isFinished && (
         <div className="mt-4 rounded-2xl border border-pitch-500 bg-pitch-600/10 p-4">
           <p className="font-bold">
-            Full-time: {formatFixture(config.home.name, config.away.name)}{" "}
+            Pertandingan selesai: {formatFixture(config.home.name, config.away.name)}{" "}
             {score[0]} – {score[1]}
           </p>
           <p className="mt-1 text-sm text-zinc-400">
             {resultSaved
-              ? "Hasil tersimpan dengan ID pertandingan ini (satu matchId = satu hasil)."
+              ? "Hasil sudah tersimpan dan tidak bisa dimainkan ulang."
               : "Hasil sedang disimpan…"}
           </p>
-          <Link
-            href="/play"
-            className="mt-3 inline-block rounded-xl bg-pitch-600 px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            Kembali ke Play Center →
-          </Link>
+          {tableLine && (
+            <p className="mt-1 text-sm text-zinc-300" data-testid="match-post-table">
+              {tableLine}
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {returnToHub && (
+              <Link
+                href={hubShell ? "/game/career/hub?shell=1" : "/game/career/hub"}
+                className="inline-block rounded-xl bg-pitch-600 px-5 py-2.5 text-sm font-semibold text-white"
+              >
+                Kembali ke Career Hub →
+              </Link>
+            )}
+            <Link
+              href="/play"
+              className={`inline-block rounded-xl px-5 py-2.5 text-sm font-semibold text-white ${
+                returnToHub ? "bg-night-700" : "bg-pitch-600"
+              }`}
+            >
+              Kembali ke Play Center →
+            </Link>
+          </div>
         </div>
       )}
 

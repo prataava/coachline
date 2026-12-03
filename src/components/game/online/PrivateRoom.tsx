@@ -12,12 +12,15 @@ import { generateRoomCode, isValidRoomCodeFormat } from "./room-code";
 export default function PrivateRoom() {
   const [code, setCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  /** O4: pesan saat salin ke clipboard gagal. */
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [checkInput, setCheckInput] = useState("");
   const [checkResult, setCheckResult] = useState<string | null>(null);
 
   function createCode() {
     setCode(generateRoomCode());
     setCopied(false);
+    setCopyError(null);
     setCheckResult(null);
   }
 
@@ -26,8 +29,12 @@ export default function PrivateRoom() {
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
+      setCopyError(null);
     } catch {
+      // O4: clipboard ditolak (izin / konteks tidak aman) — jangan diam:
+      // tampilkan kode agar bisa disalin manual.
       setCopied(false);
+      setCopyError(`Gagal menyalin — salin manual: ${code}`);
     }
   }
 
@@ -89,6 +96,11 @@ export default function PrivateRoom() {
           </button>
         )}
       </div>
+      {copyError && (
+        <p className="cl-online-error" role="alert" data-testid="room-copy-error">
+          {copyError}
+        </p>
+      )}
 
       <div className="cl-online-notice" style={{ marginTop: 18 }}>
         <p>
@@ -97,9 +109,7 @@ export default function PrivateRoom() {
         <p>
           Tidak ada server lobby, tidak ada daftar room, dan tidak ada
           pemain lain yang bisa memasukkan kode ini. Room sungguhan butuh
-          proyek Supabase &ldquo;coachline&rdquo; (Auth + tabel rooms +
-          Realtime) — belum dibuat, menunggu keputusan user (lihat
-          MULTIPLAYER-ARCHITECTURE.md §10).
+          server lobby — belum tersedia.
         </p>
       </div>
 

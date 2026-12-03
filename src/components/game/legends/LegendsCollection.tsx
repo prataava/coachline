@@ -64,6 +64,8 @@ export default function LegendsCollection({
   const [difficulty, setDifficulty] = useState<MatchConfig["difficulty"]>("semipro");
   const [arenaConfig, setArenaConfig] = useState<MatchConfig | null>(null);
   const [arenaKey, setArenaKey] = useState(0);
+  /** ID hasil untuk arena yang sedang berjalan (L1: hasil disimpan per ID ini). */
+  const [arenaMatchId, setArenaMatchId] = useState<string | null>(null);
 
   // Penanda hidrasi untuk E2E: tombol tab tidak merespons sebelum React
   // terhidrasi (SSR), jadi test menunggu atribut ini sebelum mengklik.
@@ -105,6 +107,11 @@ export default function LegendsCollection({
   function startClassic() {
     const cfg = buildClassicConfig();
     if (!cfg) return;
+    // L1: tiap arena baru dapat matchId sendiri + config tersimpan, agar
+    // hasil full-time bisa disimpan (dan di-replay) oleh arena.
+    const matchId = newMatchId();
+    saveMatchConfig(matchId, { ...cfg, source: "classic" });
+    setArenaMatchId(matchId);
     setArenaConfig(cfg);
     setArenaKey((k) => k + 1);
   }
@@ -128,7 +135,13 @@ export default function LegendsCollection({
       <header className="border-b border-night-600 bg-night-800 px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-black tracking-tight text-white">Football Legends Collection</h1>
+            {/* <a> biasa (bukan Next Link): koleksi ini juga hidup di dalam
+                shell game di URL "/" — Link ke URL yang sama tidak
+                me-remount shell sehingga klik tidak terlihat hasilnya. */}
+            <a href="/" className="text-sm font-bold text-pitch-400 hover:underline" data-testid="legends-back">
+              ← Kembali
+            </a>
+            <h1 className="mt-1 text-2xl font-black tracking-tight text-white">Football Legends Collection</h1>
             <p className="mt-0.5 text-sm text-zinc-400">
               {legends.length} legenda · {squads.length} skuad historis · data bersumber, rating = estimasi game
             </p>
@@ -484,7 +497,13 @@ export default function LegendsCollection({
                 </p>
               </section>
             ) : (
-              <ClassicMatchArena key={arenaKey} config={arenaConfig} onExit={() => setArenaConfig(null)} />
+              <ClassicMatchArena
+                key={arenaKey}
+                config={arenaConfig}
+                matchId={arenaMatchId ?? undefined}
+                onExit={() => setArenaConfig(null)}
+                onReplay={startClassic}
+              />
             )}
           </div>
         )}

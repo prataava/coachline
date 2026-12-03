@@ -176,6 +176,20 @@ export default function DraftArena() {
     setPickError(null);
   }
 
+  // O2: klik slot yang sudah terisi mengosongkannya (pick dibatalkan,
+  // pemain kembali tersedia) dan memilih slot itu — salah pick tidak
+  // lagi memaksa ulang draft dari nol. Pick rival yang sudah terjadi
+  // tetap berlaku: pemain yang diambil rival tidak kembali.
+  function clearSlot(slotIndex: number) {
+    if (!active) return;
+    setActive({
+      ...active,
+      userPicks: active.userPicks.filter((p) => p.slotIndex !== slotIndex),
+    });
+    setSelectedSlot(slotIndex);
+    setPickError(null);
+  }
+
   function saveDraft() {
     if (!active || !pool) return;
     const record = buildSquadRecord(active, pool);
@@ -416,7 +430,8 @@ export default function DraftArena() {
       <p className="cl-online-hint">
         Klik slot di lapangan, lalu pilih pemain. Setelah tiap pilihanmu,
         Rival (AI Lokal) otomatis mengambil pemain terbaik yang tersisa —
-        pemain yang sudah diambil rival tidak bisa kamu pilih lagi.
+        pemain yang sudah diambil rival tidak bisa kamu pilih lagi. Klik
+        slot yang sudah terisi untuk mengosongkannya dan mengganti pick.
       </p>
 
       <p className="cl-online-progress" data-testid="draft-progress">
@@ -442,7 +457,7 @@ export default function DraftArena() {
                 type="button"
                 data-testid={`draft-slot-${i}`}
                 aria-label={`Slot ${i + 1} ${slot.detail}${p ? `: ${p.name}` : " (kosong)"}`}
-                onClick={() => !p && setSelectedSlot(i)}
+                onClick={() => (p ? clearSlot(i) : setSelectedSlot(i))}
                 style={{ left: `${slot.x}%`, top: `${100 - slot.y}%` }}
                 className={`cl-online-slot ${
                   selectedSlot === i ? "cl-online-slot--selected" : ""
@@ -475,7 +490,8 @@ export default function DraftArena() {
           </div>
           {selectedSlot === null ? (
             <p className="cl-online-hint">
-              Klik slot kosong di lapangan untuk memilih pemain.
+              Klik slot di lapangan untuk memilih pemain — klik slot terisi
+              untuk mengosongkannya dan mengganti pick.
             </p>
           ) : (
             <>
@@ -581,6 +597,13 @@ function SavedSquads({
 }) {
   return (
     <div className="cl-online-saved-list">
+      {/* O3: error "Main vs AI" dirender SEKALI di atas daftar — sebelumnya
+          dirender di dalam map, jadi muncul berulang di bawah tiap kartu. */}
+      {playError && (
+        <p className="cl-online-error" data-testid="draft-play-error">
+          {playError}
+        </p>
+      )}
       {saved.map((s) => (
         <article
           key={s.id}
@@ -633,11 +656,6 @@ function SavedSquads({
               Hapus
             </button>
           </div>
-          {playError && (
-            <p className="cl-online-error" data-testid="draft-play-error">
-              {playError}
-            </p>
-          )}
           <p className="cl-online-note">
             Tombol &ldquo;Main vs AI&rdquo; memainkan skuad draft ini apa adanya
             di match shell utama (/match/[id], Coach Mode) melawan satu klub

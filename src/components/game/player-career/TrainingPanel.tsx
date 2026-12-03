@@ -64,6 +64,8 @@ export default function TrainingPanel({
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingPlayedMatch | null>(null);
   const [pendingResult, setPendingResult] = useState<StoredMatchResult | null>(null);
+  /** P2: konfirmasi 2-tahap sebelum "Jalankan 1 Minggu" menghanguskan laga tertunda. */
+  const [confirmRunWeek, setConfirmRunWeek] = useState(false);
   const router = useRouter();
 
   const refreshPending = () => {
@@ -188,6 +190,7 @@ export default function TrainingPanel({
     clearPendingPlayedMatch();
     setPending(null);
     setPendingResult(null);
+    setConfirmRunWeek(false);
     setLastWeek(report);
     setLastTraining(null);
     setMessage(null);
@@ -198,6 +201,7 @@ export default function TrainingPanel({
     clearPendingPlayedMatch();
     setPending(null);
     setPendingResult(null);
+    setConfirmRunWeek(false);
   };
 
   const focus = focuses.find((f) => f.id === focusId) ?? focuses[0];
@@ -224,6 +228,23 @@ export default function TrainingPanel({
 
   const runWeek = () => {
     if (!focus) return;
+    // P2: pending match hanya dikenali untuk minggu ini — bila minggu
+    // maju, pending lama tak bisa diklaim/dibatalkan lagi dan hasil laga
+    // hilang diam-diam. Minta konfirmasi dulu, lalu hapuskan pending
+    // secara eksplisit sebelum minggu berjalan.
+    if (pending && !confirmRunWeek) {
+      setConfirmRunWeek(true);
+      setMessage(
+        "Laga tertunda minggu ini belum diklaim — bila minggu dijalankan sekarang, laga itu hangus dan hasilnya hilang. Tekan “Jalankan 1 Minggu” sekali lagi untuk tetap lanjut, atau klaim/batalkan laga di atas.",
+      );
+      return;
+    }
+    if (pending) {
+      clearPendingPlayedMatch();
+      setPending(null);
+      setPendingResult(null);
+    }
+    setConfirmRunWeek(false);
     const { career: next, report } = advanceWeek(career, {
       focusId: focus.id,
       intensity,
@@ -270,7 +291,7 @@ export default function TrainingPanel({
                 data-testid="pc-resume-match"
                 href={`/match/direct/${pending.matchId}`}
               >
-                Lanjutkan Laga →
+                Main Ulang Laga →
               </a>
               <button
                 type="button"
@@ -281,6 +302,10 @@ export default function TrainingPanel({
                 Batalkan Laga Tertunda
               </button>
             </div>
+            <p className="cl-pc-small" style={{ marginTop: 8 }}>
+              Laga dimulai dari awal — progres laga sebelumnya tidak
+              dilanjutkan.
+            </p>
           </div>
         )}
         {pending && pendingResult && (
@@ -403,7 +428,9 @@ export default function TrainingPanel({
               disabled={career.injuryWeeksLeft > 0}
               onClick={runWeek}
             >
-              Jalankan 1 Minggu (Latihan + Laga)
+              {pending && confirmRunWeek
+                ? "Ya, Jalankan 1 Minggu (Laga Tertunda Hangus)"
+                : "Jalankan 1 Minggu (Latihan + Laga)"}
             </button>
           </div>
           <p className="cl-pc-small" style={{ marginTop: 10 }}>

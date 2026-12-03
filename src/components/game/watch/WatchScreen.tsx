@@ -165,7 +165,15 @@ export default function WatchScreen() {
         const map = new Map<string, Player>();
         for (const p of [...homeSquad, ...awaySquad]) map.set(p.id, p);
         setPlayerMap(map);
-        const replayConfig = withRealPlayers(cfg, homeSquad, awaySquad);
+        // W1: bila getPlayersByClub mengembalikan [] (klub historis /
+        // skuad draft tidak ada di database modern), withRealPlayers
+        // akan menimpa `players` eksplisit di config dengan [] — nama
+        // legenda/draft hilang dan replay rusak. Dalam kasus itu pakai
+        // config apa adanya: config sudah membawa `players` eksplisit.
+        const hasRealSquads = homeSquad.length > 0 && awaySquad.length > 0;
+        const replayConfig = hasRealSquads
+          ? withRealPlayers(cfg, homeSquad, awaySquad)
+          : cfg;
         const state = await replayMatchAsync(replayConfig, setProgress);
         const outcome = verifyReplay(state, found);
         if (!outcome.verified) {
@@ -362,6 +370,25 @@ export default function WatchScreen() {
               <p className="wt-muted">
                 Detail lengkap (event log, statistik, rating) tidak tersedia
                 untuk laga ini — bukan data dummy.
+              </p>
+              <p className="wt-muted">
+                <Link href="/game/quickplay" className="wt-link">
+                  Buka Quick Play →
+                </Link>{" "}
+                ·{" "}
+                <button
+                  type="button"
+                  className="wt-link"
+                  onClick={() => {
+                    setSelectedId(null);
+                    setResult(null);
+                    setDetail(null);
+                    setConfig(null);
+                    setStatus("loading");
+                  }}
+                >
+                  ← Kembali ke daftar
+                </button>
               </p>
             </div>
           ) : state && result ? (

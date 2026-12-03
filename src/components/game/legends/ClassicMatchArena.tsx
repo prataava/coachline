@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createLiveMatch, getState, liveStep } from "@/lib/engine/live";
 import type { LiveMatch, MatchConfig, MatchState } from "@/lib/engine/live";
+import { saveMatchResult } from "@/lib/play/match-store";
 import { formatPossession } from "@/lib/game/format";
 import { PitchLines } from "@/components/game/ui-kit/PitchLines";
 
@@ -34,16 +35,25 @@ const PHASE_LABEL: Record<string, string> = {
 
 export default function ClassicMatchArena({
   config,
+  matchId,
   onExit,
+  onReplay,
 }: {
   config: MatchConfig;
+  /** ID hasil tersimpan (dibuat parent saat arena dimulai). */
+  matchId?: string;
   onExit: () => void;
+  /** Mulai ulang Classic Match dari awal (config + matchId baru). */
+  onReplay?: () => void;
 }) {
   const matchRef = useRef<LiveMatch | null>(null);
   const [state, setState] = useState<MatchState | null>(null);
   const [running, setRunning] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  /** Hasil sudah tersimpan (idempotent per matchId). */
+  const [saved, setSaved] = useState(false);
+  const savedRef = useRef(false);
   const speedRef = useRef(speed);
   speedRef.current = speed;
 
@@ -82,6 +92,42 @@ export default function ClassicMatchArena({
 
   const finished = state?.phase === "fulltime" || state?.phase === "ended";
   const events = useMemo(() => [...(state?.events ?? [])].slice(-8).reverse(), [state]);
+
+  // L1: simpan hasil Classic Match sekali saat full-time (skor + detail
+  // MatchState final) agar bisa ditonton ulang di Watch Match. Idempotent:
+  // saveMatchResult menolak duplikat per matchId, dan savedRef menjaga
+  // dari penyimpanan ganda di render ini.
+  function saveResult(finalState: MatchState): boolean {
+    if (!matchId || savedRef.current) return savedRef.current;
+    savedRef.current = true;
+    saveMatchResult({
+      matchId,
+      source: "classic",
+      homeName: config.home.name,
+      awayName: config.away.name,
+      score: finalState.score,
+      difficulty: config.difficulty,
+      durationMinutes: config.durationMinutes,
+      stadium: config.stadium,
+      weather: config.weather,
+      mode: "coach",
+      engine: "live",
+      playedAt: new Date().toISOString(),
+      detail: {
+        matchId,
+        source: "stored",
+        state: finalState,
+        capturedAt: new Date().toISOString(),
+      },
+    });
+    setSaved(true);
+    return true;
+  }
+
+  useEffect(() => {
+    if (finished && state) saveResult(state);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished, state, matchId]);
 
   if (error) {
     return (
@@ -207,9 +253,38 @@ export default function ClassicMatchArena({
             </ul>
           )}
           {finished && (
-            <p className="mt-3 rounded-lg bg-pitch-600/20 px-3 py-2 text-sm font-bold text-white" data-testid="arena-fulltime">
-              Full-time: {config.home.name} {state?.score[0]} – {state?.score[1]} {config.away.name}
-            </p>
+            <>
+              <p className="mt-3 rounded-lg bg-pitch-600/20 px-3 py-2 text-sm font-bold text-white" data-testid="arena-fulltime">
+                Full-time: {config.home.name} {state?.score[0]} – {state?.score[1]} {config.away.name}
+              </p>
+              <p className="mt-2 text-sm text-zinc-300" data-testid="arena-save-status">
+                {saved
+                  ? "Hasil tersimpan ✓ — bisa ditonton ulang di Watch Match."
+                  : "Hasil belum tersimpan — tekan “Simpan Hasil” di bawah."}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {!saved && (
+                  <button
+                    type="button"
+                    onClick={() => state && saveResult(state)}
+                    data-testid="arena-save-result"
+                    className="rounded-xl bg-pitch-600 px-4 py-2 text-sm font-black text-white hover:bg-pitch-500"
+                  >
+                    Simpan Hasil
+                  </button>
+                )}
+                {onReplay && (
+                  <button
+                    type="button"
+                    onClick={onReplay}
+                    data-testid="arena-play-again"
+                    className="rounded-xl bg-night-700 px-4 py-2 text-sm font-bold text-white hover:bg-night-600"
+                  >
+                    ↻ Main Lagi
+                  </button>
+                )}
+              </div>
+            </>
           )}
         </div>
       </div>

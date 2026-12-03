@@ -83,6 +83,8 @@ export default function ChallengeScreen() {
   const [slots, setSlots] = useState<ChallengeSlotSummary[]>([]);
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** C2: konfirmasi 2-tahap sebelum menghapus challenge (konsisten dengan MyClub/PlayerCareer). */
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
 
   useEffect(() => {
     getLeagues()
@@ -126,6 +128,7 @@ export default function ChallengeScreen() {
       setActive(game);
       setScenarioId(null);
       setNotice(null);
+      setConfirmAbandon(false);
     }
   }, []);
 
@@ -164,11 +167,40 @@ export default function ChallengeScreen() {
 
   const abandonChallenge = useCallback(() => {
     if (!active) return;
+    // C2: klik pertama hanya mengaktifkan konfirmasi; klik kedua menghapus.
+    if (!confirmAbandon) {
+      setConfirmAbandon(true);
+      return;
+    }
     deleteChallenge(active.id);
     setActive(null);
+    setConfirmAbandon(false);
     setSlots(listChallengeSlots());
     setNotice("Challenge dihapus.");
-  }, [active]);
+  }, [active, confirmAbandon]);
+
+  // C3: mulai ulang skenario yang sama setelah menang/kalah.
+  const restartChallenge = useCallback(() => {
+    if (!active || !leagueData) return;
+    const club = leagueData.clubsById[active.clubId];
+    if (!club) return;
+    const oldId = active.id;
+    const game = createChallenge({
+      scenarioId: active.scenarioId,
+      club,
+      leagueName: active.leagueName,
+      clubs: leagueData.clubs,
+      squads: leagueData.squads,
+    });
+    deleteChallenge(oldId);
+    saveChallenge(game);
+    setActive(game);
+    setConfirmAbandon(false);
+    setSlots(listChallengeSlots());
+    setNotice(
+      `Challenge "${getScenarioMeta(active.scenarioId).title}" dimulai ulang — ${club.name}.`,
+    );
+  }, [active, leagueData]);
 
   /* ------------------------------ HUB ------------------------------ */
   if (active) {
@@ -268,14 +300,46 @@ export default function ChallengeScreen() {
                   ? "Challenge Selesai"
                   : "Mainkan Pekan Berikutnya"}
             </button>
-            <button
-              type="button"
-              className="cl-btn-ghost"
-              data-testid="challenge-delete"
-              onClick={abandonChallenge}
-            >
-              Hapus Challenge
-            </button>
+            {active.status !== "active" && (
+              <button
+                type="button"
+                className="cl-btn-primary"
+                data-testid="challenge-restart"
+                onClick={restartChallenge}
+                disabled={!leagueData}
+              >
+                ↻ Mulai Ulang Skenario
+              </button>
+            )}
+            {confirmAbandon ? (
+              <>
+                <button
+                  type="button"
+                  className="cl-btn-ghost"
+                  data-testid="challenge-delete-confirm"
+                  onClick={abandonChallenge}
+                >
+                  Ya, hapus challenge ini
+                </button>
+                <button
+                  type="button"
+                  className="cl-btn-ghost"
+                  data-testid="challenge-delete-cancel"
+                  onClick={() => setConfirmAbandon(false)}
+                >
+                  Batal
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="cl-btn-ghost"
+                data-testid="challenge-delete"
+                onClick={abandonChallenge}
+              >
+                Hapus Challenge
+              </button>
+            )}
             <button
               type="button"
               className="cl-btn-ghost"
@@ -283,6 +347,7 @@ export default function ChallengeScreen() {
               onClick={() => {
                 setActive(null);
                 setScenarioId(null);
+                setConfirmAbandon(false);
               }}
             >
               ← Daftar Skenario
@@ -574,7 +639,7 @@ export default function ChallengeScreen() {
               {CHALLENGE_SCENARIOS.map((s) => scenarioCard(s))}
             </div>
 
-            <h2 className="cl-challenge-section-title">Segera Hadir</h2>
+            <h2 className="cl-challenge-section-title">Skenario berikutnya</h2>
             <p className="cl-challenge-subtitle">
               Skenario di bawah ini belum bisa dimainkan — alasannya jujur, bukan
               tombol palsu.
@@ -592,7 +657,6 @@ export default function ChallengeScreen() {
                   >
                     <span className="cl-challenge-art-tag">Segera Hadir</span>
                   </span>
-                  <p className="cl-challenge-card-eyebrow">Segera Hadir</p>
                   <h2>{s.title}</h2>
                   <p>{s.tagline}</p>
                   <p className="cl-challenge-card-desc">{s.reason}</p>
