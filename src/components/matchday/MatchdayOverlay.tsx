@@ -398,8 +398,15 @@ export default function MatchdayOverlay({
         </div>
       )}
 
-      {/* Tombol buka replay manual (bila riwayat tersedia & replay tertutup). */}
-      {!replayOpen && replayHistory.length > 5 && phase === "playing" && (
+      {/* Tombol buka replay manual (bila riwayat tersedia & replay tertutup).
+          Juga setelah full-time (Sisa Visual, 3 Des 2026): riwayat 10 detik
+          terakhir membeku saat laga selesai, jadi replay tetap bisa dibuka
+          dari halaman laga — jam sudah berhenti, tidak ada efek ke skor. */}
+      {!replayOpen &&
+        replayHistory.length > 5 &&
+        (phase === "playing" ||
+          phase === "fulltime" ||
+          phase === "ended") && (
         <button
           type="button"
           onClick={() => {
