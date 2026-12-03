@@ -187,8 +187,19 @@ export default function DressingRoomScreen() {
 
   const suggestedTalk = useMemo(() => {
     if (!lastResult) return "passionate" as TeamTalkKind;
-    return recommendTeamTalk(lastResult.score[0], lastResult.score[1]);
-  }, [lastResult]);
+    // Orientasi dari sisi tim pengguna (Des 2026): bila klub karier
+    // adalah tim tandang pada laga terakhir, skor dibalik sebelum masuk
+    // recommendTeamTalk. Bila hasil bukan dari klub ini (mis. hasil
+    // karier lain), pakai konvensi lama (kandang dulu).
+    const userIsAway =
+      !!career?.clubId &&
+      (lastResult.awayClubId === career.clubId ||
+        (lastResult.awayClubId === undefined &&
+          lastResult.awayName === career.clubName));
+    return userIsAway
+      ? recommendTeamTalk(lastResult.score[1], lastResult.score[0])
+      : recommendTeamTalk(lastResult.score[0], lastResult.score[1]);
+  }, [lastResult, career]);
 
   const leaders = squad.slice(0, 3);
   const influencers = squad.slice(3, 8);

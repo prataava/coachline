@@ -25,6 +25,14 @@ interface TeamTalkModalProps {
   homeName: string;
   awayName: string;
   score: [number, number];
+  /**
+   * Sisi tim pengguna (0 = kandang, 1 = tandang). Default 0 — asumsi lama
+   * bahwa tim pengguna selalu kandang. WAJIB diisi 1 bila klub pengguna
+   * adalah tim tandang, kalau tidak saran + penjelasan skor terbalik
+   * (bug Des 2026: Madrid tandang unggul 2–4 disarankan "Tuntut Lebih —
+   * tim tertinggal"). Stamina "tim" juga mengikuti sisi ini.
+   */
+  userSide?: 0 | 1;
   /** Ringkasan babak pertama (hanya half-time). */
   summary?: {
     shots: [number, number];
@@ -44,13 +52,17 @@ export default function TeamTalkModal({
   homeName,
   awayName,
   score,
+  userSide = 0,
   summary,
   livePlayers,
   onChoose,
   onSkip,
 }: TeamTalkModalProps) {
-  const recommended = recommendTeamTalk(score[0], score[1]);
-  const homeLive = (livePlayers ?? []).filter((p) => p.team === 0);
+  // Skor SELALU dibaca dari sisi tim pengguna (bukan selalu kandang).
+  const userScore = score[userSide];
+  const oppScore = score[userSide === 0 ? 1 : 0];
+  const recommended = recommendTeamTalk(userScore, oppScore);
+  const homeLive = (livePlayers ?? []).filter((p) => p.team === userSide);
   const avgStamina =
     homeLive.length > 0
       ? homeLive.reduce((a, p) => a + p.stamina, 0) / homeLive.length
@@ -118,9 +130,9 @@ export default function TeamTalkModal({
           {TEAM_TALKS.find((t) => t.kind === recommended)?.label}
         </strong>{" "}
         {moment === "halftime"
-          ? score[0] < score[1]
+          ? userScore < oppScore
             ? "— tim tertinggal, tuntut reaksi."
-            : score[0] - score[1] >= 2
+            : userScore - oppScore >= 2
               ? "— tim unggul jauh, jaga emosi tetap tenang."
               : "— laga ketat, bakar semangat untuk babak kedua."
           : "— awali laga dengan pesan yang jelas."}

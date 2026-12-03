@@ -663,6 +663,20 @@ export default function MatchPage() {
   }, [liveState, config]);
 
   const score: [number, number] = liveState?.score ?? [0, 0];
+  // Sisi tim pengguna untuk saran Team Talk (Des 2026): saran harus
+  // dibaca dari sisi tim pengguna — bila klub karier aktif adalah tim
+  // tandang, skor dibalik di TeamTalkModal. Hanya untuk laga karier;
+  // Quick/Classic memakai konvensi lama (tim pengguna = kandang).
+  const userSide: 0 | 1 = useMemo(() => {
+    if (!config || config.source !== "career") return 0;
+    try {
+      const game = loadActiveGameCareer();
+      if (game?.clubId && game.clubId === config.away.clubId) return 1;
+    } catch {
+      // Abaikan — fallback kandang.
+    }
+    return 0;
+  }, [config]);
   const clock = liveState ? formatClock(liveState.clockSeconds) : "00:00";
   const phase = liveState?.phase ?? "prematch";
   const isFinished = phase === "fulltime" || phase === "ended";
@@ -1472,6 +1486,7 @@ export default function MatchPage() {
         homeName={config.home.name}
         awayName={config.away.name}
         score={score}
+        userSide={userSide}
         summary={
           liveState
             ? {

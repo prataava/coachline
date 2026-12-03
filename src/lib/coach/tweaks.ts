@@ -247,13 +247,20 @@ export function teamTalkCommand(kind: TeamTalkKind): CoachCommand {
   return { type: "teamtalk", payload: { kind } };
 }
 
-/** Rekomendasi asisten untuk half-time berdasarkan skor (bukan perintah). */
+/**
+ * Rekomendasi asisten untuk half-time berdasarkan skor (bukan perintah).
+ * Parameter SELALU dari sisi tim pengguna: skor tim pengguna dulu, lalu
+ * skor lawan. Pemanggil WAJIB mengorientasikan skor bila tim pengguna
+ * adalah tim tandang — kalau tidak, saran terbalik saat pengguna tandang
+ * (bug Des 2026: Madrid tandang unggul 2–4 disarankan "Tuntut Lebih —
+ * tim tertinggal" karena fungsi dipanggil dengan skor kandang dulu).
+ */
 export function recommendTeamTalk(
-  homeScore: number,
-  awayScore: number,
+  userScore: number,
+  opponentScore: number,
 ): TeamTalkKind {
-  if (homeScore < awayScore) return "demanding";
-  if (homeScore - awayScore >= 2) return "calm";
+  if (userScore < opponentScore) return "demanding";
+  if (userScore - opponentScore >= 2) return "calm";
   return "passionate";
 }
 

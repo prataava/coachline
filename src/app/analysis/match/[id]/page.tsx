@@ -666,7 +666,21 @@ export default function MatchAnalysisPage() {
       ]
     : [];
 
-  const recommendedTalk = recommendTeamTalk(result.score[0], result.score[1]);
+  // Orientasi saran team talk (Des 2026): untuk laga karier, saran
+  // dibaca dari sisi klub manajer — bila klub manajer tandang, skor
+  // dibalik. Laga non-karier memakai konvensi lama (kandang dulu).
+  const managerIsAway = (() => {
+    if (result.source !== "career") return false;
+    try {
+      const managerClubId = loadCareer()?.contract.clubId;
+      return !!managerClubId && result.awayClubId === managerClubId;
+    } catch {
+      return false;
+    }
+  })();
+  const recommendedTalk = managerIsAway
+    ? recommendTeamTalk(result.score[1], result.score[0])
+    : recommendTeamTalk(result.score[0], result.score[1]);
 
   function saveMeeting(talk: TeamTalkKind) {
     if (!result) return;
