@@ -78,6 +78,12 @@ export default function LegendsCollection({
     [category, position, country, query],
   );
   const selected = legends.find((l) => l.id === selectedId) ?? null;
+  // Bila file foto legenda terpilih gagal dimuat, kembali ke avatar
+  // pengganti (jangan biarkan <img> rusak); reset tiap ganti pilihan.
+  const [detailImgFailed, setDetailImgFailed] = useState(false);
+  useEffect(() => {
+    setDetailImgFailed(false);
+  }, [selectedId]);
   const selectedSquad = squads.find((s) => s.id === selectedSquadId) ?? null;
   const countries = useMemo(() => legendCountries(), []);
   const xi1 = useMemo(() => legendsXI(1), []);
@@ -232,11 +238,12 @@ export default function LegendsCollection({
               {selected ? (
                 <>
                   <div className="flex gap-4">
-                    {selected.photoUrl ? (
+                    {selected.photoUrl && !detailImgFailed ? (
                       <div className="shrink-0">
                         <img
                           src={selected.photoUrl}
                           alt={`Foto ${selected.name}`}
+                          onError={() => setDetailImgFailed(true)}
                           style={{
                             width: 112,
                             height: 140,
@@ -253,11 +260,17 @@ export default function LegendsCollection({
                         ) : null}
                       </div>
                     ) : (
-                      <PlayerAvatar
-                        name={selected.name}
-                        position={selected.position}
-                        size={112}
-                      />
+                      <div className="shrink-0">
+                        <PlayerAvatar
+                          name={selected.name}
+                          position={selected.position}
+                          size={112}
+                          showNote={false}
+                        />
+                        <p className="mt-1 max-w-[112px] text-center text-[10px] leading-snug text-zinc-500">
+                          Foto belum tersedia — avatar pengganti
+                        </p>
+                      </div>
                     )}
                     <div className="min-w-0">
                       <p className="text-xs font-bold uppercase tracking-wide text-pitch-400">{selected.country} · {selected.era}</p>

@@ -91,6 +91,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "club-legends", "ucl", "ballon-dor", "striker"],
     overall: 97,
     bio: "Arsitek Total Football; tiga Ballon d'Or dan tiga Piala Eropa bersama Ajax.",
+    photoUrl: "/legends/johan-cruyff.jpg",
+    photoCredit: "Foto: Rob Mieremet / Anefo — CC0",
+    photoLicense: "CC0",
     achievements: [
       a("Ballon d'Or", "1971, 1973, 1974", "Wikipedia — Ballon d'Or", BALLON),
       a("Piala Eropa / European Cup", "1971, 1972, 1973", "Wikipedia — Johan Cruyff", W("Johan Cruyff")),
@@ -113,6 +116,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "world-cup", "ucl", "ballon-dor", "defensive"],
     overall: 97,
     bio: "Der Kaiser — libero legendaris; juara dunia sebagai pemain (1974) dan pelatih (1990).",
+    photoUrl: "/legends/franz-beckenbauer.jpg",
+    photoCredit: "Foto: Panini — Domain publik",
+    photoLicense: "Domain publik",
     achievements: [
       a("Piala Dunia FIFA", "1974", "Wikipedia — Franz Beckenbauer", W("Franz Beckenbauer")),
       a("Ballon d'Or", "1972, 1976", "Wikipedia — Ballon d'Or", BALLON),
@@ -135,6 +141,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "club-legends", "ucl", "ballon-dor", "striker"],
     overall: 96,
     bio: "La Saeta Rubia — motor lima Piala Eropa beruntun Real Madrid.",
+    photoUrl: "/legends/alfredo-di-stefano.jpg",
+    photoCredit: "Foto: Sumber: River Plate — Domain publik",
+    photoLicense: "Domain publik",
     achievements: [
       a("Piala Eropa / European Cup", "1956, 1957, 1958, 1959, 1960", "Wikipedia — Alfredo Di Stéfano", W("Alfredo Di Stéfano")),
       a("Ballon d'Or", "1957, 1959", "Wikipedia — Ballon d'Or", BALLON),
@@ -157,6 +166,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "ucl", "striker"],
     overall: 96,
     bio: "Kapten Mighty Magyars; 84 gol dalam 85 laga untuk Hungaria.",
+    photoUrl: "/legends/ferenc-puskas.jpg",
+    photoCredit: "Foto: Panini — Domain publik",
+    photoLicense: "Domain publik",
     achievements: [
       a("Medali emas Olimpiade", "1952", "Wikipedia — Ferenc Puskás", W("Ferenc Puskás")),
       a("Piala Eropa / European Cup", "1959, 1960, 1966", "Wikipedia — Ferenc Puskás", W("Ferenc Puskás")),
@@ -179,6 +191,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "ballon-dor", "goalkeeper"],
     overall: 97,
     bio: "Black Spider — satu-satunya kiper pemenang Ballon d'Or.",
+    photoUrl: "/legends/lev-yashin.jpg",
+    photoCredit: "Foto: Ron Kroon / Anefo — CC BY-SA 3.0 nl",
+    photoLicense: "CC BY-SA 3.0 nl",
     achievements: [
       a("Ballon d'Or", "1963", "Wikipedia — Ballon d'Or", BALLON),
       a("Kejuaraan Eropa UEFA", "1960", "Wikipedia — Lev Yashin", W("Lev Yashin")),
@@ -202,6 +217,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "world-cup", "striker"],
     overall: 95,
     bio: "Sayap kanan ajaib; bintang utama Brasil juara dunia 1962.",
+    photoUrl: "/legends/garrincha.jpg",
+    photoCredit: "Foto: El Gráfico — Domain publik",
+    photoLicense: "Domain publik",
     achievements: [
       a("Piala Dunia FIFA", "1958, 1962", "Wikipedia — Garrincha", W("Garrincha")),
       a("Pemain Terbaik Piala Dunia", "1962", "Wikipedia — Garrincha", W("Garrincha")),
@@ -223,6 +241,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "ucl", "ballon-dor", "striker"],
     overall: 96,
     bio: "Pantera Negra — top skor Piala Dunia 1966 dengan 9 gol.",
+    photoUrl: "/legends/eusebio.jpg",
+    photoCredit: "Foto: Panini — Domain publik",
+    photoLicense: "Domain publik",
     achievements: [
       a("Ballon d'Or", "1965", "Wikipedia — Ballon d'Or", BALLON),
       a("Piala Eropa / European Cup", "1962", "Wikipedia — Eusébio", W("Eusébio")),
@@ -245,6 +266,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "world-cup", "ucl", "ballon-dor", "striker", "golden-boot"],
     overall: 96,
     bio: "Der Bomber — 68 gol dalam 62 laga untuk Jerman Barat.",
+    photoUrl: "/legends/gerd-muller.jpg",
+    photoCredit: "Foto: Sumber tidak diketahui — Domain publik",
+    photoLicense: "Domain publik",
     achievements: [
       a("Piala Dunia FIFA", "1974", "Wikipedia — Gerd Müller", W("Gerd Müller")),
       a("Ballon d'Or", "1970", "Wikipedia — Ballon d'Or", BALLON),
@@ -267,6 +291,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "club-legends", "ucl", "ballon-dor", "striker"],
     overall: 94,
     bio: "El Beatle — sayap brilian dari trio United bersama Law & Charlton.",
+    photoUrl: "/legends/george-best.jpg",
+    photoCredit: "Foto: Bert Verhoeff / Anefo — CC0",
+    photoLicense: "CC0",
     achievements: [
       a("Ballon d'Or", "1968", "Wikipedia — Ballon d'Or", BALLON),
       a("Piala Eropa / European Cup", "1968", "Wikipedia — George Best", W("George Best")),
@@ -288,6 +315,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "ballon-dor", "midfield"],
     overall: 96,
     bio: "Tiga Ballon d'Or beruntun; top skor Euro 1984 dengan 9 gol.",
+    photoUrl: "/legends/michel-platini.jpg",
+    photoCredit: "Foto: Kancelaria Presiden Polandia — GFDL 1.2",
+    photoLicense: "GFDL 1.2",
     achievements: [
       a("Ballon d'Or", "1983, 1984, 1985", "Wikipedia — Ballon d'Or", BALLON),
       a("Kejuaraan Eropa UEFA", "1984", "Wikipedia — Michel Platini", W("Michel Platini")),
@@ -310,6 +340,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "world-cup", "ballon-dor", "striker"],
     overall: 94,
     bio: "Il Divin Codino — playmaker elegan, finalis Piala Dunia 1994.",
+    photoUrl: "/legends/roberto-baggio.jpg",
+    photoCredit: "Foto: AbolfaZl0990 — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Ballon d'Or", "1993", "Wikipedia — Ballon d'Or", BALLON),
       a("Piala UEFA", "1993", "Wikipedia — Roberto Baggio", W("Roberto Baggio")),
@@ -332,6 +365,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "club-legends", "national-legends", "ucl", "defensive"],
     overall: 96,
     bio: "Kapten abadi Milan; 25 musim, 5 gelar Liga Champions, 126 caps Italia.",
+    photoUrl: "/legends/paolo-maldini.jpg",
+    photoCredit: "Foto: GOAL TV — CC BY 3.0",
+    photoLicense: "CC BY 3.0",
     achievements: [
       a("Liga Champions UEFA", "1989, 1990, 1994, 2003, 2007", "Wikipedia — Paolo Maldini", W("Paolo Maldini")),
       a("Final Piala Dunia FIFA", "1994", "Wikipedia — Paolo Maldini", W("Paolo Maldini")),
@@ -354,6 +390,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "world-cup", "ucl", "ballon-dor", "midfield"],
     overall: 97,
     bio: "Zizou — dua gol di final Piala Dunia 1998; voli ikonik final UCL 2002.",
+    photoUrl: "/legends/zinedine-zidane.jpg",
+    photoCredit: "Foto: Hadi Abyar / Tasnim — CC BY 4.0",
+    photoLicense: "CC BY 4.0",
     achievements: [
       a("Piala Dunia FIFA", "1998", "Wikipedia — Zinedine Zidane", W("Zinedine Zidane")),
       a("Ballon d'Or", "1998", "Wikipedia — Ballon d'Or", BALLON),
@@ -377,6 +416,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "world-cup", "ballon-dor", "golden-boot", "striker"],
     overall: 97,
     bio: "O Fenômeno — top skor Piala Dunia 2002 (8 gol) dan juara dunia 1994 & 2002.",
+    photoUrl: "/legends/ronaldo-nazario.jpg",
+    photoCredit: "Foto: Lula Oficial — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Piala Dunia FIFA", "1994, 2002", "Wikipedia — Ronaldo (Brazilian footballer)", W("Ronaldo (Brazilian footballer)")),
       a("Ballon d'Or", "1997, 2002", "Wikipedia — Ballon d'Or", BALLON),
@@ -400,6 +442,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "world-cup", "ucl", "ballon-dor", "striker"],
     overall: 95,
     bio: "Senyum sepak bola — Ballon d'Or 2005, juara dunia 2002, UCL 2006.",
+    photoUrl: "/legends/ronaldinho.jpg",
+    photoCredit: "Foto: Web Summit — CC BY 2.0",
+    photoLicense: "CC BY 2.0",
     achievements: [
       a("Piala Dunia FIFA", "2002", "Wikipedia — Ronaldinho", W("Ronaldinho")),
       a("Ballon d'Or", "2005", "Wikipedia — Ballon d'Or", BALLON),
@@ -423,6 +468,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "national-legends", "world-cup", "ucl", "ballon-dor", "midfield"],
     overall: 94,
     bio: "Ballon d'Or terakhir sebelum era Messi–Ronaldo; juara dunia 2002, UCL 2007.",
+    photoUrl: "/legends/kaka.jpg",
+    photoCredit: "Foto: Evgeny Asmolov — CC BY-SA 3.0",
+    photoLicense: "CC BY-SA 3.0",
     achievements: [
       a("Ballon d'Or", "2007", "Wikipedia — Ballon d'Or", BALLON),
       a("Liga Champions UEFA", "2007", "Wikipedia — Kaká", W("Kaká")),
@@ -445,6 +493,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "club-legends", "national-legends", "world-cup", "striker", "golden-boot"],
     overall: 95,
     bio: "Top skor sepanjang masa Arsenal; juara dunia 1998 dan Euro 2000.",
+    photoUrl: "/legends/thierry-henry.jpg",
+    photoCredit: "Foto: Web Summit — CC BY 2.0",
+    photoLicense: "CC BY 2.0",
     achievements: [
       a("Piala Dunia FIFA", "1998", "Wikipedia — Thierry Henry", W("Thierry Henry")),
       a("Kejuaraan Eropa UEFA", "2000", "Wikipedia — Thierry Henry", W("Thierry Henry")),
@@ -467,6 +518,9 @@ export const LEGENDS: Legend[] = [
     categories: ["all-time-greats", "club-legends", "national-legends", "ucl", "midfield"],
     overall: 92,
     bio: "Spesialis tendangan bebas; treble 1999 bersama Manchester United.",
+    photoUrl: "/legends/david-beckham.jpg",
+    photoCredit: "Foto: Soccer Aid for Unicef — CC BY 3.0",
+    photoLicense: "CC BY 3.0",
     achievements: [
       a("Liga Champions UEFA", "1999", "Wikipedia — David Beckham", W("David Beckham")),
       a("Premier League", "1996, 1997, 1999, 2000, 2001, 2003", "Wikipedia — David Beckham", W("David Beckham")),
@@ -493,6 +547,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "world-cup", "ucl", "midfield"],
     overall: 95,
     bio: "Otak tiki-taka Barcelona & Spanyol; 4 Liga Champions, juara dunia 2010.",
+    photoUrl: "/legends/xavi-hernandez.jpg",
+    photoCredit: "Foto: Fars Media Corporation — CC BY 4.0",
+    photoLicense: "CC BY 4.0",
     achievements: [
       a("Piala Dunia FIFA", "2010", "Wikipedia — Xavi", W("Xavi")),
       a("Kejuaraan Eropa UEFA", "2008, 2012", "Wikipedia — Xavi", W("Xavi")),
@@ -515,6 +572,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "world-cup", "ucl", "midfield"],
     overall: 95,
     bio: "Pencetak gol kemenangan final Piala Dunia 2010; 4 Liga Champions.",
+    photoUrl: "/legends/andres-iniesta.jpg",
+    photoCredit: "Foto: Bryan Berlin — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Piala Dunia FIFA", "2010", "Wikipedia — Andrés Iniesta", W("Andrés Iniesta")),
       a("Kejuaraan Eropa UEFA", "2008, 2012", "Wikipedia — Andrés Iniesta", W("Andrés Iniesta")),
@@ -537,6 +597,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "world-cup", "ucl", "ballon-dor", "golden-boot", "striker"],
     overall: 99,
     bio: "Delapan Ballon d'Or; juara dunia 2022; top skor sepanjang masa Barcelona.",
+    photoUrl: "/legends/lionel-messi.jpg",
+    photoCredit: "Foto: Bryan Berlin — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Piala Dunia FIFA", "2022", "Wikipedia — Lionel Messi", W("Lionel Messi")),
       a("Ballon d'Or", "2009, 2010, 2011, 2012, 2015, 2019, 2021, 2023", "Wikipedia — Ballon d'Or", BALLON),
@@ -586,6 +649,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "world-cup", "ucl", "ballon-dor", "midfield"],
     overall: 94,
     bio: "Pemutus dominasi Messi–Ronaldo di Ballon d'Or 2018; finalis Piala Dunia 2018.",
+    photoUrl: "/legends/luka-modric.jpg",
+    photoCredit: "Foto: Bryan Berlin — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Ballon d'Or", "2018", "Wikipedia — Ballon d'Or", BALLON),
       a("Liga Champions UEFA", "2014, 2016, 2017, 2018, 2022, 2024", "Wikipedia — Luka Modrić", W("Luka Modrić")),
@@ -608,6 +674,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "world-cup", "ucl", "defensive"],
     overall: 94,
     bio: "Kapten Real Madrid era tiga UCL beruntun; juara dunia 2010 dan Euro 2008 & 2012.",
+    photoUrl: "/legends/sergio-ramos.jpg",
+    photoCredit: "Foto: Real Madrid — CC BY 3.0",
+    photoLicense: "CC BY 3.0",
     achievements: [
       a("Piala Dunia FIFA", "2010", "Wikipedia — Sergio Ramos", W("Sergio Ramos")),
       a("Kejuaraan Eropa UEFA", "2008, 2012", "Wikipedia — Sergio Ramos", W("Sergio Ramos")),
@@ -631,6 +700,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "ucl", "striker"],
     overall: 94,
     bio: "Bintang Brasil; juara Libertadores 2011, UCL 2015, emas Olimpiade 2016.",
+    photoUrl: "/legends/neymar.jpg",
+    photoCredit: "Foto: Bryan Berlin — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Copa Libertadores", "2011", "Wikipedia — Neymar", W("Neymar")),
       a("Liga Champions UEFA", "2015", "Wikipedia — Neymar", W("Neymar")),
@@ -653,6 +725,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "ucl", "golden-boot", "striker"],
     overall: 94,
     bio: "El Pistolero — top skor sepanjang masa Uruguay; Copa América 2011.",
+    photoUrl: "/legends/luis-suarez.jpg",
+    photoCredit: "Foto: Wikimedia Commons — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Copa América", "2011", "Wikipedia — Luis Suárez", W("Luis Suárez")),
       a("Sepatu Emas Eropa", "2014, 2016", "Wikipedia — Luis Suárez", W("Luis Suárez")),
@@ -675,6 +750,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "ucl", "golden-boot", "striker"],
     overall: 95,
     bio: "Mesin gol Bayern; juara UCL 2020, dua Sepatu Emas Eropa.",
+    photoUrl: "/legends/robert-lewandowski.jpg",
+    photoCredit: "Foto: Bryan Berlin — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Liga Champions UEFA", "2020", "Wikipedia — Robert Lewandowski", W("Robert Lewandowski")),
       a("Sepatu Emas Eropa", "2021, 2022", "Wikipedia — Robert Lewandowski", W("Robert Lewandowski")),
@@ -697,6 +775,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "ucl", "ballon-dor", "striker"],
     overall: 94,
     bio: "Ballon d'Or 2022; 5 Liga Champions bersama Real Madrid.",
+    photoUrl: "/legends/karim-benzema.jpg",
+    photoCredit: "Foto: Chris Deahr — CC BY 2.0",
+    photoLicense: "CC BY 2.0",
     achievements: [
       a("Ballon d'Or", "2022", "Wikipedia — Ballon d'Or", BALLON),
       a("Liga Champions UEFA", "2014, 2016, 2017, 2018, 2022", "Wikipedia — Karim Benzema", W("Karim Benzema")),
@@ -718,6 +799,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "ucl", "golden-boot", "striker"],
     overall: 94,
     bio: "Raja Mesir — juara UCL 2019 dan Premier League bersama Liverpool.",
+    photoUrl: "/legends/mohamed-salah.jpg",
+    photoCredit: "Foto: Bryan Berlin — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Liga Champions UEFA", "2019", "Wikipedia — Mohamed Salah", W("Mohamed Salah")),
       a("Premier League", "2020, 2025", "Wikipedia — Mohamed Salah", W("Mohamed Salah")),
@@ -740,6 +824,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "ucl", "midfield"],
     overall: 94,
     bio: "Raja assist era modern; treble 2023 bersama Manchester City.",
+    photoUrl: "/legends/kevin-de-bruyne.jpg",
+    photoCredit: "Foto: Bryan Berlin — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Liga Champions UEFA", "2023", "Wikipedia — Kevin De Bruyne", W("Kevin De Bruyne")),
       a("Premier League", "2018, 2019, 2021, 2022, 2023, 2024", "Wikipedia — Kevin De Bruyne", W("Kevin De Bruyne")),
@@ -762,6 +849,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "ucl", "defensive"],
     overall: 93,
     bio: "Bek tengah dominan; Pemain Terbaik UEFA 2019, juara UCL 2019.",
+    photoUrl: "/legends/virgil-van-dijk.jpg",
+    photoCredit: "Foto: Ailura — CC BY-SA 3.0 at",
+    photoLicense: "CC BY-SA 3.0 at",
     achievements: [
       a("Liga Champions UEFA", "2019", "Wikipedia — Virgil van Dijk", W("Virgil van Dijk")),
       a("Pemain Terbaik UEFA", "2019", "Wikipedia — Virgil van Dijk", W("Virgil van Dijk")),
@@ -784,6 +874,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "world-cup", "golden-boot", "striker", "young-legends"],
     overall: 95,
     bio: "Juara dunia 2018 di usia 19; Sepatu Emas Piala Dunia 2022 (8 gol).",
+    photoUrl: "/legends/kylian-mbappe.jpg",
+    photoCredit: "Foto: Bryan Berlin — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Piala Dunia FIFA", "2018", "Wikipedia — Kylian Mbappé", W("Kylian Mbappé")),
       a("Sepatu Emas Piala Dunia", "2022", "Wikipedia — Kylian Mbappé", W("Kylian Mbappé")),
@@ -806,6 +899,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "ucl", "golden-boot", "striker", "young-legends"],
     overall: 95,
     bio: "Predator kotak penalti; treble 2023, 36 gol Premier League semusim.",
+    photoUrl: "/legends/erling-haaland.jpg",
+    photoCredit: "Foto: Bryan Berlin — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Liga Champions UEFA", "2023", "Wikipedia — Erling Haaland", W("Erling Haaland")),
       a("Sepatu Emas Eropa", "2023", "Wikipedia — Erling Haaland", W("Erling Haaland")),
@@ -829,6 +925,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "world-cup", "ucl", "defensive"],
     overall: 93,
     bio: "Satu-satunya pemain yang tampil di tiga final Piala Dunia beruntun.",
+    photoUrl: "/legends/cafu.jpg",
+    photoCredit: "Foto: Lula Oficial — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Piala Dunia FIFA", "1994, 2002", "Wikipedia — Cafu", W("Cafu")),
       a("Final Piala Dunia FIFA", "1998", "Wikipedia — Cafu", W("Cafu")),
@@ -851,6 +950,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "world-cup", "ucl", "defensive"],
     overall: 93,
     bio: "Bek kiri dengan tendangan bebas legendaris; 3 UCL bersama Real Madrid.",
+    photoUrl: "/legends/roberto-carlos.jpg",
+    photoCredit: "Foto: Web Summit — CC BY 2.0",
+    photoLicense: "CC BY 2.0",
     achievements: [
       a("Piala Dunia FIFA", "2002", "Wikipedia — Roberto Carlos", W("Roberto Carlos")),
       a("Liga Champions UEFA", "1998, 2000, 2002", "Wikipedia — Roberto Carlos", W("Roberto Carlos")),
@@ -872,6 +974,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "world-cup", "ballon-dor", "defensive"],
     overall: 94,
     bio: "Kapten Italia juara dunia 2006; bek terakhir pemenang Ballon d'Or.",
+    photoUrl: "/legends/fabio-cannavaro.jpg",
+    photoCredit: "Foto: Doha Stadium Plus Qatar — CC BY 2.0",
+    photoLicense: "CC BY 2.0",
     achievements: [
       a("Piala Dunia FIFA", "2006", "Wikipedia — Fabio Cannavaro", W("Fabio Cannavaro")),
       a("Ballon d'Or", "2006", "Wikipedia — Ballon d'Or", BALLON),
@@ -893,6 +998,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "world-cup", "ucl", "midfield"],
     overall: 94,
     bio: "Il Maestro — regista elegan; juara dunia 2006, 2 UCL bersama Milan.",
+    photoUrl: "/legends/andrea-pirlo.jpg",
+    photoCredit: "Foto: Clément Bucco-Lechat — CC BY-SA 3.0",
+    photoLicense: "CC BY-SA 3.0",
     achievements: [
       a("Piala Dunia FIFA", "2006", "Wikipedia — Andrea Pirlo", W("Andrea Pirlo")),
       a("Liga Champions UEFA", "2003, 2007", "Wikipedia — Andrea Pirlo", W("Andrea Pirlo")),
@@ -914,6 +1022,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "ucl", "midfield"],
     overall: 93,
     bio: "Kapten malam Istanbul 2005; one-club man Liverpool.",
+    photoUrl: "/legends/steven-gerrard.jpg",
+    photoCredit: "Foto: Edgar Breshchanov — CC BY-SA 3.0",
+    photoLicense: "CC BY-SA 3.0",
     achievements: [
       a("Liga Champions UEFA", "2005", "Wikipedia — Steven Gerrard", W("Steven Gerrard")),
       a("Piala FA Inggris", "2001, 2006", "Wikipedia — Steven Gerrard", W("Steven Gerrard")),
@@ -940,6 +1051,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "ucl", "striker"],
     overall: 93,
     bio: "Kapten abadi Real Madrid; 3 UCL, 323 gol untuk Los Blancos.",
+    photoUrl: "/legends/raul-gonzalez.jpg",
+    photoCredit: "Foto: Patrickpedia — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Liga Champions UEFA", "1998, 2000, 2002", "Wikipedia — Raúl (footballer)", W("Raúl (footballer)")),
       a("La Liga Spanyol", "1995, 1997, 2001, 2003, 2007, 2008", "Wikipedia — Raúl (footballer)", W("Raúl (footballer)")),
@@ -962,6 +1076,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "world-cup", "ballon-dor", "striker"],
     overall: 94,
     bio: "Ballon d'Or 1999; trio R Brasil juara dunia 2002 bersama Ronaldo & Ronaldinho.",
+    photoUrl: "/legends/rivaldo.jpg",
+    photoCredit: "Foto: Laura Cortizo / Portal da Copa — CC BY 3.0 br",
+    photoLicense: "CC BY 3.0 br",
     achievements: [
       a("Piala Dunia FIFA", "2002", "Wikipedia — Rivaldo", W("Rivaldo")),
       a("Ballon d'Or", "1999", "Wikipedia — Ballon d'Or", BALLON),
@@ -984,6 +1101,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "world-cup", "striker"],
     overall: 94,
     bio: "O Baixinho — pemain terbaik Piala Dunia 1994; 55 gol untuk Brasil.",
+    photoUrl: "/legends/romario.jpg",
+    photoCredit: "Foto: Agência Senado — CC BY 2.0",
+    photoLicense: "CC BY 2.0",
     achievements: [
       a("Piala Dunia FIFA", "1994", "Wikipedia — Romário", W("Romário")),
       a("Pemain Terbaik Dunia FIFA", "1994", "Wikipedia — Romário", W("Romário")),
@@ -1005,6 +1125,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "striker"],
     overall: 93,
     bio: "Batigol — top skor Argentina saat pensiun; juara Copa América 1991 & 1993.",
+    photoUrl: "/legends/gabriel-batistuta.jpg",
+    photoCredit: "Foto: Roberto Vicario — CC BY-SA 3.0",
+    photoLicense: "CC BY-SA 3.0",
     achievements: [
       a("Copa América", "1991, 1993", "Wikipedia — Gabriel Batistuta", W("Gabriel Batistuta")),
       a("Serie A Italia", "2001", "Wikipedia — Gabriel Batistuta", W("Gabriel Batistuta")),
@@ -1026,6 +1149,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "ucl", "defensive"],
     overall: 92,
     bio: "Il Capitano — 858 laga untuk Inter, rekor klub; kapten treble 2010.",
+    photoUrl: "/legends/javier-zanetti.jpg",
+    photoCredit: "Foto: Ilya Khokhlov — CC BY-SA 3.0",
+    photoLicense: "CC BY-SA 3.0",
     achievements: [
       a("Liga Champions UEFA", "2010", "Wikipedia — Javier Zanetti", W("Javier Zanetti")),
       a("Serie A Italia", "2006, 2007, 2008, 2009, 2010", "Wikipedia — Javier Zanetti", W("Javier Zanetti")),
@@ -1047,6 +1173,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "ballon-dor", "striker"],
     overall: 93,
     bio: "Satu-satunya pemain Afrika pemenang Ballon d'Or; kemudian Presiden Liberia.",
+    photoUrl: "/legends/george-weah.jpg",
+    photoCredit: "Foto: U.S. Embassy Monrovia — Domain publik",
+    photoLicense: "Domain publik",
     achievements: [
       a("Ballon d'Or", "1995", "Wikipedia — Ballon d'Or", BALLON),
       a("Pemain Terbaik Dunia FIFA", "1995", "Wikipedia — George Weah", W("George Weah")),
@@ -1068,6 +1197,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "ucl", "striker"],
     overall: 94,
     bio: "Top skor sepanjang masa Kamerun; treble dua musim beruntun (Barça 2009, Inter 2010).",
+    photoUrl: "/legends/samuel-etoo.jpg",
+    photoCredit: "Foto: BACHELOR45 — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Liga Champions UEFA", "2006, 2009, 2010", "Wikipedia — Samuel Eto'o", W("Samuel Eto'o")),
       a("Piala Afrika", "2000, 2002", "Wikipedia — Samuel Eto'o", W("Samuel Eto'o")),
@@ -1090,6 +1222,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "ucl", "striker"],
     overall: 93,
     bio: "Pahlawan final UCL 2012; top skor sepanjang masa Pantai Gading.",
+    photoUrl: "/legends/didier-drogba.jpg",
+    photoCredit: "Foto: Y. Leclercq — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Liga Champions UEFA", "2012", "Wikipedia — Didier Drogba", W("Didier Drogba")),
       a("Premier League", "2005, 2006, 2010, 2015", "Wikipedia — Didier Drogba", W("Didier Drogba")),
@@ -1111,6 +1246,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "golden-boot", "striker"],
     overall: 93,
     bio: "Hugol — lima Pichichi; 5 La Liga beruntun bersama Real Madrid.",
+    photoUrl: "/legends/hugo-sanchez.jpg",
+    photoCredit: "Foto: Wikilast — CC BY-SA 3.0",
+    photoLicense: "CC BY-SA 3.0",
     achievements: [
       a("Sepatu Emas Eropa", "1990", "Wikipedia — Hugo Sánchez", W("Hugo Sánchez")),
       a("La Liga Spanyol", "1986, 1987, 1988, 1989, 1990", "Wikipedia — Hugo Sánchez", W("Hugo Sánchez")),
@@ -1133,6 +1271,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "striker"],
     overall: 90,
     bio: "Top skor sepanjang masa timnas AS (57 gol); 4 gelar Gold Cup.",
+    photoUrl: "/legends/landon-donovan.jpg",
+    photoCredit: "Foto: Wonker — CC BY 2.0",
+    photoLicense: "CC BY 2.0",
     achievements: [
       a("Piala Emas CONCACAF", "2002, 2005, 2007, 2013", "Wikipedia — Landon Donovan", W("Landon Donovan")),
       a("Pemain Terbaik Piala Dunia U-17 FIFA", "1999", "Wikipedia — Landon Donovan", W("Landon Donovan")),
@@ -1154,6 +1295,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "striker", "golden-boot"],
     overall: 88,
     bio: "Bepe — pencetak gol terbanyak timnas Indonesia (38 gol, 86 caps); legenda Persija.",
+    photoUrl: "/legends/bambang-pamungkas.jpg",
+    photoCredit: "Foto: PSJ TV — CC BY 3.0",
+    photoLicense: "CC BY 3.0",
     achievements: [
       a("Top skor Piala Tiger / AFF", "2002 (8 gol)", "Wikipedia — Bambang Pamungkas", W("Bambang Pamungkas")),
       a("Liga Indonesia", "2001, 2018", "Wikipedia — Bambang Pamungkas", W("Bambang Pamungkas")),
@@ -1176,6 +1320,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "striker"],
     overall: 92,
     bio: "Tscha Bum — pelopor Asia di Eropa; 98 gol Bundesliga, dua Piala UEFA.",
+    photoUrl: "/legends/cha-bum-kun.jpg",
+    photoCredit: "Foto: Nationaal Archief / Anefo — CC BY-SA 3.0 nl",
+    photoLicense: "CC BY-SA 3.0 nl",
     achievements: [
       a("Piala UEFA", "1980, 1988", "Wikipedia — Cha Bum-kun", W("Cha Bum-kun")),
       a("Gol Bundesliga", "1979–1989 (98 gol)", "Wikipedia — Cha Bum-kun", W("Cha Bum-kun")),
@@ -1197,6 +1344,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "world-cup", "ucl", "midfield"],
     overall: 91,
     bio: "Pemain Asia pertama juara Liga Champions; semifinal Piala Dunia 2002.",
+    photoUrl: "/legends/park-ji-sung.jpg",
+    photoCredit: "Foto: Korea.net — CC BY-SA 2.0",
+    photoLicense: "CC BY-SA 2.0",
     achievements: [
       a("Liga Champions UEFA", "2008", "Wikipedia — Park Ji-sung", W("Park Ji-sung")),
       a("Premier League", "2007, 2008, 2009, 2011", "Wikipedia — Park Ji-sung", W("Park Ji-sung")),
@@ -1219,6 +1369,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "midfield"],
     overall: 91,
     bio: "Pelopor Jepang di Serie A; juara liga bersama Roma 2001.",
+    photoUrl: "/legends/hidetoshi-nakata.jpg",
+    photoCredit: "Foto: Norio Nakayama — CC BY-SA 2.0",
+    photoLicense: "CC BY-SA 2.0",
     achievements: [
       a("Serie A Italia", "2001", "Wikipedia — Hidetoshi Nakata", W("Hidetoshi Nakata")),
       a("Pemain Terbaik Asia (AFC)", "1997, 1998", "Wikipedia — Hidetoshi Nakata", W("Hidetoshi Nakata")),
@@ -1241,6 +1394,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "striker", "golden-boot"],
     overall: 91,
     bio: "109 gol internasional — rekor dunia putra sampai 2021.",
+    photoUrl: "/legends/ali-daei.jpg",
+    photoCredit: "Foto: Mahdi Zare — CC BY 4.0",
+    photoLicense: "CC BY 4.0",
     achievements: [
       a("Rekor gol internasional putra (109 gol)", "2004", "Wikipedia — Ali Daei", W("Ali Daei")),
       a("Bundesliga Jerman", "1999", "Wikipedia — Ali Daei", W("Ali Daei")),
@@ -1263,6 +1419,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "striker"],
     overall: 90,
     bio: "Pele dari Gurun — ikon Al-Nassr dan timnas Arab Saudi; dua Piala Asia.",
+    photoUrl: "/legends/majed-abdullah.jpg",
+    photoCredit: "Foto: Sumber tidak diketahui — Domain publik",
+    photoLicense: "Domain publik",
     achievements: [
       a("Piala Asia AFC", "1984, 1988", "Wikipedia — Majed Abdullah", W("Majed Abdullah")),
       a("Babak 16 besar Piala Dunia FIFA", "1994", "Wikipedia — Majed Abdullah", W("Majed Abdullah")),
@@ -1284,6 +1443,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "midfield"],
     overall: 89,
     bio: "Pencetak gol pertama Australia di Piala Dunia (2006); juara Piala Asia 2015.",
+    photoUrl: "/legends/tim-cahill.jpg",
+    photoCredit: "Foto: Web Summit Qatar — CC BY 2.0",
+    photoLicense: "CC BY 2.0",
     achievements: [
       a("Piala Asia AFC", "2015", "Wikipedia — Tim Cahill", W("Tim Cahill")),
       a("Gol pertama Australia di Piala Dunia", "2006", "Wikipedia — Tim Cahill", W("Tim Cahill")),
@@ -1306,6 +1468,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "striker"],
     overall: 87,
     bio: "Ikon sepak bola Singapura; bermain di Eredivisie bersama Groningen.",
+    photoUrl: "/legends/fandi-ahmad.jpg",
+    photoCredit: "Foto: Chensiyuan — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Piala Malaysia", "1994", "Wikipedia — Fandi Ahmad", W("Fandi Ahmad")),
       a("Medali perak SEA Games", "1983, 1985, 1989", "Wikipedia — Fandi Ahmad", W("Fandi Ahmad")),
@@ -1327,6 +1492,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "golden-boot", "striker", "young-legends"],
     overall: 93,
     bio: "Kapten Korea & Tottenham; Sepatu Emas Premier League 2022.",
+    photoUrl: "/legends/son-heung-min.jpg",
+    photoCredit: "Foto: Ujishadow — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Sepatu Emas Premier League", "2022", "Wikipedia — Son Heung-min", W("Son Heung-min")),
       a("Liga Eropa UEFA", "2025", "Wikipedia — Son Heung-min", W("Son Heung-min")),
@@ -1349,6 +1517,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "ucl", "striker"],
     overall: 92,
     bio: "Bintang Senegal; juara Piala Afrika 2021 dan UCL 2019.",
+    photoUrl: "/legends/sadio-mane.jpg",
+    photoCredit: "Foto: Bryan Berlin — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Piala Afrika", "2021", "Wikipedia — Sadio Mané", W("Sadio Mané")),
       a("Liga Champions UEFA", "2019", "Wikipedia — Sadio Mané", W("Sadio Mané")),
@@ -1371,6 +1542,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "world-cup", "goalkeeper"],
     overall: 95,
     bio: "176 caps Italia (rekor); juara dunia 2006; 28 musim karier.",
+    photoUrl: "/legends/gianluigi-buffon.jpg",
+    photoCredit: "Foto: MichaelEmilio — CC BY 4.0",
+    photoLicense: "CC BY 4.0",
     achievements: [
       a("Piala Dunia FIFA", "2006", "Wikipedia — Gianluigi Buffon", W("Gianluigi Buffon")),
       a("Serie A Italia", "2002, 2003, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2020", "Wikipedia — Gianluigi Buffon", W("Gianluigi Buffon")),
@@ -1392,6 +1566,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "club-legends", "national-legends", "world-cup", "ucl", "goalkeeper"],
     overall: 95,
     bio: "San Iker — kapten Spanyol juara dunia 2010; 3 UCL bersama Real Madrid.",
+    photoUrl: "/legends/iker-casillas.jpg",
+    photoCredit: "Foto: Web Summit — CC BY 2.0",
+    photoLicense: "CC BY 2.0",
     achievements: [
       a("Piala Dunia FIFA", "2010", "Wikipedia — Iker Casillas", W("Iker Casillas")),
       a("Kejuaraan Eropa UEFA", "2008, 2012", "Wikipedia — Iker Casillas", W("Iker Casillas")),
@@ -1414,6 +1591,9 @@ LEGENDS.push(
     categories: ["all-time-greats", "national-legends", "world-cup", "ballon-dor", "midfield"],
     overall: 94,
     bio: "Kapten Jerman juara dunia 1990; 150 caps, rekor Piala Dunia 25 laga.",
+    photoUrl: "/legends/lothar-matthaus.jpg",
+    photoCredit: "Foto: Steffen Prößdorf — CC BY-SA 4.0",
+    photoLicense: "CC BY-SA 4.0",
     achievements: [
       a("Piala Dunia FIFA", "1990", "Wikipedia — Lothar Matthäus", W("Lothar Matthäus")),
       a("Ballon d'Or", "1990", "Wikipedia — Ballon d'Or", BALLON),

@@ -21,6 +21,7 @@
 // elemen sunburst di DOM. Div menjaga testid + perilaku klik/keyboard.
 "use client";
 
+import { useState } from "react";
 import type { Legend } from "@/lib/data/legends/types";
 import { ClubCrest, FlagChip } from "@/components/game/identity";
 import PlayerAvatar from "@/components/PlayerAvatar";
@@ -38,6 +39,10 @@ export function LegendGoldCard({
 }) {
   const crestColours = clubColours(legend.mainClub);
   const crestStyle = clubCrestStyle(legend.mainClub);
+  // Bila file foto belum tersedia di disk / gagal dimuat, jangan biarkan
+  // <img> rusak — kembali ke avatar pengganti + label jujur.
+  const [imgFailed, setImgFailed] = useState(false);
+  const showPhoto = Boolean(legend.photoUrl) && !imgFailed;
   return (
     <div
       role="button"
@@ -56,11 +61,12 @@ export function LegendGoldCard({
       <span className="lg-gold-ovr">{legend.overall}</span>
       <span className="lg-gold-pos">{legend.detail}</span>
       <span className="lg-gold-photo">
-        {legend.photoUrl ? (
+        {showPhoto ? (
           <>
             <img
               src={legend.photoUrl}
               alt={`Foto ${legend.name}`}
+              onError={() => setImgFailed(true)}
               style={{
                 width: 120,
                 height: 150,
@@ -89,7 +95,24 @@ export function LegendGoldCard({
             ) : null}
           </>
         ) : (
-          <PlayerAvatar name={legend.name} position={legend.position} size={120} />
+          <>
+            <PlayerAvatar name={legend.name} position={legend.position} size={120} showNote={false} />
+            <span
+              style={{
+                display: "block",
+                marginTop: 4,
+                maxWidth: 120,
+                fontSize: 9,
+                lineHeight: 1.3,
+                textAlign: "center",
+                color: "#1a1205",
+                opacity: 0.75,
+                whiteSpace: "normal",
+              }}
+            >
+              Foto belum tersedia — avatar pengganti
+            </span>
+          </>
         )}
       </span>
       <span className="lg-gold-name">{legend.name}</span>
