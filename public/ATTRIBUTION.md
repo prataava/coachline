@@ -229,7 +229,7 @@ yang sama dengan `public/stadium/` sehingga tidak diduplikasi di sini.
 
 ## Ronde 2 — 4 Des 2026
 
-488 file (326 foto pemain baru + 141 foto stadion baru + 21 foto legenda pengganti).
+489 file (327 foto pemain baru + 141 foto stadion baru + 21 foto legenda pengganti).
 Semua foto disimpan LOKAL di `public/` (bukan hotlink). Semua sumber dari
 Wikimedia Commons, lisensi terverifikasi ulang via Commons API (`imageinfo`
 extmetadata + kategori) pada 4 Des 2026. Tidak ada crest/logo klub asli.
@@ -330,6 +330,7 @@ extmetadata + kategori) pada 4 Des 2026. Tidak ada crest/logo klub asli.
 | `dylan-levitt.jpg` | Dylan Levitt | Timmy96 — https://commons.wikimedia.org/wiki/File:Dylan_Levitt_18042026_(2).jpg | CC0 |
 | `eberechi-eze.jpg` | Eberechi Eze | Bryan Berlin — https://commons.wikimedia.org/wiki/File:Eberechi_Eze_England_v_Ghana_23_June_2026-039.jpg | CC BY-SA 4.0 |
 | `edon-zhegrova.jpg` | Edon Zhegrova | Albandamzi — https://commons.wikimedia.org/wiki/File:Edon_Zhegrova.jpg | CC BY-SA 4.0 |
+| `ederson.jpg` | Ederson (kiper Fenerbahçe — bukan Éderson Atalanta) | Bryan Berlin / WikiPortraits — https://commons.wikimedia.org/wiki/File:Ederson_Brazil_V_Morocco_13_June_2026-14_(cropped).jpg | CC BY-SA 4.0 |
 | `eduardo-salvio.jpg` | Eduardo Salvio | Екатерина Лаут — https://commons.wikimedia.org/wiki/File:Eduardo_Salvio.jpg | CC BY-SA 3.0 |
 | `eldor-shomurodov.jpg` | Eldor Shomurodov | Zafer — https://commons.wikimedia.org/wiki/File:Eldor_Shomurodov_14_İstanbul_Başakşehir_FK_20250731_(10)_(cropped).jpg | CC BY 4.0 |
 | `elias-filet.jpg` | Elias Filet | Carolus requiescat — https://commons.wikimedia.org/wiki/File:Elias_Filet_(cropped).jpg | CC BY-SA 4.0 |
