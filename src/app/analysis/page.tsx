@@ -17,9 +17,11 @@ import { getClubs, getLeagues, getPlayersByClub } from "@/lib/data/loader";
 import { deriveFixtures } from "@/lib/play/fixtures";
 import type { CareerFixture } from "@/lib/play/fixtures";
 import {
+  activeCareerId,
   loadMatchConfig,
   loadMatchDetail,
   loadMatchResults,
+  loadMatchResultsForCareer,
 } from "@/lib/play/match-store";
 import { extractScorers } from "@/lib/analysis/aggregate";
 
@@ -57,11 +59,23 @@ function AnalysisCompetitionsPageInner() {
     );
 
     // Top Performers: agregat pencetak gol dari detail laga tersimpan.
+    // Scope karier (R3-mixing): HANYA hasil karier aktif (bila ada) —
+    // gol dari karier lain / Quick / Classic / Draft tidak tercampur
+    // ke Top Performers karier ini. Tanpa karier aktif, pakai semua
+    // hasil (arsip global). Kartu Quick (quickCount/lastQuick di atas)
+    // TIDAK diubah — tetap global.
     (async () => {
       try {
         const counts = new Map<string, number>();
         const names = new Map<string, string>();
-        for (const r of results) {
+        let scopedResults = results;
+        try {
+          const careerId = activeCareerId();
+          if (careerId) scopedResults = loadMatchResultsForCareer(careerId);
+        } catch {
+          // Fallback arsip global bila scope karier gagal dibaca.
+        }
+        for (const r of scopedResults) {
           const d = loadMatchDetail(r.matchId);
           if (!d) continue;
           const scorers = extractScorers(d.state);

@@ -126,7 +126,7 @@ describe("buildDraftMatchConfig", () => {
     expect(new Set(config.away.lineup).size).toBe(11);
     expect(config.away.bench.length).toBeGreaterThan(0);
     expect(config.away.players).toHaveLength(24);
-    expect(config.source).toBe("quick");
+    expect(config.source).toBe("draft");
     expect(config.mode).toBe("coach");
     expect(config.stadium).toBe("Emirates Stadium");
   });

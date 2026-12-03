@@ -47,8 +47,8 @@ export type MatchMode = "coach" | "direct";
  * asal pertandingan (untuk penyimpanan hasil + anti double-counting).
  */
 export interface MatchConfig extends EngineMatchConfig {
-  /** "quick" | "career" | "classic" — asal pertandingan. */
-  source: "quick" | "career" | "classic";
+  /** "quick" | "career" | "classic" | "draft" — asal pertandingan. */
+  source: "quick" | "career" | "classic" | "draft";
   /** ID fixture career bila source = "career". */
   fixtureId?: string;
 }
@@ -122,7 +122,7 @@ export const GENERIC_STADIUMS: string[] = [
 
 export interface StoredMatchResult {
   matchId: string;
-  source: "quick" | "career" | "classic";
+  source: "quick" | "career" | "classic" | "draft";
   /**
    * ID karier pemilik hasil ini (hanya bila source "career") — key slot
    * karier game (`coachline:game:career:<slot>`) atau key karier legacy

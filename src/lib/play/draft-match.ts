@@ -136,6 +136,6 @@ export function buildDraftMatchConfig(input: DraftMatchInput): MatchConfig {
     seed: input.seed ?? hashString(record.id),
     mode: "coach",
     timeScale: 10,
-    source: "quick",
+    source: "draft",
   };
 }
