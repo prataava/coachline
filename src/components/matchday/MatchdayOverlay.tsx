@@ -23,6 +23,13 @@ export interface MatchdayOverlayProps {
   awayLineup?: string[];
   /** Riwayat state ~10 detik terakhir (untuk replay). */
   replayHistory?: MatchState[];
+  /**
+   * Dipanggil saat panel replay dibuka/ditutup — induk (match shell)
+   * memakai ini untuk MENJEDA jam laga selama replay terbuka, supaya
+   * replay tidak menutupi layar sementara pertandingan terus berjalan.
+   * Opsional: tanpa ini, perilaku lama (jam tetap berjalan) berlaku.
+   */
+  onReplayOpenChange?: (open: boolean) => void;
   /** Kompetisi memakai VAR? (engine belum meng-emit VAR — overlay hanya tampil bila event penalti/merah tiba). */
   varEnabled?: boolean;
   /**
@@ -54,12 +61,18 @@ export default function MatchdayOverlay({
   replayHistory = [],
   varEnabled = true,
   asPitchOverlay = false,
+  onReplayOpenChange,
   className,
 }: MatchdayOverlayProps) {
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [replayOpen, setReplayOpen] = useState(false);
   const [replayFrame, setReplayFrame] = useState(0);
   const [replayPlaying, setReplayPlaying] = useState(true);
+
+  // Beri tahu induk saat replay dibuka/ditutup (induk menjeda jam laga).
+  useEffect(() => {
+    onReplayOpenChange?.(replayOpen);
+  }, [replayOpen, onReplayOpenChange]);
 
   const phase = state?.phase ?? "prematch";
   const clock = state?.clockSeconds ?? 0;

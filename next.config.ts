@@ -35,6 +35,17 @@ const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
   },
+  async redirects() {
+    return [
+      {
+        // "/home" bukan rute yang ada (game entry adalah "/") — dulu
+        // diketik langsung menghasilkan 404. Arahkan ke game entry.
+        source: "/home",
+        destination: "/",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

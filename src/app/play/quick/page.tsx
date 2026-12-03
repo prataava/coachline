@@ -94,6 +94,9 @@ export default function QuickMatchPage() {
   const [bench, setBench] = useState<string[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
+  // Umpan balik "Isi Otomatis" (lihat QuickPlayScreen): tanpa notice,
+  // pengguna tidak tahu apakah tombol bekerja saat XI sudah 11/11.
+  const [autoFillNote, setAutoFillNote] = useState<string | null>(null);
 
   useEffect(() => {
     setDraft(loadDraft());
@@ -230,6 +233,25 @@ export default function QuickMatchPage() {
     }
   }
 
+  // Alasan terlihat bila "Lanjut →" nonaktif (D-M2): bukan hanya title.
+  function continueHint(): string | null {
+    if (canContinue()) return null;
+    switch (step) {
+      case 0:
+        return "Pilih tim kandang dulu untuk lanjut.";
+      case 1:
+        return draft.awayId === null
+          ? "Pilih tim tandang dulu untuk lanjut."
+          : "Tim tandang harus berbeda dari tim kandang.";
+      case 2:
+        return "Pilih stadion dulu untuk lanjut.";
+      case 7:
+        return "Lengkapi semua slot line-up dulu untuk lanjut.";
+      default:
+        return null;
+    }
+  }
+
   function startMatch() {
     if (!homeClub || !awayClub || !lineupDone) return;
     setStarting(true);
@@ -287,6 +309,11 @@ export default function QuickMatchPage() {
               type="button"
               onClick={() => i < step && setStep(i)}
               disabled={i > step}
+              title={
+                i > step
+                  ? "Langkah ini terkunci — selesaikan langkah saat ini dulu."
+                  : undefined
+              }
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 i === step
                   ? "bg-pitch-600 text-white"
@@ -300,6 +327,12 @@ export default function QuickMatchPage() {
           </li>
         ))}
       </ol>
+      {step < STEP_LABELS.length - 1 && (
+        <p className="mt-2 text-xs text-zinc-500">
+          Langkah ke depan terkunci — selesaikan langkah saat ini dulu untuk
+          membukanya.
+        </p>
+      )}
 
       {loadError && (
         <p className="mt-4 rounded-lg bg-red-900/40 px-4 py-3 text-sm text-red-200">
@@ -483,12 +516,21 @@ export default function QuickMatchPage() {
                   const auto = autoPickLineup(homeSquad, formation.slots);
                   setLineup(auto);
                   setBench(autoPickBench(homeSquad, auto));
+                  const filled = filledSlots(auto, formation.slots);
+                  setAutoFillNote(
+                    `XI terisi otomatis — ${filled}/11 pemain${filled === 11 ? " (lengkap ✓)" : " — masih ada slot kosong, pilih manual"}.`,
+                  );
                 }}
                 className="ml-2 rounded-lg bg-night-700 px-3 py-1 text-sm font-semibold hover:bg-night-600"
               >
                 Isi Otomatis
               </button>
             </p>
+            {autoFillNote && (
+              <p role="status" className="mt-2 rounded-lg border border-pitch-500/50 bg-pitch-600/10 px-3 py-2 text-sm font-semibold text-emerald-200" data-testid="qp-autofill-note">
+                {autoFillNote}
+              </p>
+            )}
             <p className="mt-2 text-sm font-semibold">
               Starting XI: {filledSlots(lineup, formation.slots)}/11
               {lineupDone ? " ✓" : " — lengkapi semua slot untuk lanjut"}
@@ -561,6 +603,7 @@ export default function QuickMatchPage() {
                               <button
                                 type="button"
                                 disabled={inUse}
+                                title={inUse ? "Pemain ini sudah dipakai di XI." : undefined}
                                 onClick={() => {
                                   setLineup((prev) => ({ ...prev, [selectedSlot]: p.id }));
                                   setBench((prev) => prev.filter((id) => id !== p.id));
@@ -570,6 +613,11 @@ export default function QuickMatchPage() {
                                 <span>
                                   {p.number ? `#${p.number} ` : ""}
                                   {p.name} <span className="text-zinc-400">({p.detail})</span>
+                                  {inUse && (
+                                    <span className="ml-2 text-xs font-semibold text-amber-300">
+                                      Sudah dipakai
+                                    </span>
+                                  )}
                                 </span>
                                 <span className="font-bold text-pitch-400">
                                   {p.overall}
@@ -596,6 +644,12 @@ export default function QuickMatchPage() {
                 <p className="text-xs text-zinc-400">
                   Klik pemain untuk menambah/menghapus dari cadangan.
                 </p>
+                {bench.length >= 7 && (
+                  <p className="mt-1 text-xs font-semibold text-amber-300">
+                    Cadangan penuh (7/7) — hapus satu cadangan dulu untuk
+                    menambah pemain baru.
+                  </p>
+                )}
                 <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto pr-1">
                   {homeSquad
                     .filter((p) => !Object.values(lineup).includes(p.id))
@@ -607,6 +661,11 @@ export default function QuickMatchPage() {
                           <button
                             type="button"
                             disabled={!onBench && bench.length >= 7}
+                            title={
+                              !onBench && bench.length >= 7
+                                ? "Cadangan penuh (7/7)."
+                                : undefined
+                            }
                             onClick={() =>
                               setBench((prev) =>
                                 onBench
@@ -708,6 +767,11 @@ export default function QuickMatchPage() {
           </span>
         )}
       </div>
+      {step < 8 && continueHint() && (
+        <p className="mt-2 text-right text-xs font-semibold text-amber-300">
+          {continueHint()}
+        </p>
+      )}
     </main>
   );
 }

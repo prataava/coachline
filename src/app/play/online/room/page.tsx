@@ -103,8 +103,7 @@ export default function OnlineRoomPage() {
           </button>
           <p className="mt-3 text-xs text-zinc-500">
             Room kedaluwarsa 15 menit bila tidak ada yang join, dan tidak bisa
-            dimasuki lagi setelah pertandingan dimulai (desain, lihat
-            MULTIPLAYER-ARCHITECTURE.md §8).
+            dimasuki lagi setelah pertandingan dimulai.
           </p>
         </section>
       </div>

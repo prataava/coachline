@@ -7,7 +7,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { loadActiveGameCareer } from "@/lib/game/career-store";
 import { loadActivePlayerCareer } from "@/lib/game/player-career-store";
 import { loadActiveMyClub } from "@/lib/game/myclub-store";
@@ -159,9 +158,14 @@ export default function ProfileScreen() {
                 ini. Mulai New Game untuk mengisi profil ini.
               </p>
             )}
-            <Link href="/" className="cl-profile-link">
+            {/* Tautan <a> biasa (bukan Next Link): layar ini hidup DI DALAM
+                shell game di URL "/" — Link ke URL yang sama tidak
+                me-remount shell sehingga klik tidak terlihat hasilnya.
+                Anchor penuh memuat ulang "/" dan boot mendarat di menu
+                utama (layar profil tidak dipulihkan). */}
+            <a href="/" className="cl-profile-link">
               Buka Menu Utama →
-            </Link>
+            </a>
           </section>
 
           <div style={{ display: "grid", gap: 14, alignContent: "start" }}>

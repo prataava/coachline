@@ -67,8 +67,8 @@ const MODES: OnlineMode[] = [
     slug: "friendly",
     name: "Online Friendly",
     desc: "Undang teman, room code, pilih klub/formasi, hasil tersimpan.",
-    why: "Butuh lobby + room + presence (Supabase Realtime) dan pertandingan P2P via WebRTC dengan host sebagai otoritas sementara.",
-    needed: "Proyek Supabase “coachline” + signaling WebRTC — belum dibuat (keputusan user, Wave 2a).",
+    why: "Untuk mempertemukan dua pemain lewat internet, perlu server yang mendaftarkan room dan menjaga koneksi tetap hidup.",
+    needed: "Server lobby — belum tersedia.",
     status: "soon",
     tabs: ["lobby", "friends"],
   },
@@ -76,8 +76,8 @@ const MODES: OnlineMode[] = [
     slug: "versus",
     name: "Online Versus",
     desc: "Real-time 1v1, ranking Elo, match history, win/loss.",
-    why: "Mode ranking TIDAK BOLEH berjalan di atas host/P2P — wajib server simulasi dedicated yang server-authoritative.",
-    needed: "Server sim dedicated (Fly.io ~$2,19/bln atau Railway — butuh kartu) + keputusan user soal biaya.",
+    why: "Mode ranking harus dihitung di server agar hasilnya adil dan tidak bisa diubah dari perangkat pemain.",
+    needed: "Server pertandingan khusus — belum tersedia.",
     status: "soon",
     tabs: ["ranked", "matchmaking"],
   },
@@ -85,8 +85,8 @@ const MODES: OnlineMode[] = [
     slug: "league",
     name: "Online Manager League",
     desc: "Tiap manajer memegang satu klub: taktik, transfer, liga bersama, jadwal.",
-    why: "Jadwal liga, transfer antar manajer, dan klasemen harus konsisten untuk semua peserta — wajib server-side.",
-    needed: "Server sim dedicated + database liga bersama — menunggu server Versus stabil dulu.",
+    why: "Jadwal liga, transfer antar manajer, dan klasemen harus konsisten untuk semua peserta — wajib dihitung di server.",
+    needed: "Server liga bersama — menunggu server pertandingan tersedia dulu.",
     status: "soon",
     tabs: ["ranked", "lobby"],
   },
@@ -94,8 +94,8 @@ const MODES: OnlineMode[] = [
     slug: "career",
     name: "Online Career",
     desc: "Beberapa orang dalam satu dunia karier, klub berbeda, transfer antar klub, hasil tersinkronisasi.",
-    why: "Satu dunia karier bersama = satu database bersama; sinkronisasi hasil + transfer antar klub tidak bisa dipercaya dari klien.",
-    needed: "Server + database karier bersama — menunggu server sim dedicated.",
+    why: "Satu dunia karier bersama = satu data bersama; sinkronisasi hasil + transfer antar klub tidak bisa dipercaya bila hanya dari perangkat pemain.",
+    needed: "Server karier bersama — menunggu server pertandingan tersedia.",
     status: "soon",
     tabs: ["lobby", "friends"],
   },
@@ -103,8 +103,8 @@ const MODES: OnlineMode[] = [
     slug: "draft",
     name: "Draft Arena",
     desc: "Pool pemain, pick bergiliran, team building. Turnamen s.d. 32 peserta (target desain).",
-    why: "Draft pick + turnamen butuh server (urutan pick, timer pick, bracket). TAPI pool draft & UI pick bisa dibangun lokal — dan itu yang berfungsi di sini.",
-    needed: "Untuk turnamen antar pemain: server (Wave 3). Untuk draft lokal vs AI: sudah bisa dimainkan di bawah ini.",
+    why: "Urutan pick, timer pick, dan bracket turnamen harus diatur server agar adil untuk semua peserta. Pool draft & layar pick-nya sendiri bisa berjalan lokal — dan itu yang berfungsi di sini.",
+    needed: "Untuk turnamen antar pemain: server. Untuk draft lokal vs AI: sudah bisa dimainkan di bawah ini.",
     status: "local",
     tabs: ["lobby"],
   },
@@ -112,8 +112,8 @@ const MODES: OnlineMode[] = [
     slug: "private-room",
     name: "Private Room",
     desc: "Buat room dengan kode, undang teman, atur pertandingan sendiri.",
-    why: "Kode room bisa digenerate lokal, tapi room tidak bisa di-host tanpa server lobby yang mendaftarkan kode dan mempertemukan pemain.",
-    needed: "Server lobby (Supabase rooms + Realtime) — belum ada. Kode di bawah ini hanya pratinjau format.",
+    why: "Kode room bisa dibuat di perangkat ini, tapi room tidak bisa dipakai bersama tanpa server yang mendaftarkan kode dan mempertemukan pemain.",
+    needed: "Server lobby — belum tersedia. Kode di bawah ini hanya pratinjau format.",
     status: "preview",
     tabs: ["lobby", "friends"],
   },
@@ -122,7 +122,7 @@ const MODES: OnlineMode[] = [
     name: "Public Matchmaking",
     desc: "Cari lawan seimbang berdasarkan rating Elo — antrean publik.",
     why: "Antrean + rating + pencarian lawan butuh server matchmaking. Tanpa server, tidak ada lawan yang bisa dicari.",
-    needed: "Server matchmaking + rating (Supabase matchmaking_queue) — menunggu proyek Supabase coachline.",
+    needed: "Server matchmaking + rating — belum tersedia.",
     status: "soon",
     tabs: ["matchmaking", "ranked"],
   },
@@ -130,8 +130,8 @@ const MODES: OnlineMode[] = [
     slug: "tournament",
     name: "Tournament",
     desc: "Knockout Cup, Group Stage, atau League — bracket turnamen online.",
-    why: "Bracket, jadwal ronde, dan hasil butuh server. 32 peserta = 16 pertandingan per ronde — di Supabase free (200 koneksi) itu maks ~6 pertandingan konkuren.",
-    needed: "Server sim dedicated + bracket server-side. Wave 2 menargetkan 8 peserta dulu — setelah server ada.",
+    why: "Bracket, jadwal ronde, dan hasil butuh server agar konsisten untuk semua peserta.",
+    needed: "Server turnamen — belum tersedia.",
     status: "soon",
     tabs: ["ranked", "matchmaking"],
   },
@@ -185,6 +185,12 @@ export default function OnlineScreen() {
           ini tidak memalsukan multiplayer: yang belum bisa dimainkan
           dikatakan belum bisa.
         </p>
+
+        {!hydrated && (
+          <p className="cl-online-section-sub" role="status" style={{ marginTop: 12 }}>
+            Memuat… tombol akan aktif sebentar lagi.
+          </p>
+        )}
 
         <div className="cl-online-notice" data-testid="online-server-notice">
           <p>

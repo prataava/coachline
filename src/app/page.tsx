@@ -11,7 +11,7 @@
 // "legacy".
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import GameShell from "@/components/game-shell/GameShell";
 import GameScreen from "@/components/game/GameScreen";
 import OrientationGate from "@/components/game-shell/OrientationGate";
@@ -26,15 +26,15 @@ export default function GameEntryPage() {
   const [phase, setPhase] = useState<BootPhase>("splash");
   const [progress, setProgress] = useState(15);
   const [label, setLabel] = useState("Memuat database liga…");
-  const splashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Splash brand singkat (min. 700 ms, bisa di-skip).
-  useEffect(() => {
-    splashTimer.current = setTimeout(() => setPhase("loading"), 700);
-    return () => {
-      if (splashTimer.current) clearTimeout(splashTimer.current);
-    };
-  }, []);
+  // Splash brand: tampil cukup lama untuk dibaca + tombol "Lewati"
+  // sempat ditekan — dulu auto-maju setelah 700 ms sehingga "Lewati"
+  // nyaris tidak berguna (splash hilang sebelum pengguna sempat
+  // bereaksi). Sekarang SplashScreen sendiri yang mengatur timer
+  // (durationMs) dan onSkip membatalkannya saat ditekan.
+  const splashDurationMs = 2500;
+  const handleSplashFinish = useCallback(() => setPhase("loading"), []);
+  const handleSplashSkip = useCallback(() => setPhase("loading"), []);
 
   // Loading dengan progres NYATA: benar-benar memuat daftar liga
   // (fetch public/data) sebelum masuk intro — bukan spinner palsu.
@@ -70,7 +70,11 @@ export default function GameEntryPage() {
     <GameShell className="cl-game-root">
       <OrientationGate />
       {phase === "splash" ? (
-        <SplashScreen onSkip={() => setPhase("loading")} />
+        <SplashScreen
+          durationMs={splashDurationMs}
+          onFinish={handleSplashFinish}
+          onSkip={handleSplashSkip}
+        />
       ) : phase === "loading" ? (
         <LoadingScreen
           progress={progress}

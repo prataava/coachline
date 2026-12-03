@@ -19,9 +19,15 @@
 //   yang sama selama replay — lihat `replayStep`. Tanpa ini, team talk
 //   half-time + tweak interval lawan membuat replay menyimpang dari
 //   laga asli (regresi 30 Nov 2026: laga 2–0 direplay 0–0).
-// - Replay MASIH hanya valid tanpa perintah PELATIH (team talk
-//   pra-pertandingan/jeda babak, tweak/shout/substitusi/tempo dari
-//   pengguna) dan tanpa input Direct Play selama laga asli — perintah/
+// - Perintah PELATIH yang tercatat (`config.coachCommands`, ditulis
+//   match shell saat full-time — team talk pra-laga/jeda babak, tweak,
+//   shout, substitusi, tempo) diterapkan ulang pada detik yang sama
+//   selama replay, seperti perintah adaptasi lawan. Laga yang dimainkan
+//   SETELAH perekaman ini aktif bisa di-replay dengan setia; laga lama
+//   (sebelum perekaman — mis. Quick Play Milan 4–0 Ajax yang direplay
+//   0–2 karena team talk jeda babak tidak tercatat) tetap tidak bisa
+//   direkonstruksi dan verifikasi skor tetap menolaknya ke score-only.
+// - Replay MASIH hanya valid tanpa input Direct Play selama laga asli —
 //   input itu tidak tercatat di konfigurasi. Karena itu skor replay
 //   SELALU diverifikasi terhadap skor tersimpan (`verifyReplay`): bila
 //   berbeda, replay DITOLAK dan laporan menampilkan skor tersimpan +
@@ -141,19 +147,31 @@ function snapToSubstep(seconds: number): number {
 }
 
 /**
- * Perintah lawan tercatat dari konfigurasi, terurut naik berdasarkan
+ * Perintah tercatat dari konfigurasi, terurut naik berdasarkan
  * detik pertandingan. Entri rusak (jam bukan angka / perintah bukan
  * objek / payload null) dibuang defensif — data ini dibaca dari
  * localStorage dan bisa korup. Urutan perintah pada detik yang sama
  * dipertahankan (sort stabil). Jam tiap entri DIJEPIT ke grid substep
  * terdekat (lihat snapToSubstep) agar replay menerapkan perintah pada
  * substep yang sama persis seperti di laga live.
+ *
+ * Dua sisi digabung dalam satu timeline: perintah PELATIH
+ * (`config.coachCommands`, diterapkan via applyCoachCommand = tim home)
+ * dan perintah adaptasi LAWAN (`config.opponentCommands`, via
+ * applyOpponentCommand = tim away). Perintah pelatih yang tidak
+ * tercatat (laga lama, sebelum perekaman) tidak bisa direkonstruksi —
+ * verifikasi skor tetap menjadi penjaga untuk laga seperti itu.
  */
-export function recordedOpponentCommands(
-  config: MatchConfig,
+export type RecordedCommandSide = "coach" | "opponent";
+
+export interface TimedRecordedCommand extends RecordedOpponentCommand {
+  side: RecordedCommandSide;
+}
+
+function sanitizeRecorded(
+  list: RecordedOpponentCommand[] | undefined,
 ): RecordedOpponentCommand[] {
-  const list = config.opponentCommands ?? [];
-  return list
+  return (list ?? [])
     .filter(
       (e): e is RecordedOpponentCommand =>
         !!e &&
@@ -171,16 +189,42 @@ export function recordedOpponentCommands(
     .sort((a, b) => a.clockSeconds - b.clockSeconds);
 }
 
+export function recordedOpponentCommands(
+  config: MatchConfig,
+): RecordedOpponentCommand[] {
+  return sanitizeRecorded(config.opponentCommands);
+}
+
+/** Semua perintah tercatat (pelatih + lawan) dalam satu timeline. */
+export function recordedCommands(
+  config: MatchConfig,
+): TimedRecordedCommand[] {
+  return [
+    ...sanitizeRecorded(config.coachCommands).map((e) => ({
+      ...e,
+      side: "coach" as const,
+    })),
+    ...sanitizeRecorded(config.opponentCommands).map((e) => ({
+      ...e,
+      side: "opponent" as const,
+    })),
+  ]
+    .slice()
+    .sort((a, b) => a.clockSeconds - b.clockSeconds);
+}
+
 /**
- * Terapkan semua perintah lawan yang sudah jatuh tempo pada jam replay
+ * Terapkan semua perintah tercatat yang sudah jatuh tempo pada jam replay
  * saat ini (jam replay >= detik tercatat). Dipanggil sebelum setiap
  * liveStep — urutan "step dulu, perintah setelahnya" meniru match shell
- * live (liveStep lalu runOpponentAdaptation tiap tick).
+ * live (liveStep lalu runOpponentAdaptation tiap tick). Perintah pelatih
+ * diterapkan via applyCoachCommand (tim home), perintah lawan via
+ * applyOpponentCommand (tim away).
  */
-function applyDueOpponentCommands(
+function applyDueRecordedCommands(
   engine: LiveEngineApi,
   match: LiveMatch,
-  commands: RecordedOpponentCommand[],
+  commands: TimedRecordedCommand[],
   next: { index: number },
 ): void {
   while (
@@ -188,7 +232,12 @@ function applyDueOpponentCommands(
     match.clockSeconds >=
       commands[next.index].clockSeconds - REPLAY_EPSILON_SECONDS
   ) {
-    engine.applyOpponentCommand(match, commands[next.index].command);
+    const entry = commands[next.index];
+    if (entry.side === "coach") {
+      engine.applyCoachCommand(match, entry.command);
+    } else {
+      engine.applyOpponentCommand(match, entry.command);
+    }
     next.index += 1;
   }
 }
@@ -212,11 +261,11 @@ function applyDueOpponentCommands(
 function replayStep(
   engine: LiveEngineApi,
   match: LiveMatch,
-  commands: RecordedOpponentCommand[],
+  commands: TimedRecordedCommand[],
   next: { index: number },
   chunkSteps: number,
 ): void {
-  applyDueOpponentCommands(engine, match, commands, next);
+  applyDueRecordedCommands(engine, match, commands, next);
   if (isEnded(match)) return;
   let steps = chunkSteps;
   if (next.index < commands.length) {
@@ -228,7 +277,12 @@ function replayStep(
     if (remaining <= 0) {
       // Sudah sampai (dalam setengah substep) tapi applyDue belum
       // memicunya karena noise float — terapkan langsung.
-      engine.applyOpponentCommand(match, commands[next.index].command);
+      const entry = commands[next.index];
+      if (entry.side === "coach") {
+        engine.applyCoachCommand(match, entry.command);
+      } else {
+        engine.applyOpponentCommand(match, entry.command);
+      }
       next.index += 1;
       return;
     }
@@ -248,7 +302,7 @@ export function replayMatchSync(
   const engine = getLiveEngine();
   if (!engine) throw new Error("Match engine live tidak tersedia.");
   const match = engine.createLiveMatch(config);
-  const commands = recordedOpponentCommands(config);
+  const commands = recordedCommands(config);
   const next = { index: 0 };
   // chunkMs dipertahankan sebagai parameter (kompatibilitas test) tapi
   // diubah menjadi jumlah substep bulat (5 dtk = 300 substep).
@@ -275,7 +329,7 @@ export async function replayMatchAsync(
   const engine = getLiveEngine();
   if (!engine) throw new Error("Match engine live tidak tersedia.");
   const match = engine.createLiveMatch(config);
-  const commands = recordedOpponentCommands(config);
+  const commands = recordedCommands(config);
   const next = { index: 0 };
   const totalSeconds = config.durationMinutes * 60;
   let guard = 0;

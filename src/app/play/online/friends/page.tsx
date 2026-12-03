@@ -27,10 +27,9 @@ export default function OnlineFriendsPage() {
           Belum ada teman.
         </p>
         <p className="mt-3 text-sm text-zinc-400">
-          Daftar teman membutuhkan akun dan server (Supabase Auth + tabel
-          pertemanan). Setelah tersedia, kamu bisa mencari teman lewat nama
-          tampilan, menerima undangan pertemanan, dan melihat status online
-          mereka.
+          Daftar teman membutuhkan akun dan server. Setelah tersedia, kamu
+          bisa mencari teman lewat nama tampilan, menerima undangan
+          pertemanan, dan melihat status online mereka.
         </p>
         <button
           type="button"

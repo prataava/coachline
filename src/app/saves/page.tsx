@@ -1,3 +1,13 @@
+// COACHLINE — Save Game (game-first).
+//
+// DULU halaman ini hanya membaca slot save LAMA (coachline:saves), sehingga
+// Slot 2 tampak kosong padahal karier game Barcelona ada di Slot 2 Load
+// Game — karier game hidup di key lain (coachline:game:career:*).
+// Sekarang game-first: bagian atas menampilkan slot karier game
+// (baca listGameCareerSlots), bagian bawah TETAP menampilkan 5 slot save
+// lama apa adanya (Simpan/Muat/Hapus tidak berubah) + tawaran migrasi
+// satu klik per slot lama yang belum dimigrasikan. Save lama tidak
+// pernah dihapus/diubah oleh halaman ini.
 "use client";
 
 import { useEffect, useState } from "react";
@@ -11,6 +21,19 @@ import {
   saveCareer,
   saveToSlot,
 } from "@/lib/store/career-store";
+import {
+  deleteGameCareer,
+  listGameCareerSlots,
+  repairGameCareerIndex,
+  saveGameCareer,
+  setActiveGameCareer,
+  type GameCareerSlotSummary,
+} from "@/lib/game/career-store";
+import {
+  findMigratedGame,
+  migrateLegacyCareerOnce,
+  summarizeLegacyCareer,
+} from "@/lib/game/migration";
 import type { CareerState, SaveSlotData } from "@/lib/data/types";
 
 const SLOT_NUMBERS = [1, 2, 3, 4, 5];
@@ -34,6 +57,13 @@ export default function SavesPage() {
   const [slots, setSlots] = useState<(SaveSlotData | null)[]>([null, null, null, null, null]);
   const [message, setMessage] = useState<string | null>(null);
   const [busySlot, setBusySlot] = useState<number | null>(null);
+  // --- Karier game (bagian atas, game-first) ---
+  const [gameSlots, setGameSlots] = useState<GameCareerSlotSummary[]>([]);
+  const [corruptGameSlots, setCorruptGameSlots] = useState<
+    { slot: number; reason: string }[]
+  >([]);
+  const [confirmDeleteGame, setConfirmDeleteGame] = useState<number | null>(null);
+  const [migratingSlot, setMigratingSlot] = useState<number | null>(null);
 
   const refresh = () => {
     const saves = loadSaves();
@@ -44,12 +74,24 @@ export default function SavesPage() {
     setSlots(bySlot);
   };
 
+  const refreshGame = () => {
+    try {
+      const repair = repairGameCareerIndex();
+      setCorruptGameSlots(repair.corrupt);
+      setGameSlots(listGameCareerSlots());
+    } catch {
+      setGameSlots([]);
+      setCorruptGameSlots([]);
+    }
+  };
+
   useEffect(() => {
     (async () => {
       try {
         const c = loadCareer();
         setCareer(c ?? null);
         refresh();
+        refreshGame();
       } catch {
         setCareer(null);
       } finally {
@@ -117,6 +159,74 @@ export default function SavesPage() {
     }
   };
 
+  /** Buka slot karier game: aktifkan dulu, lalu buka hub karier. */
+  const handleOpenGameSlot = (slot: number) => {
+    setActiveGameCareer(slot);
+    router.push("/game/career/hub");
+  };
+
+  const handleDeleteGame = (slot: number) => {
+    if (confirmDeleteGame !== slot) {
+      setConfirmDeleteGame(slot);
+      return;
+    }
+    deleteGameCareer(slot);
+    setConfirmDeleteGame(null);
+    setMessage(`Karier game slot ${slot} dihapus.`);
+    refreshGame();
+  };
+
+  /** Migrasikan satu slot save lama ke karier game (dedup: bila sudah
+   *  pernah dimigrasikan, buka hasil lama — jangan buat duplikat). */
+  const handleMigrateLegacy = async (slotData: SaveSlotData) => {
+    const summary = summarizeLegacyCareer(slotData.career);
+    setMigratingSlot(slotData.slot);
+    setMessage(null);
+    try {
+      const existing = findMigratedGame(
+        summary.managerName,
+        summary.clubId,
+        summary.season,
+      );
+      if (existing) {
+        setMessage(
+          "Karier ini sudah pernah dimigrasikan — dibuka karier hasil migrasi yang sudah ada (tidak dibuat duplikat).",
+        );
+        setActiveGameCareer(existing.slot);
+        router.push("/game/career/hub");
+        return;
+      }
+      const occupied = listGameCareerSlots().map((s) => s.slot);
+      const target = [1, 2, 3, 4, 5].find((n) => !occupied.includes(n));
+      if (!target) {
+        setMessage(
+          "Semua 5 slot karier game sudah terisi — hapus salah satu dulu.",
+        );
+        return;
+      }
+      const res = migrateLegacyCareerOnce(slotData.career, {
+        slot: target,
+      });
+      if (!res.ok) {
+        setMessage(`Migrasi gagal: ${res.error}`);
+        return;
+      }
+      saveGameCareer(res.game);
+      setMessage(
+        `Karier lama dimigrasikan ke slot game ${res.game.slot}. Save lama tetap tersimpan.`,
+      );
+      refreshGame();
+      setActiveGameCareer(res.game.slot);
+      router.push("/game/career/hub");
+    } catch (err) {
+      setMessage(
+        `Migrasi gagal: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`,
+      );
+    } finally {
+      setMigratingSlot(null);
+    }
+  };
+
   if (loading) {
     return (
       <main className="cl-fade-up mx-auto max-w-4xl px-4 py-10">
@@ -133,23 +243,18 @@ export default function SavesPage() {
       <p className="cl-eyebrow">Save Game · 5 Slot</p>
       <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Save Game</h1>
       <p className="mt-1 text-sm text-[var(--cl-text-2)]">
-        Lima slot save untuk kariermu. Autosave terakhir:{" "}
+        Karier game (wizard) dan save lama ditampilkan terpisah — keduanya
+        tersimpan di perangkat ini. Autosave terakhir (save lama):{" "}
         <strong className="text-white">
           {latestSavedAt ? formatSavedAt(latestSavedAt) : "belum ada save"}
         </strong>
         .
       </p>
 
-      {!career && (
-        <p className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-          Belum ada karier aktif — tombol Simpan di bawah nonaktif. Buat pelatih
-          dan pilih klub dulu untuk menyimpan karier.
-        </p>
-      )}
-      {career && (
-        <p className="cl-card-static mt-4 px-4 py-3 text-sm text-[var(--cl-text-2)]">
-          Karier aktif: <strong className="text-white">{career.manager.name}</strong>{" "}
-          · Minggu {career.week} · Musim {career.season}
+      {corruptGameSlots.length > 0 && (
+        <p className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          {corruptGameSlots.map((c) => `Slot game ${c.slot}: ${c.reason} `).join("")}
+          Data slot tidak dihapus.
         </p>
       )}
       {message && (
@@ -158,72 +263,169 @@ export default function SavesPage() {
         </p>
       )}
 
-      <section className="mt-6 space-y-4">
-        {SLOT_NUMBERS.map((slot) => {
-          const data = slots[slot - 1];
-          const busy = busySlot === slot;
-          return (
-            <article key={slot} className="cl-card-static p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-bold">Slot {slot}</h2>
-                  {data ? (
-                    <div className="mt-1 text-sm text-[var(--cl-text-2)]">
-                      <p className="font-semibold text-white">{data.label}</p>
-                      <p className="text-xs text-[var(--cl-text-2)]">
-                        Disimpan {formatSavedAt(data.savedAt)}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--cl-text-2)]">
-                        Pelatih {data.career.manager.name} · Klub{" "}
-                        {data.career.contract.clubId} · Minggu {data.career.week} ·
-                        Musim {data.career.season}
-                      </p>
-                    </div>
-                  ) : (
-                    <p className="mt-1 text-sm text-[var(--cl-text-3)]">Slot kosong.</p>
-                  )}
+      {/* ---- Karier game (utama) ---- */}
+      <section className="mt-6" aria-label="Karier game">
+        <h2 className="text-xl font-bold">Karier Game</h2>
+        <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+          Karier dari mode game (wizard 13 langkah) — ini yang dibuka Load
+          Game di menu utama. Klik Buka untuk melanjutkan kariernya.
+        </p>
+        {gameSlots.length === 0 ? (
+          <p className="mt-3 rounded-xl border border-dashed border-[var(--cl-line)] px-4 py-6 text-center text-sm text-[var(--cl-text-3)]">
+            Belum ada karier game. Mulai New Game dulu — karier akan muncul
+            di sini.
+          </p>
+        ) : (
+          <div className="mt-4 space-y-4">
+            {gameSlots.map((s) => (
+              <article key={s.slot} className="cl-card-static p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold">Slot {s.slot} — {s.label}</h3>
+                    <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+                      {s.managerName} · {s.clubName ?? "Tanpa Klub"} ·{" "}
+                      {s.careerType}
+                    </p>
+                    <p className="text-xs text-[var(--cl-text-2)]">
+                      Terakhir dimainkan {formatSavedAt(s.updatedAt)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => handleOpenGameSlot(s.slot)}
+                      className="cl-btn-primary"
+                    >
+                      Buka
+                    </button>
+                    <button
+                      onClick={() => handleDeleteGame(s.slot)}
+                      className="rounded-xl border border-red-500/40 px-4 py-2 text-sm font-bold text-red-300 hover:bg-red-500/10"
+                    >
+                      {confirmDeleteGame === s.slot
+                        ? "Ketuk lagi untuk hapus"
+                        : "Hapus"}
+                    </button>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() => handleSave(slot, data)}
-                    disabled={!career || busy}
-                    title={
-                      !career
-                        ? "Belum ada karier aktif untuk disimpan — buat pelatih dulu"
-                        : undefined
-                    }
-                    className="cl-btn-primary disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {busy ? "Memproses…" : "Simpan"}
-                  </button>
-                  <button
-                    onClick={() => handleLoad(slot)}
-                    disabled={!data || busy}
-                    title={!data ? "Slot kosong — tidak ada karier untuk dimuat" : undefined}
-                    className="cl-btn-ghost disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Muat
-                  </button>
-                  <button
-                    onClick={() => handleDelete(slot, data)}
-                    disabled={!data || busy}
-                    title={!data ? "Slot kosong — tidak ada yang dihapus" : undefined}
-                    className="rounded-xl border border-red-500/40 px-4 py-2 text-sm font-bold text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Hapus
-                  </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* ---- Save lama (fallback, fungsi lama utuh) ---- */}
+      <section className="mt-10" aria-label="Save lama">
+        <h2 className="text-xl font-bold">Save Lama</h2>
+        <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+          Lima slot save dari versi klasik. Tetap berfungsi apa adanya — dan
+          tiap slot bisa dimigrasikan satu klik ke karier game bila hanya
+          save lama yang ada.
+        </p>
+
+        {!career && (
+          <p className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            Belum ada karier aktif — tombol Simpan di bawah nonaktif. Buat pelatih
+            dan pilih klub dulu untuk menyimpan karier.
+          </p>
+        )}
+        {career && (
+          <p className="cl-card-static mt-4 px-4 py-3 text-sm text-[var(--cl-text-2)]">
+            Karier aktif: <strong className="text-white">{career.manager.name}</strong>{" "}
+            · Minggu {career.week} · Musim {career.season}
+          </p>
+        )}
+
+        <div className="mt-6 space-y-4">
+          {SLOT_NUMBERS.map((slot) => {
+            const data = slots[slot - 1];
+            const busy = busySlot === slot;
+            const summary = data ? summarizeLegacyCareer(data.career) : null;
+            const migrated = summary
+              ? findMigratedGame(
+                  summary.managerName,
+                  summary.clubId,
+                  summary.season,
+                ) !== null
+              : false;
+            return (
+              <article key={slot} className="cl-card-static p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold">Slot {slot}</h3>
+                    {data ? (
+                      <div className="mt-1 text-sm text-[var(--cl-text-2)]">
+                        <p className="font-semibold text-white">{data.label}</p>
+                        <p className="text-xs text-[var(--cl-text-2)]">
+                          Disimpan {formatSavedAt(data.savedAt)}
+                        </p>
+                        <p className="mt-1 text-xs text-[var(--cl-text-2)]">
+                          Pelatih {data.career.manager.name} · Klub{" "}
+                          {data.career.contract.clubId} · Minggu {data.career.week} ·
+                          Musim {data.career.season}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-sm text-[var(--cl-text-3)]">Slot kosong.</p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => handleSave(slot, data)}
+                      disabled={!career || busy}
+                      title={
+                        !career
+                          ? "Belum ada karier aktif untuk disimpan — buat pelatih dulu"
+                          : undefined
+                      }
+                      className="cl-btn-primary disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {busy ? "Memproses…" : "Simpan"}
+                    </button>
+                    <button
+                      onClick={() => handleLoad(slot)}
+                      disabled={!data || busy}
+                      title={!data ? "Slot kosong — tidak ada karier untuk dimuat" : undefined}
+                      className="cl-btn-ghost disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Muat
+                    </button>
+                    <button
+                      onClick={() => handleDelete(slot, data)}
+                      disabled={!data || busy}
+                      title={!data ? "Slot kosong — tidak ada yang dihapus" : undefined}
+                      className="rounded-xl border border-red-500/40 px-4 py-2 text-sm font-bold text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Hapus
+                    </button>
+                    {data &&
+                      (migrated ? (
+                        <span className="self-center text-xs font-semibold text-[var(--cl-pitch-bright)]">
+                          Sudah dimigrasikan ke karier game.
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => void handleMigrateLegacy(data)}
+                          disabled={migratingSlot === slot}
+                          className="rounded-xl border border-pitch-500/50 px-4 py-2 text-sm font-bold text-[var(--cl-pitch-bright)] hover:bg-pitch-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {migratingSlot === slot
+                            ? "Memigrasikan…"
+                            : "Migrasikan ke karier game"}
+                        </button>
+                      ))}
+                  </div>
                 </div>
-              </div>
-            </article>
-          );
-        })}
+              </article>
+            );
+          })}
+        </div>
       </section>
 
       <p className="mt-6 text-xs text-[var(--cl-text-3)]">
         Data karier dan database pemain disimpan terpisah — sinkronisasi database
         pemain tidak menghapus save kariermu.
       </p>
-      {!career && (
+      {!career && gameSlots.length === 0 && (
         <Link
           href="/creator"
           className="cl-btn-primary mt-4"

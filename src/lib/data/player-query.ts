@@ -155,7 +155,12 @@ export function effectiveAttributes(
   for (const [key, gain] of Object.entries(gains)) {
     const base = out[key];
     if (typeof base === "number" && typeof gain === "number") {
-      out[key] = Math.max(1, Math.min(99, base + gain));
+      // Atribut database adalah bilangan bulat 1–99; kenaikan latihan
+      // disimpan dua desimal (mis. +0,98) sehingga base + gain mentah
+      // bisa tercetak sebagai float panjang ("63.980000000000004") di
+      // tabel Skuad / profil pemain. Bulatkan ke bilangan bulat di
+      // sumbernya — semua situs tampilan ikut benar.
+      out[key] = Math.max(1, Math.min(99, Math.round(base + gain)));
     }
   }
   return out as unknown as PlayerAttributes;

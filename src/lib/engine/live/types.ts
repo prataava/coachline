@@ -217,6 +217,18 @@ export interface MatchConfig {
    * Kosong/absen = laga lama (sebelum perekaman) atau tanpa adaptasi.
    */
   opponentCommands?: RecordedOpponentCommand[];
+  /**
+   * Perintah PELATIH (tim home) yang tercatat selama laga live — team
+   * talk pra-laga/jeda babak, tweak, shout, pergantian, tempo (lihat
+   * RecordedOpponentCommand: bentuknya sama, hanya sisi yang beda).
+   * Diisi match shell saat full-time; dipakai replay deterministik untuk
+   * menerapkan perintah pelatih pada detik yang sama. Diabaikan
+   * createLiveMatch. Kosong/absen = laga lama (sebelum perekaman) —
+   * replay laga seperti itu tetap diverifikasi skornya dan jatuh ke
+   * score-only bila menyimpang (mis. team talk jeda babak yang tidak
+   * tercatat membuat replay AC Milan 4–0 Ajax jadi 0–2).
+   */
+  coachCommands?: RecordedOpponentCommand[];
   /** true = bila seri setelah extra time, lanjut adu penalti. */
   knockout?: boolean;
   /** 'coach' = semua pemain AI; 'direct' = pemain manusia mengontrol satu pemain. */
@@ -244,14 +256,17 @@ export interface CoachCommand {
 }
 
 /**
- * Perintah adaptasi lawan yang TERCATAT selama laga live — metadata
- * replay, BUKAN input engine: `createLiveMatch` mengabaikan field ini.
- * Ditulis match shell ke konfigurasi tersimpan saat full-time
- * (`opponentCommands` di MatchConfig) agar replay deterministik bisa
- * menerapkan perintah yang sama pada detik yang sama. Tanpa ini,
- * perintah adaptasi (khususnya team talk half-time yang memutasi state:
- * stamina +3 / pressing +0,1 / shout) membuat replay menyimpang dari
- * laga asli dan laporan analisis jatuh ke score-only.
+ * Perintah yang TERCATAT selama laga live — metadata replay, BUKAN input
+ * engine: `createLiveMatch` mengabaikan field ini. Ditulis match shell
+ * ke konfigurasi tersimpan saat full-time (`opponentCommands` untuk
+ * adaptasi lawan, `coachCommands` untuk perintah pelatih) agar replay
+ * deterministik bisa menerapkan perintah yang sama pada detik yang sama.
+ * Tanpa ini, perintah adaptasi (khususnya team talk half-time yang
+ * memutasi state: stamina +3 / pressing +0,1 / shout) membuat replay
+ * menyimpang dari laga asli dan laporan analisis jatuh ke score-only.
+ * Bentuk yang sama dipakai kedua sisi; yang membedakan hanyalah API
+ * penerapnya (applyCoachCommand = tim home, applyOpponentCommand =
+ * tim away).
  */
 export interface RecordedOpponentCommand {
   /** Detik jam pertandingan (jam internal engine) saat perintah diterapkan live. */

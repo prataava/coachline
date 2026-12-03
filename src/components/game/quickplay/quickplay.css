@@ -61,6 +61,7 @@
 .qp-pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; }
 .qp-muted { display: block; font-size: 12px; color: #a1a1aa; }
 .qp-xi { font-weight: 800; font-size: 14px; margin: 10px 0 0; }
+.qp-autofill-note { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(34, 180, 92, 0.55); background: rgba(34, 180, 92, 0.12); color: #bbf7d0; font-size: 13px; font-weight: 600; }
 .qp-lineup { display: grid; gap: 16px; margin-top: 14px; }
 @media (min-width: 1024px) { .qp-lineup { grid-template-columns: 1fr 320px; } }
 .qp-lineup-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 12px; }

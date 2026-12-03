@@ -41,7 +41,10 @@ export function MatchHud({
   const homeS = clubCrestStyle(homeName);
   const awayS = clubCrestStyle(awayName);
   return (
-    <div className="rounded-2xl border border-night-600 bg-night-800 p-4">
+    // Sticky: skor + jam harus tetap terlihat saat pengguna menggulir ke
+    // lapangan / panel pelatih — sebelumnya header menggulir pergi
+    // sehingga skor "tertinggal" dari layar saat gol / replay muncul.
+    <div className="sticky top-0 z-30 rounded-2xl border border-night-600 bg-night-800 p-4 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <ClubCrest

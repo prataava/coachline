@@ -120,6 +120,9 @@ export default function QuickPlayScreen() {
   const [bench, setBench] = useState<string[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
+  // Umpan balik "Isi Otomatis": XI sudah 11/11 pun pengguna tidak tahu
+  // apakah tombol bekerja — tampilkan notice eksplisit sesudah diklik.
+  const [autoFillNote, setAutoFillNote] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([getLeagues(), getClubs()])
@@ -263,6 +266,38 @@ export default function QuickPlayScreen() {
     }
   }
 
+  // Alasan terlihat bila "Lanjut →" nonaktif (D-M2): bukan hanya title.
+  function continueHint(): string | null {
+    if (canContinue()) return null;
+    switch (step) {
+      case 1:
+        return "Pilih tim kandang dulu untuk lanjut.";
+      case 2:
+        return draft.awayId === null
+          ? "Pilih tim tandang dulu untuk lanjut."
+          : "Tim tandang harus berbeda dari tim kandang.";
+      case 3:
+        return "Pilih stadion dulu untuk lanjut.";
+      case 4:
+        return "Lengkapi semua slot line-up dulu untuk lanjut.";
+      default:
+        return null;
+    }
+  }
+
+  // Alasan terlihat bila "▶ START MATCH" nonaktif (D-M6).
+  function startBlockReason(): string | null {
+    if (starting) return null;
+    if (!homeClub) return "Pilih tim kandang dulu untuk memulai laga.";
+    if (!awayClub) return "Pilih tim tandang dulu untuk memulai laga.";
+    if (draft.homeId === draft.awayId)
+      return "Tim kandang dan tim tandang harus berbeda.";
+    if (draft.stadium === "") return "Pilih stadion dulu untuk memulai laga.";
+    if (!lineupDone)
+      return "Lengkapi line-up dulu (semua slot terisi) untuk memulai laga.";
+    return null;
+  }
+
   function startMatch() {
     if (!homeClub || !awayClub || !lineupDone) return;
     setStarting(true);
@@ -314,6 +349,11 @@ export default function QuickPlayScreen() {
               type="button"
               onClick={() => i < step && setStep(i)}
               disabled={i > step}
+              title={
+                i > step
+                  ? "Langkah ini terkunci — selesaikan langkah saat ini dulu."
+                  : undefined
+              }
               className={`qp-step ${i === step ? "qp-step-active" : i < step ? "qp-step-done" : ""}`}
             >
               {i + 1}. {label}
@@ -321,6 +361,12 @@ export default function QuickPlayScreen() {
           </li>
         ))}
       </ol>
+      {step < STEP_LABELS.length - 1 && (
+        <p className="qp-muted" style={{ marginTop: 6 }}>
+          Langkah ke depan terkunci — selesaikan langkah saat ini dulu untuk
+          membukanya.
+        </p>
+      )}
 
       {loadError && <p className="qp-error">{loadError}</p>}
 
@@ -486,7 +532,10 @@ export default function QuickPlayScreen() {
                   label: f.name,
                 }))}
                 value={draft.formationId}
-                onChange={(v) => setDraft((d) => ({ ...d, formationId: v }))}
+                onChange={(v) => {
+                  setDraft((d) => ({ ...d, formationId: v }));
+                  setAutoFillNote(null);
+                }}
                 testId="qp-formation"
               />
               <button
@@ -495,12 +544,21 @@ export default function QuickPlayScreen() {
                   const auto = pickLineupBySlotFit(homeSquad, formation.slots);
                   setLineup(auto);
                   setBench(autoPickBench(homeSquad, auto));
+                  const filled = filledSlots(auto, formation.slots);
+                  setAutoFillNote(
+                    `XI terisi otomatis — ${filled}/11 pemain${filled === 11 ? " (lengkap ✓)" : " — masih ada slot kosong, pilih manual"}.`,
+                  );
                 }}
                 className="qp-btn-small"
               >
                 Isi Otomatis
               </button>
             </div>
+            {autoFillNote && (
+              <p role="status" className="qp-autofill-note" data-testid="qp-autofill-note">
+                {autoFillNote}
+              </p>
+            )}
             <p className="qp-xi">
               Starting XI: {filledSlots(lineup, formation.slots)}/11
               {lineupDone ? " ✓" : " — lengkapi semua slot untuk lanjut"}
@@ -524,7 +582,10 @@ export default function QuickPlayScreen() {
                     <button
                       key={i}
                       type="button"
-                      onClick={() => setSelectedSlot(i)}
+                      onClick={() => {
+                        setSelectedSlot(i);
+                        setAutoFillNote(null);
+                      }}
                       style={{ left: `${leftPct}%`, top: `${topPct}%` }}
                       aria-label={`Slot ${i + 1} ${slot.detail}${p ? `: ${p.name}` : " (kosong)"}`}
                       className={`qp-slot ${selectedSlot === i ? "qp-slot-active" : p ? "qp-slot-filled" : "qp-slot-empty"}`}
@@ -583,6 +644,7 @@ export default function QuickPlayScreen() {
                               <button
                                 type="button"
                                 disabled={inUse}
+                                title={inUse ? "Pemain ini sudah dipakai di XI." : undefined}
                                 onClick={() => {
                                   setLineup((prev) => ({
                                     ...prev,
@@ -600,6 +662,11 @@ export default function QuickPlayScreen() {
                                   <span className="qp-muted">
                                     ({p.detail})
                                   </span>
+                                  {inUse && (
+                                    <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 600, color: "#fcd34d" }}>
+                                      Sudah dipakai
+                                    </span>
+                                  )}
                                 </span>
                                 <span className="qp-ovr">{p.overall}</span>
                               </button>
@@ -651,6 +718,12 @@ export default function QuickPlayScreen() {
                   )}
                 </ul>
                 <h3 className="qp-h3">Pemain lain — ketuk untuk jadi cadangan</h3>
+                {bench.length >= 7 && (
+                  <p className="qp-muted" style={{ marginTop: 4 }}>
+                    Cadangan penuh (7/7) — ketuk pemain di daftar cadangan
+                    untuk menghapusnya sebelum menambah yang baru.
+                  </p>
+                )}
                 <ul className="qp-list">
                   {homeSquad
                     .filter(
@@ -664,6 +737,11 @@ export default function QuickPlayScreen() {
                         <button
                           type="button"
                           disabled={bench.length >= 7}
+                          title={
+                            bench.length >= 7
+                              ? "Cadangan penuh (7/7)."
+                              : undefined
+                          }
                           onClick={() => setBench((prev) => [...prev, p.id])}
                           className="qp-player"
                         >
@@ -773,6 +851,11 @@ export default function QuickPlayScreen() {
                 >
                   {starting ? "Memulai…" : "▶ START MATCH"}
                 </button>
+                {!starting && !quickPlayCanStart(draft) && startBlockReason() && (
+                  <p className="qp-muted" style={{ marginTop: 8 }}>
+                    {startBlockReason()}
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -806,6 +889,11 @@ export default function QuickPlayScreen() {
           </span>
         )}
       </div>
+      {step < 5 && continueHint() && (
+        <p className="qp-muted" style={{ marginTop: 8, textAlign: "right" }}>
+          {continueHint()}
+        </p>
+      )}
     </div>
   );
 }

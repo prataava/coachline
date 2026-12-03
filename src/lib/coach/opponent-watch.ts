@@ -86,6 +86,45 @@ function ratePerWindow(
   return ((pick(last) - pick(first)) / span) * WINDOW_SECONDS;
 }
 
+/**
+ * Rata-rata LEVEL sebuah metrik dalam jendela [from, to] — untuk metrik
+ * yang memang berupa level (mis. persentase penguasaan bola), BUKAN
+ * counter kumulatif. ratePerWindow TIDAK boleh dipakai untuk level:
+ * selisih persentase antar sampel lalu dikali 300/detik menghasilkan
+ * angka tak bermakna yang bisa negatif ("penguasaan bola lawan naik
+ * dari -70% menjadi -5%").
+ */
+function levelInWindow(
+  samples: OpponentSample[],
+  from: number,
+  to: number,
+  pick: (s: OpponentSample) => number,
+): number | null {
+  const inWindow = samples.filter((s) => s.clock >= from && s.clock <= to);
+  if (inWindow.length < 2) return null;
+  const span = inWindow[inWindow.length - 1].clock - inWindow[0].clock;
+  if (span < 60) return null;
+  return (
+    inWindow.reduce((sum, s) => sum + pick(s), 0) / inWindow.length
+  );
+}
+
+function levelDelta(
+  samples: OpponentSample[],
+  clock: number,
+  pick: (s: OpponentSample) => number,
+): { prev: number; curr: number } | null {
+  const curr = levelInWindow(samples, clock - WINDOW_SECONDS, clock, pick);
+  const prev = levelInWindow(
+    samples,
+    clock - 2 * WINDOW_SECONDS,
+    clock - WINDOW_SECONDS,
+    pick,
+  );
+  if (curr === null || prev === null) return null;
+  return { prev, curr };
+}
+
 function rateDelta(
   samples: OpponentSample[],
   clock: number,
@@ -149,7 +188,10 @@ export function detectOpponentChanges(
   }
 
   // 3. Lawan menguasai bola lebih banyak: penguasaan naik >=12 poin.
-  const poss = rateDelta(samples, clock, (s) => s.awayPossession);
+  // Penguasaan adalah LEVEL (persentase 0–100), bukan counter — bandingkan
+  // rata-rata persentase tiap jendela 5 menit, bukan laju perubahannya
+  // (laju persentase bisa negatif dan tak bermakna).
+  const poss = levelDelta(samples, clock, (s) => s.awayPossession);
   if (poss && poss.curr - poss.prev >= 12) {
     raise({
       kind: "possession-up",
