@@ -164,7 +164,10 @@ describe("isi database (gabungan semua liga)", () => {
       expect(player.provenance.source).toBeTruthy();
       expect(player.provenance.isSimulated).toBe(false);
       expect(player.overall).toBeGreaterThanOrEqual(45);
-      expect(player.overall).toBeLessThanOrEqual(90);
+      // Batas atas 91, bukan 90: estimator hash dijepit maks. 90
+      // (attributes.ts), tapi 61 bintang kurasi di rating-overrides.ts
+      // boleh mencapai 91 sebagai estimasi game.
+      expect(player.overall).toBeLessThanOrEqual(91);
       expect(player.potential).toBeGreaterThanOrEqual(player.overall);
       expect(player.potential).toBeLessThanOrEqual(94);
       expect(player.marketValue).toBeGreaterThan(0);

@@ -220,6 +220,19 @@ Rumus lengkap terdokumentasi di header file itu; ringkasnya:
   pemain baru akan muncul setelah ada data provider (statistik
   musim) atau penilaian manual. Nilai awal state game: fitness 85,
   morale 70, sharpness 60 (berubah lewat latihan/pertandingan).
+- **Override kurasi bintang (Ronde 3, Des 2026):** sebagai koreksi
+  atas keterbatasan di atas, 61 pemain bintang kelas dunia mendapat
+  overall/potential koreksi dari tabel
+  `src/lib/data/rating-overrides.ts`, diterapkan ke database.json
+  oleh `scripts/apply-rating-overrides.mjs` (rentang 82–91; tidak ada
+  pemain di atas 91). Nilai override adalah ESTIMASI GAME, bukan
+  rating resmi — estimator hash di `attributes.ts` TIDAK diubah dan
+  tetap menjadi sumber nilai semua pemain lain (maks. 90). Atribut
+  per-skill, market value, dan gaji pemain override masih turunan
+  estimator lama sehingga bisa terlihat lebih rendah daripada overall
+  barunya. Bila database.json di-merge ulang dari riset, jalankan
+  ulang script override tersebut (merge menimpa overall kembali ke
+  estimator).
 
 ## 6. Cara menambah liga baru
 
