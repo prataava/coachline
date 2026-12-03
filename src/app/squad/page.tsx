@@ -957,6 +957,9 @@ function SquadPageInner() {
               {railTab === "dynamics" && (
                 <div className="mt-3">
                   <StatBar label="Moral rata-rata skuad" value={avgMorale} display={`${avgMorale}/100`} />
+                  <p className="mt-1 text-xs text-[var(--cl-text-2)]">
+                    Rata-rata moral tiap pemain — bukan Moral skuad di Career Hub.
+                  </p>
                   <p className="mt-3 text-xs font-bold uppercase tracking-wide text-[var(--cl-text-2)]">Paling bahagia</p>
                   <ul className="mt-1 space-y-1 text-sm">
                     {moraleSorted.slice(0, 3).map((p) => (

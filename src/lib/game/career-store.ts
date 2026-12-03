@@ -1127,6 +1127,17 @@ export function slotSummaryFor(game: CareerGame): GameCareerSlotSummary {
 }
 
 /**
+ * Normalisasi satu angka kepercayaan/moral 0–100 (B3).
+ * Bukan angka finite (hilang, null, NaN, string, Infinity) → fallback.
+ * Angka di luar rentang dijepit ke 0–100 (bukan dibuang), supaya save
+ * lama yang korup sebagian tetap bisa dibuka dengan nilai aman.
+ */
+export function normalizeConfidence(value: unknown, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return clamp(value, 0, 100);
+}
+
+/**
  * Validasi + normalisasi satu CareerGame hasil parse JSON (murni).
  * Field inti yang hilang/rusak → corrupt (alasan jelas, bukan null
  * diam-diam). Field opsional yang hilang diisi default yang aman
@@ -1182,6 +1193,22 @@ export function parseGameCareerData(
     Number.isFinite(game.matchesPlayed)
       ? game.matchesPlayed
       : game.results.length;
+  // B3: normalisasi angka kepercayaan/moral — save lama/rusak sebagian
+  // (hilang, null, NaN, di luar 0–100) tidak boleh lolos mentah ke UI.
+  // Default boardConfidence mengikuti kesulitan yang berlaku di save.
+  const difficultyMeta =
+    typeof game.difficulty === "string"
+      ? DIFFICULTY_META[game.difficulty as DifficultyId]
+      : undefined;
+  game.squadMorale = normalizeConfidence(game.squadMorale, 65);
+  game.boardConfidence = normalizeConfidence(
+    game.boardConfidence,
+    difficultyMeta?.boardStart ?? 65,
+  );
+  game.supporterConfidence = normalizeConfidence(
+    game.supporterConfidence,
+    60,
+  );
   return { ok: true, game };
 }
 
