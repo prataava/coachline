@@ -2350,7 +2350,14 @@ export function liveStep(m: LiveMatch, dtMs: number, input?: LiveInput): void {
     for (const cmd of input.commands) applyCoachCommand(m, cmd);
   }
   if (input?.direct) applyDirectInput(m, input.direct);
-  if (m.phase === "paused") return;
+  // Sama seperti paused: panggilan berulang pasca-"ended" (loop halaman
+  // yang tidak berhenti) menjadi no-op — tidak ada akumulator yang
+  // dikonsumsi, tidak ada substep yang jalan. Perintah pelatih di atas
+  // tetap diterapkan seperti pada paused (semantik tidak berubah).
+  // Dibaca lewat lokal agar TS tidak menyempitkan m.phase di loop bawah
+  // (cek "ended" untuk break di sana harus tetap valid).
+  const phase = m.phase;
+  if (phase === "paused" || phase === "ended") return;
 
   const scale = m.config.timeScale ?? 1;
   m.accumulator += (dtMs / 1000) * scale;
@@ -2401,6 +2408,14 @@ export function stepSubsteps(m: LiveMatch, n: number): number {
 }
 
 function substep(m: LiveMatch, dt: number): void {
+  // Laga sudah berakhir: TIDAK ADA lagi simulasi. Tanpa early-return ini,
+  // loop halaman yang terus memanggil liveStep pasca-"ended" menjalankan
+  // AI, fisika bola dan checkOutOfBounds -> onGoal(), sehingga gol susulan
+  // (jam berhenti di 90:00 karena clock hanya naik saat playing /
+  // extratime) merangkak masuk ke layar akhir sementara simpanan
+  // (fulltime snapshot) tetap — skor live 1-4 vs tersimpan 1-3
+  // (live 3 Des 2026). Guard ini juga menghentikan simTime.
+  if (m.phase === "ended") return;
   m.simTime += dt;
   const rng = rngOf(m);
 

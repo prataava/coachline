@@ -64,6 +64,97 @@ function goalEvents(m: LiveMatch) {
   return getState(m).events.filter((e) => e.type === "goal");
 }
 
+describe("laga berakhir — liveStep pasca-\"ended\" tidak mengubah apa pun (Bug 2)", () => {
+  /** Jalankan laga sampai phase === "ended". */
+  function runToEnded(m: LiveMatch): void {
+    let guard = 0;
+    while (getState(m).phase !== "ended" && guard < 200) {
+      liveStep(m, 5000);
+      guard += 1;
+    }
+    expect(getState(m).phase).toBe("ended");
+  }
+
+  it("600x liveStep setelah ended: skor, jam, bola, pemain, dan semua event membeku", () => {
+    const m = makeClassic(101, 10);
+    runToEnded(m);
+    const before = getState(m);
+    const goalsBefore = goalEvents(m).length;
+
+    // Simulasikan loop halaman yang terus berjalan pasca-laga berakhir:
+    // 600 tick x 500 ms (timeScale 10 -> 3000 dtk waktu sim). Sebelum
+    // perbaikan, tiap tick menjalankan satu substep "ended" (AI + fisika
+    // + checkOutOfBounds) dan gol susulan menit 90:00 bisa masuk.
+    for (let i = 0; i < 600; i++) liveStep(m, 500);
+
+    const after = getState(m);
+    expect(after.phase).toBe("ended");
+    expect(after.score).toEqual(before.score);
+    expect(after.clockSeconds).toBe(before.clockSeconds);
+    expect(after.events).toEqual(before.events);
+    expect(after.ball).toEqual(before.ball);
+    expect(after.players).toEqual(before.players);
+    expect(goalEvents(m)).toHaveLength(goalsBefore);
+    // Tidak ada event Full time kedua.
+    expect(after.events.filter((e) => e.type === "fulltime")).toHaveLength(1);
+  });
+
+  it("gol di menit akhir sebelum fulltime tetap tercatat dan bertahan", () => {
+    const m = makeClassic(102, 10);
+    // Babak 2, 10 detik sebelum peluit akhir (paruh = 300 dtk).
+    __debug.setHalf(m, 2);
+    __debug.setClock(m, 590);
+    const fw = fwOf(m, 1);
+    const goalsBefore = goalEvents(m).length;
+
+    looseBallIntoOwnNet(m, fw.id);
+
+    const st = getState(m);
+    expect(st.score).toEqual([0, 1]);
+    expect(goalEvents(m)).toHaveLength(goalsBefore + 1);
+    // Gol bertahan sampai laga benar-benar berakhir.
+    runToEnded(m);
+    const end = getState(m);
+    expect(end.phase).toBe("ended");
+    expect(end.score).toEqual([0, 1]);
+    expect(goalEvents(m)).toHaveLength(goalsBefore + 1);
+  });
+
+  it("adu penalti tetap berjalan sampai selesai, lalu membeku di ended", () => {
+    const home = getSquad("man-utd-1998-99")!;
+    const away = getSquad("arsenal-2003-04")!;
+    const cfg = buildClassicMatchConfig(home, away, {
+      seed: 103,
+      durationMinutes: 2,
+    });
+    const m = createLiveMatch({ ...cfg, knockout: true });
+    liveStep(m, 3000); // lewati kickoff
+    // Paksa seri di setiap akhir babak agar laga sampai ke adu penalti.
+    let sawPenalties = false;
+    let guard = 0;
+    while (getState(m).phase !== "ended" && guard < 500) {
+      const st = getState(m);
+      if (st.phase === "penalties") sawPenalties = true;
+      if (st.phase === "playing" || st.phase === "extratime") {
+        __debug.setScore(m, 0, 0);
+      }
+      liveStep(m, 1000);
+      guard += 1;
+    }
+    expect(sawPenalties).toBe(true);
+    expect(getState(m).phase).toBe("ended");
+
+    const before = getState(m);
+    const goalsBefore = goalEvents(m).length;
+    for (let i = 0; i < 300; i++) liveStep(m, 500);
+    const after = getState(m);
+    expect(after.phase).toBe("ended");
+    expect(after.score).toEqual(before.score);
+    expect(after.events).toEqual(before.events);
+    expect(goalEvents(m)).toHaveLength(goalsBefore);
+  });
+});
+
 describe("atribusi pencetak gol — kiper tidak pernah tercatat (Item 5)", () => {
   it("tepisan kiper ke gawang sendiri: gol untuk lawan, tanpa pencetak kiper, label gol bunuh diri", () => {
     const m = makeClassic(1);
