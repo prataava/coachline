@@ -303,7 +303,12 @@ function PlayerDetailPageInner() {
         <p className="b2-eyebrow">Profil Pemain</p>
         <h1 className="b2-title mt-2">Profil Gagal Dimuat</h1>
         <p className="b2-sub">{loadError}</p>
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap gap-3">
+          {inShell && (
+            <Link href="/game/career/hub?shell=1" className="cl-btn-primary">
+              ← Kembali ke Karier
+            </Link>
+          )}
           <Link href={`/players${shellSuffix}`} className="cl-btn-primary">
             Kembali ke Database Pemain
           </Link>
@@ -328,6 +333,11 @@ function PlayerDetailPageInner() {
           Kemungkinan penyebabnya: tautan sudah kedaluwarsa, ID salah ketik, atau pemain tersebut belum masuk dalam 13 liga terverifikasi musim 2026/27. Database ini hanya berisi pemain yang sudah diriset dan terverifikasi — pemain yang belum terverifikasi tidak ditampilkan.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
+          {inShell && (
+            <Link href="/game/career/hub?shell=1" className="cl-btn-primary">
+              ← Kembali ke Karier
+            </Link>
+          )}
           <Link href={`/players${shellSuffix}`} className="cl-btn-primary">
             Kembali ke Database Pemain
           </Link>
@@ -404,9 +414,16 @@ function PlayerDetailPageInner() {
 
   return (
     <main className="b2-wrap">
-      <Link href={`/players${shellSuffix}`} className="text-sm font-semibold text-[var(--cl-pitch-bright)] hover:text-[var(--cl-pitch-bright)]">
-        ← Kembali ke Database Pemain
-      </Link>
+      <div className="flex flex-wrap items-center gap-3">
+        {inShell && (
+          <Link href="/game/career/hub?shell=1" className="cl-btn-primary">
+            ← Kembali ke Karier
+          </Link>
+        )}
+        <Link href={`/players${shellSuffix}`} className="text-sm font-semibold text-[var(--cl-pitch-bright)] hover:text-[var(--cl-pitch-bright)]">
+          ← Kembali ke Database Pemain
+        </Link>
+      </div>
 
       <p className="b2-eyebrow mt-4">Profil Pemain · Musim 2026/27 · Estimated Rating</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
