@@ -1,6 +1,6 @@
 /* COACHLINE — BAGIAN A (kartu mode & latar layar).
    Pembungkus layar berfoto (dipakai di page.tsx Training, Online,
-   Challenge, Dressing Room, QuickPlay).
+   Challenge, Dressing Room, QuickPlay, Watch).
    - .cl-photo-screen: pembungkus relatif; PhotoBackdrop (absolute,
      inset 0) mengisi seluruh tinggi layar.
    - .cl-photo-screen-content: konten layar di atas foto (z-index 1).
@@ -26,6 +26,7 @@
 .cl-photo-screen .cl-online-root,
 .cl-photo-screen .cl-challenge-root,
 .cl-photo-screen .cl-dr-root,
-.cl-photo-screen .qp-wrap {
+.cl-photo-screen .qp-wrap,
+.cl-photo-screen .wt-wrap {
   background: transparent;
 }
