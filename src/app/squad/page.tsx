@@ -698,7 +698,7 @@ function SquadPageInner() {
                             >
                               <td>
                                 <span className="flex items-center gap-2">
-                                  <PlayerAvatar name={p.name} position={p.position} size={36} number={p.number ?? undefined} />
+                                  <PlayerAvatar name={p.name} playerId={p.id} position={p.position} size={36} number={p.number ?? undefined} />
                                   <span className="min-w-0">
                                     <span className="flex items-center gap-1.5 font-bold text-white">
                                       {p.number !== null ? `#${p.number} ` : ""}{p.name}
@@ -880,7 +880,7 @@ function SquadPageInner() {
                       const cond = effectiveCondition(p, devById[id]);
                       return (
                         <li key={id} className="flex items-center gap-3 rounded-lg bg-[var(--cl-surface-2)] px-3 py-2">
-                          <PlayerAvatar name={p.name} position={p.position} size={36} number={p.number ?? undefined} />
+                          <PlayerAvatar name={p.name} playerId={p.id} position={p.position} size={36} number={p.number ?? undefined} />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-bold text-white">
                               {p.name} · {p.detail}
@@ -1053,7 +1053,7 @@ function SquadPageInner() {
             {selectedPlayer && selectedAttrs && selectedCondition && (
               <section className="b2-card">
                 <div className="flex items-start gap-3">
-                  <PlayerAvatar name={selectedPlayer.name} position={selectedPlayer.position} size={56} number={selectedPlayer.number ?? undefined} />
+                  <PlayerAvatar name={selectedPlayer.name} playerId={selectedPlayer.id} position={selectedPlayer.position} size={56} number={selectedPlayer.number ?? undefined} />
                   <div className="min-w-0">
                     <h3 className="font-bold text-white">{selectedPlayer.name}</h3>
                     <p className="text-xs text-[var(--cl-text-2)]">

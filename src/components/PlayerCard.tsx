@@ -32,7 +32,7 @@ export default function PlayerCard({ player, club, condition, actions }: PlayerC
     <article className="rounded-xl border border-night-600 bg-night-800 p-4 transition hover:-translate-y-0.5 hover:border-pitch-500">
       <Link href={`/players/${encodeURIComponent(player.id)}`} className="block">
         <div className="flex items-start gap-3">
-          <PlayerAvatar name={player.name} position={player.position} size={56} number={player.number ?? undefined} />
+          <PlayerAvatar name={player.name} position={player.position} size={56} playerId={player.id} number={player.number ?? undefined} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <h3 className="truncate text-base font-bold text-white">

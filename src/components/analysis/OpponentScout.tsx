@@ -162,6 +162,7 @@ export default function OpponentScout({
                 <li key={pl.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
                   <PlayerAvatar
                     name={pl.name}
+                    playerId={pl.id}
                     position={isPositionCode(pl.position) ? pl.position : undefined}
                     size={40}
                   />

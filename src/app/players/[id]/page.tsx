@@ -467,7 +467,7 @@ export default function PlayerDetailPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:col-start-1">
             <section className="b2-card">
               <div className="flex items-start gap-4">
-                <PlayerAvatar name={player.name} position={player.position} size={96} showNote number={player.number ?? undefined} />
+                <PlayerAvatar name={player.name} position={player.position} size={96} showNote playerId={player.id} number={player.number ?? undefined} />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     {flag && <FlagChip code={flag} name={player.nationality} size={26} />}
