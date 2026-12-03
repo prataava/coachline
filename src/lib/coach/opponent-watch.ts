@@ -18,26 +18,38 @@ import type { MatchStats } from "@/lib/engine/live/types";
 export interface OpponentSample {
   /** Detik sim. */
   clock: number;
-  awayTackles: number;
-  awayInterceptions: number;
-  awayFouls: number;
-  awayPossession: number;
-  awayShots: number;
-  awayXg: number;
+  /**
+   * Statistik LAWAN — indeks tim lawan (1 - userSide), BUKAN selalu
+   * tandang. Bila tim pengguna tandang, ini statistik kandang.
+   * Dinamai `opp*` (bukan `away*`) supaya orientasinya eksplisit.
+   */
+  oppTackles: number;
+  oppInterceptions: number;
+  oppFouls: number;
+  oppPossession: number;
+  oppShots: number;
+  oppXg: number;
 }
 
+/**
+ * Ambil sampel statistik lawan.
+ * `opponentSide` = indeks tim lawan (0 kandang / 1 tandang), default 1
+ * = perilaku lama (lawan diasumsikan tandang). Pemanggil yang tahu sisi
+ * tim pengguna mengoper `1 - userSide`.
+ */
 export function sampleFromStats(
   clockSeconds: number,
   stats: MatchStats,
+  opponentSide: 0 | 1 = 1,
 ): OpponentSample {
   return {
     clock: clockSeconds,
-    awayTackles: stats.tackles[1],
-    awayInterceptions: stats.interceptions[1],
-    awayFouls: stats.fouls[1],
-    awayPossession: stats.possession[1],
-    awayShots: stats.shots[1],
-    awayXg: stats.xG[1],
+    oppTackles: stats.tackles[opponentSide],
+    oppInterceptions: stats.interceptions[opponentSide],
+    oppFouls: stats.fouls[opponentSide],
+    oppPossession: stats.possession[opponentSide],
+    oppShots: stats.shots[opponentSide],
+    oppXg: stats.xG[opponentSide],
   };
 }
 
@@ -159,7 +171,7 @@ export function detectOpponentChanges(
   const press = rateDelta(
     samples,
     clock,
-    (s) => s.awayTackles + s.awayInterceptions,
+    (s) => s.oppTackles + s.oppInterceptions,
   );
   if (press && press.curr >= press.prev * 1.5 && press.curr - press.prev >= 3) {
     raise({
@@ -174,7 +186,7 @@ export function detectOpponentChanges(
   }
 
   // 2. Lawan bermain lebih agresif: laju pelanggaran naik >=100% (min +2).
-  const fouls = rateDelta(samples, clock, (s) => s.awayFouls);
+  const fouls = rateDelta(samples, clock, (s) => s.oppFouls);
   if (fouls && fouls.curr >= fouls.prev * 2 && fouls.curr - fouls.prev >= 2) {
     raise({
       kind: "aggressive",
@@ -191,7 +203,7 @@ export function detectOpponentChanges(
   // Penguasaan adalah LEVEL (persentase 0–100), bukan counter — bandingkan
   // rata-rata persentase tiap jendela 5 menit, bukan laju perubahannya
   // (laju persentase bisa negatif dan tak bermakna).
-  const poss = levelDelta(samples, clock, (s) => s.awayPossession);
+  const poss = levelDelta(samples, clock, (s) => s.oppPossession);
   if (poss && poss.curr - poss.prev >= 12) {
     raise({
       kind: "possession-up",
@@ -205,7 +217,7 @@ export function detectOpponentChanges(
   }
 
   // 4. Lawan lebih menyerang: laju tembakan naik (min +3 per 5 menit).
-  const shots = rateDelta(samples, clock, (s) => s.awayShots);
+  const shots = rateDelta(samples, clock, (s) => s.oppShots);
   if (shots && shots.curr - shots.prev >= 3) {
     raise({
       kind: "attacking-up",
@@ -224,6 +236,11 @@ export function detectOpponentChanges(
 /**
  * Saran berbasis skor (BUKAN deteksi): lawan tertinggal di babak kedua
  * cenderung menaikkan garis. Dipanggil sekali saat kondisi terpenuhi.
+ *
+ * `userSide` = sisi tim pengguna (0 kandang / 1 tandang), default 0 =
+ * perilaku lama. Kondisi memicu dibaca dari sisi pengguna: hanya bila
+ * LAWAN yang tertinggal (skor lawan < skor pengguna). Teks detail tetap
+ * menampilkan skor dalam urutan kandang-tandang (format standar laga).
  */
 export function trailingPushSuggestion(
   clock: number,
@@ -231,9 +248,12 @@ export function trailingPushSuggestion(
   homeScore: number,
   awayScore: number,
   half: 1 | 2,
+  userSide: 0 | 1 = 0,
 ): OpponentAlert | null {
   if (half !== 2) return null;
-  if (awayScore >= homeScore) return null;
+  const userScore = userSide === 0 ? homeScore : awayScore;
+  const opponentScore = userSide === 0 ? awayScore : homeScore;
+  if (opponentScore >= userScore) return null;
   if (clock < durationMinutes * 30) return null; // baru setelah ~paruh babak 2
   return {
     kind: "trailing-push",

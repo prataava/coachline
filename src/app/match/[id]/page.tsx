@@ -624,6 +624,25 @@ export default function MatchPage() {
     );
   }, [liveState, shouts]);
 
+  const score: [number, number] = liveState?.score ?? [0, 0];
+  // Sisi tim pengguna untuk saran Team Talk DAN Opponent Watch
+  // (Des 2026): saran/insight harus dibaca dari sisi tim pengguna —
+  // bila klub karier aktif adalah tim tandang, skor dibalik di
+  // TeamTalkModal dan alert lawan memakai statistik kandang.
+  // Hanya untuk laga karier; Quick/Classic memakai konvensi lama
+  // (tim pengguna = kandang). Didefinisikan SEBELUM effect Opponent
+  // Watch di bawah karena effect itu memakainya.
+  const userSide: 0 | 1 = useMemo(() => {
+    if (!config || config.source !== "career") return 0;
+    try {
+      const game = loadActiveGameCareer();
+      if (game?.clubId && game.clubId === config.away.clubId) return 1;
+    } catch {
+      // Abaikan — fallback kandang.
+    }
+    return 0;
+  }, [config]);
+
   // Opponent Watch: sampel statistik lawan tiap >=30 detik sim.
   useEffect(() => {
     if (!liveState || !config) return;
@@ -633,7 +652,9 @@ export default function MatchPage() {
     lastSampleClockRef.current = clock;
     samplesRef.current = [
       ...samplesRef.current.slice(-120),
-      sampleFromStats(clock, liveState.stats),
+      // Orientasi lawan dari sisi tim pengguna: bila pengguna tandang,
+      // lawan = kandang (indeks 0), bukan tandang.
+      sampleFromStats(clock, liveState.stats, (1 - userSide) as 0 | 1),
     ];
     const found = detectOpponentChanges(
       samplesRef.current,
@@ -650,6 +671,7 @@ export default function MatchPage() {
             liveState.score[0],
             liveState.score[1],
             half as 1 | 2,
+            userSide,
           )
         : null;
     if (trailing) {
@@ -660,23 +682,8 @@ export default function MatchPage() {
     if (fresh.length > 0) {
       setOpponentAlerts((prev) => [...prev, ...fresh]);
     }
-  }, [liveState, config]);
+  }, [liveState, config, userSide]);
 
-  const score: [number, number] = liveState?.score ?? [0, 0];
-  // Sisi tim pengguna untuk saran Team Talk (Des 2026): saran harus
-  // dibaca dari sisi tim pengguna — bila klub karier aktif adalah tim
-  // tandang, skor dibalik di TeamTalkModal. Hanya untuk laga karier;
-  // Quick/Classic memakai konvensi lama (tim pengguna = kandang).
-  const userSide: 0 | 1 = useMemo(() => {
-    if (!config || config.source !== "career") return 0;
-    try {
-      const game = loadActiveGameCareer();
-      if (game?.clubId && game.clubId === config.away.clubId) return 1;
-    } catch {
-      // Abaikan — fallback kandang.
-    }
-    return 0;
-  }, [config]);
   const clock = liveState ? formatClock(liveState.clockSeconds) : "00:00";
   const phase = liveState?.phase ?? "prematch";
   const isFinished = phase === "fulltime" || phase === "ended";

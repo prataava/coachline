@@ -13,6 +13,7 @@ import {
 } from "@/lib/coach/tweaks";
 import {
   detectOpponentChanges,
+  sampleFromStats,
   trailingPushSuggestion,
   type OpponentSample,
 } from "@/lib/coach/opponent-watch";
@@ -81,12 +82,12 @@ function samplesFrom(
 ): OpponentSample[] {
   return points.map(([clock, tackles, fouls, poss, shots]) => ({
     clock,
-    awayTackles: tackles,
-    awayInterceptions: 0,
-    awayFouls: fouls,
-    awayPossession: poss,
-    awayShots: shots,
-    awayXg: 0,
+    oppTackles: tackles,
+    oppInterceptions: 0,
+    oppFouls: fouls,
+    oppPossession: poss,
+    oppShots: shots,
+    oppXg: 0,
   }));
 }
 
@@ -120,6 +121,81 @@ describe("Opponent Watch", () => {
     expect(trailingPushSuggestion(2000, 10, 2, 0, 2)).not.toBeNull();
     expect(trailingPushSuggestion(200, 10, 2, 0, 1)).toBeNull();
     expect(trailingPushSuggestion(2000, 10, 0, 0, 2)).toBeNull();
+  });
+
+  it("saran lawan tertinggal dibaca dari sisi tim pengguna", () => {
+    // Pengguna kandang (default): lawan tertinggal 2-0 -> memicu.
+    expect(trailingPushSuggestion(2000, 10, 2, 0, 2, 0)).not.toBeNull();
+    // Pengguna kandang, pengguna yang tertinggal 0-2 -> tidak memicu.
+    expect(trailingPushSuggestion(2000, 10, 0, 2, 2, 0)).toBeNull();
+    // KASUS LIVE 3 Des 2026: pengguna TANDANG, lawan (kandang) unggul
+    // 3-2 di babak 2 -> TIDAK boleh memicu "Lawan tertinggal".
+    expect(trailingPushSuggestion(2715, 90, 3, 2, 2, 1)).toBeNull();
+    // Pengguna tandang, lawan (kandang) tertinggal 0-2 -> memicu,
+    // dan skor di detail tetap urutan kandang-tandang (0-2).
+    const awayUser = trailingPushSuggestion(2000, 10, 0, 2, 2, 1);
+    expect(awayUser).not.toBeNull();
+    expect(awayUser!.title).toMatch(/Lawan tertinggal/);
+    expect(awayUser!.detail).toMatch(/Lawan tertinggal 0-2/);
+    // Pengguna tandang, imbang -> tidak memicu.
+    expect(trailingPushSuggestion(2000, 10, 1, 1, 2, 1)).toBeNull();
+    // Tanpa argumen userSide = perilaku lama (pengguna kandang).
+    expect(trailingPushSuggestion(2000, 10, 2, 0, 2)).not.toBeNull();
+    expect(trailingPushSuggestion(2000, 10, 0, 2, 2)).toBeNull();
+  });
+
+  it("sampling statistik lawan memakai indeks lawan, bukan selalu tandang", () => {
+    const stats = (homeTackles: number, awayTackles: number) => ({
+      possession: [55, 45] as [number, number],
+      shots: [3, 1] as [number, number],
+      shotsOnTarget: [1, 0] as [number, number],
+      xG: [0.8, 0.2] as [number, number],
+      passAccuracy: [85, 78] as [number, number],
+      tackles: [homeTackles, awayTackles] as [number, number],
+      interceptions: [2, 5] as [number, number],
+      fouls: [4, 6] as [number, number],
+      corners: [2, 1] as [number, number],
+      offsides: [1, 0] as [number, number],
+    });
+    // Default (lawan = tandang): membaca indeks 1.
+    const def = sampleFromStats(600, stats(9, 4));
+    expect(def.oppTackles).toBe(4);
+    expect(def.oppPossession).toBe(45);
+    // Lawan = kandang (pengguna tandang): membaca indeks 0.
+    const home = sampleFromStats(600, stats(9, 4), 0);
+    expect(home.oppTackles).toBe(9);
+    expect(home.oppPossession).toBe(55);
+    expect(home.oppInterceptions).toBe(2);
+  });
+
+  it("alert pressing lawan tandang tidak salah membaca tim pengguna", () => {
+    // Kandang menaikkan pressing (tekel 0->4->12), tandang datar.
+    // Bila pengguna TANDANG, alert pressing-up HARUS memicu dari
+    // statistik kandang; bila sampel diambil dari tandang (bug lama),
+    // tidak ada alert.
+    const mkStats = (homeTackles: number) => ({
+      possession: [50, 50] as [number, number],
+      shots: [0, 0] as [number, number],
+      shotsOnTarget: [0, 0] as [number, number],
+      xG: [0, 0] as [number, number],
+      passAccuracy: [80, 80] as [number, number],
+      tackles: [homeTackles, 1] as [number, number],
+      interceptions: [0, 0] as [number, number],
+      fouls: [0, 0] as [number, number],
+      corners: [0, 0] as [number, number],
+      offsides: [0, 0] as [number, number],
+    });
+    const clocks = [0, 150, 300, 450, 600];
+    const homeTackles = [0, 2, 4, 8, 12];
+    const oppSamples = clocks.map((c, i) =>
+      sampleFromStats(c, mkStats(homeTackles[i]), 0),
+    );
+    const alerts = detectOpponentChanges(oppSamples, 600, new Set());
+    expect(alerts.map((a) => a.kind)).toContain("pressing-up");
+    const awaySamples = clocks.map((c, i) =>
+      sampleFromStats(c, mkStats(homeTackles[i])),
+    );
+    expect(detectOpponentChanges(awaySamples, 600, new Set())).toEqual([]);
   });
 });
 
