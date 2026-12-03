@@ -14,7 +14,7 @@ import {
   type CareerGame,
 } from "@/lib/game/career-store";
 import {
-  migrateLegacyCareer,
+  migrateLegacyCareerOnce,
   summarizeLegacyCareer,
 } from "@/lib/game/migration";
 
@@ -48,7 +48,10 @@ export default function LegacyMigrationPanel({
         leagueName =
           leagues.find((l) => l.id === club.leagueId)?.name ?? club.leagueId;
       }
-      const res = migrateLegacyCareer(legacy, {
+      // Dedup (Batch 1): bila karier legacy ini SUDAH pernah
+      // dimigrasikan, kembalikan game yang sudah ada — JANGAN buat slot
+      // baru dan JANGAN simpan ulang (migrasi ulang aman diulang).
+      const res = migrateLegacyCareerOnce(legacy, {
         slot,
         clubName: club?.name,
         leagueId: club?.leagueId,
@@ -59,7 +62,9 @@ export default function LegacyMigrationPanel({
         setError(res.error);
         return;
       }
-      saveGameCareer(res.game);
+      if (!res.alreadyMigrated) {
+        saveGameCareer(res.game);
+      }
       onMigrated(res.game);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Migrasi gagal.");
