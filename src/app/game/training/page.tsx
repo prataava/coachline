@@ -3,7 +3,9 @@
 // dilakukan di src/components/game/GameScreen.tsx.
 import type { Metadata } from "next";
 import TrainingScreen from "@/components/game/training/TrainingScreen";
+import PhotoBackdrop from "@/components/game/PhotoBackdrop";
 import "@/components/game/training/training.css";
+import "@/components/game/photo-screen.css";
 
 export const metadata: Metadata = {
   title: "Training & Practice — COACHLINE",
@@ -12,5 +14,15 @@ export const metadata: Metadata = {
 };
 
 export default function GameTrainingPage() {
-  return <TrainingScreen />;
+  return (
+    <div className="cl-photo-screen">
+      <PhotoBackdrop
+        src="/modes/training-team.jpg"
+        credit="Foto: Franco Monsalvo / Pexels"
+      />
+      <div className="cl-photo-screen-content">
+        <TrainingScreen />
+      </div>
+    </div>
+  );
 }

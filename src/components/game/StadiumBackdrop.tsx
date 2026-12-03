@@ -1,16 +1,20 @@
-// COACHLINE — Wave B2-A (FM VIDEO REBUILD) + Batch 10 (gambar asli).
+// COACHLINE — Wave B2-A (FM VIDEO REBUILD) + Batch 10 (gambar asli)
+// + BAGIAN A (variasi stadion klub).
 // StadiumBackdrop: backdrop stadion. Lapisan UTAMA kini foto asli
 // berlisensi (lokal di public/stadium, BUKAN hotlink):
 //   - Signal Iduna Park — Arne Müseler, CC BY-SA 3.0 (atribusi tampil)
 //   - Foto udara stadion — Liane Metzler, CC0
-// Foto TIDAK mengklaim sebagai stadion klub yang dipilih pengguna —
-// labelnya netral ("Stadion — foto: ...").
+//   - 9 stadion kandang klub besar (Wikimedia Commons, CC — atribusi
+//     tampil per foto) bila prop clubName/stadiumName cocok; bila
+//     tidak cocok, pakai foto varian generik dengan label netral.
+// Foto generik TIDAK mengklaim sebagai stadion klub yang dipilih
+// pengguna — labelnya netral ("Stadion — foto: ...").
 // SVG prosedural lama TETAP ADA di bawah foto sebagai fallback: bila
 // foto gagal dimuat, SVG tampil (tidak ada layar kosong).
 // Semua deterministik (seeded RNG) — render sama di tiap load.
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 /** Foto stadion asli (lokal). Dusk memakai foto udara; night/rain memakai Signal Iduna Park. */
 const STADIUM_PHOTOS = {
@@ -23,6 +27,102 @@ const STADIUM_PHOTOS = {
     credit: "Stadion (foto udara) — foto: Liane Metzler / CC0",
   },
 } as const;
+
+/** Foto stadion kandang klub besar (Wikimedia Commons, riset 3 Des
+ *  2026). Nama file = nama file Commons persis (di-URL-encode di
+ *  path). Parc des Princes SENGAJA tidak dimasukkan — risiko Freedom
+ *  of Panorama Prancis; PSG memakai fallback generik.
+ *  Atribusi CC wajib tampil (lihat `credit` tiap entri). */
+const STADIUM_CLUB_PHOTOS = {
+  bernabeu: {
+    src: "/stadium/Estadio%20Santiago%20Bernab%C3%A9u%20-%20Real%20Madrid-Monaco.jpg",
+    label: "Santiago Bernabéu",
+    credit: "Santiago Bernabéu — foto: Badefa / CC0",
+  },
+  campNou: {
+    src: "/stadium/Camp%20Nou%20-%20FC%20Barcelona%2C%20SP(5).jpg",
+    label: "Camp Nou",
+    credit: "Camp Nou — foto: Stefano Vigorelli / CC BY-SA 4.0",
+  },
+  oldTrafford: {
+    src: "/stadium/Old%20Trafford%20(interior)%2C%20Manchester%20United.jpg",
+    label: "Old Trafford",
+    credit: "Old Trafford — foto: Stacey MacNaught / CC BY 2.0",
+  },
+  anfield: {
+    src: "/stadium/Anfield%20Stadium%2C%20The%20Main%20Stand%20(from%20Stanley%20Park)%20-%20geograph.org.uk%20-%207321163.jpg",
+    label: "Anfield",
+    credit: "Anfield — foto: David Dixon / Geograph / CC BY-SA 2.0",
+  },
+  allianz: {
+    src: "/stadium/Allianz%20Arena%2C%20M%C3%BAnich%2C%20Alemania%2C%202013-02-11%2C%20DD%2012.JPG",
+    label: "Allianz Arena",
+    credit: "Allianz Arena — foto: Diego Delso / CC BY-SA 3.0",
+  },
+  sanSiro: {
+    src: "/stadium/San%20Siro%20Stadium%2002.jpg",
+    label: "San Siro",
+    credit: "San Siro — foto: Zakarie Faibis / CC BY-SA 4.0",
+  },
+  wembley: {
+    src: "/stadium/Wembley%20Stadium%20-%20geograph.org.uk%20-%204963368.jpg",
+    label: "Wembley",
+    credit: "Wembley — foto: Richard Webb / Geograph / CC BY-SA 2.0",
+  },
+  emirates: {
+    src: "/stadium/Arsenal%20FC%2C%20Emirates%20stadium%2011.jpg",
+    label: "Emirates Stadium",
+    credit: "Emirates Stadium — foto: Ank kumar / CC BY-SA 4.0",
+  },
+  etihad: {
+    src: "/stadium/Etihad%20Stadium.jpg",
+    label: "Etihad Stadium",
+    credit: "Etihad Stadium — foto: Cléria De Souza / CC BY 2.0",
+  },
+} as const;
+
+type StadiumClubPhoto = (typeof STADIUM_CLUB_PHOTOS)[keyof typeof STADIUM_CLUB_PHOTOS];
+
+/** Normalisasi untuk pencocokan nama (huruf kecil, tanpa aksen). */
+function normName(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Cocokkan nama klub / stadion (dari database, mis. "Estadio
+ *  Santiago Bernabéu", "Spotify Camp Nou", "Anfield") ke foto
+ *  stadion yang terverifikasi. Dicek dulu nama stadion, lalu nama
+ *  klub. Tidak ada yang cocok → null (pakai foto varian generik,
+ *  TANPA label nama stadion yang salah). */
+function resolveStadiumPhoto(
+  clubName?: string,
+  stadiumName?: string,
+): StadiumClubPhoto | null {
+  const stadium = stadiumName ? normName(stadiumName) : "";
+  const club = clubName ? normName(clubName) : "";
+  const has = (needle: string) => stadium.includes(needle) || club.includes(needle);
+  if (has("bernabeu") || club.includes("real madrid")) return STADIUM_CLUB_PHOTOS.bernabeu;
+  if (has("camp nou") || club.includes("barcelona")) return STADIUM_CLUB_PHOTOS.campNou;
+  if (has("old trafford") || club.includes("manchester united")) return STADIUM_CLUB_PHOTOS.oldTrafford;
+  if (has("anfield") || club === "liverpool") return STADIUM_CLUB_PHOTOS.anfield;
+  if (has("allianz arena") || club.includes("bayern")) return STADIUM_CLUB_PHOTOS.allianz;
+  if (
+    has("san siro") ||
+    has("giuseppe meazza") ||
+    club.includes("milan") ||
+    club === "inter" ||
+    club.includes("internazionale")
+  )
+    return STADIUM_CLUB_PHOTOS.sanSiro;
+  if (has("wembley")) return STADIUM_CLUB_PHOTOS.wembley;
+  if (has("emirates") || club.includes("arsenal")) return STADIUM_CLUB_PHOTOS.emirates;
+  if (has("etihad") || club.includes("manchester city")) return STADIUM_CLUB_PHOTOS.etihad;
+  return null;
+}
 
 export type StadiumBackdropVariant = "night" | "dusk" | "rain";
 
@@ -139,9 +239,16 @@ function FloodlightTower({
 export default function StadiumBackdrop({
   variant = "night",
   className,
+  clubName,
+  stadiumName,
 }: {
   variant?: StadiumBackdropVariant;
   className?: string;
+  /** Nama klub (database) — bila cocok, pakai foto stadion kandang
+   *  klub itu. Tanpa ini, pakai foto varian generik. */
+  clubName?: string;
+  /** Nama stadion (database) — dicocokkan dulu sebelum nama klub. */
+  stadiumName?: string;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const crowd = useMemo(() => buildCrowd(variant === "dusk" ? 7 : variant === "rain" ? 21 : 3), [variant]);
@@ -155,7 +262,23 @@ export default function StadiumBackdrop({
     }));
   }, []);
   const [photoFailed, setPhotoFailed] = useState(false);
-  const photo = variant === "dusk" ? STADIUM_PHOTOS.aerial : STADIUM_PHOTOS.signal;
+  const [fallbackStage, setFallbackStage] = useState(0);
+  const variantPhoto = variant === "dusk" ? STADIUM_PHOTOS.aerial : STADIUM_PHOTOS.signal;
+  /** Rantai foto: foto stadion klub (bila cocok) → foto varian
+   *  generik → SVG. Gagal muat di satu tahap turun ke tahap berikut. */
+  const matchedPhoto = useMemo(
+    () => resolveStadiumPhoto(clubName, stadiumName),
+    [clubName, stadiumName],
+  );
+  const candidates = useMemo(
+    () => (matchedPhoto ? [matchedPhoto, variantPhoto] : [variantPhoto]),
+    [matchedPhoto, variantPhoto],
+  );
+  useEffect(() => {
+    setFallbackStage(0);
+    setPhotoFailed(false);
+  }, [candidates]);
+  const photo = candidates[Math.min(fallbackStage, candidates.length - 1)];
 
   const skyTop = variant === "dusk" ? "#1c0f38" : variant === "rain" ? "#070d14" : "#01040a";
   const skyMid = variant === "dusk" ? "#4a1a2e" : variant === "rain" ? "#16222e" : "#06121f";
@@ -299,7 +422,10 @@ export default function StadiumBackdrop({
             src={photo.src}
             alt=""
             aria-hidden
-            onError={() => setPhotoFailed(true)}
+            onError={() => {
+              if (fallbackStage < candidates.length - 1) setFallbackStage(fallbackStage + 1);
+              else setPhotoFailed(true);
+            }}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
           />
           <span

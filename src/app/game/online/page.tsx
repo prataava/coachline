@@ -3,7 +3,9 @@
 // placeholder milik INTRO-MENU) menunggu INTEGRATE-A.
 import type { Metadata } from "next";
 import OnlineScreen from "@/components/game/online/OnlineScreen";
+import PhotoBackdrop from "@/components/game/PhotoBackdrop";
 import "@/components/game/online/online.css";
+import "@/components/game/photo-screen.css";
 
 export const metadata: Metadata = {
   title: "Online — COACHLINE",
@@ -12,5 +14,15 @@ export const metadata: Metadata = {
 };
 
 export default function GameOnlinePage() {
-  return <OnlineScreen />;
+  return (
+    <div className="cl-photo-screen">
+      <PhotoBackdrop
+        src="/modes/fans-stadium.jpg"
+        credit="Foto: Sami TÜRK / Pexels"
+      />
+      <div className="cl-photo-screen-content">
+        <OnlineScreen />
+      </div>
+    </div>
+  );
 }

@@ -3,7 +3,9 @@
 // dilakukan di src/components/game/GameScreen.tsx.
 import type { Metadata } from "next";
 import ChallengeScreen from "@/components/game/challenge/ChallengeScreen";
+import PhotoBackdrop from "@/components/game/PhotoBackdrop";
 import "@/components/game/challenge/challenge.css";
+import "@/components/game/photo-screen.css";
 
 export const metadata: Metadata = {
   title: "Challenge — COACHLINE",
@@ -12,5 +14,15 @@ export const metadata: Metadata = {
 };
 
 export default function GameChallengePage() {
-  return <ChallengeScreen />;
+  return (
+    <div className="cl-photo-screen">
+      <PhotoBackdrop
+        src="/modes/trophy-team.jpg"
+        credit="Foto: Anastasia Shuraeva / Pexels"
+      />
+      <div className="cl-photo-screen-content">
+        <ChallengeScreen />
+      </div>
+    </div>
+  );
 }

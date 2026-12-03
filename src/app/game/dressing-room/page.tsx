@@ -14,7 +14,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import DressingRoomScreen from "@/components/game/dressing-room/DressingRoomScreen";
+import PhotoBackdrop from "@/components/game/PhotoBackdrop";
 import "@/components/game/dressing-room/dressing-room.css";
+import "@/components/game/photo-screen.css";
 
 export const metadata: Metadata = {
   title: "Ruang Ganti — COACHLINE",
@@ -50,7 +52,15 @@ export default function GameDressingRoomPage() {
           Ruang Ganti — kembali ke hub karier bila kamu datang dari sana
         </span>
       </div>
-      <DressingRoomScreen />
+      <div className="cl-photo-screen">
+        <PhotoBackdrop
+          src="/modes/locker-room-empty.jpg"
+          credit="Foto: ubeyde oral / Pexels"
+        />
+        <div className="cl-photo-screen-content">
+          <DressingRoomScreen />
+        </div>
+      </div>
     </>
   );
 }

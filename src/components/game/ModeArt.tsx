@@ -1,23 +1,40 @@
-// COACHLINE — Wave B2-A (FM VIDEO REBUILD).
-// ModeArt: ilustrasi per mode (SVG murni, original) untuk kartu Mode
-// Selector. Mengganti kartu warna flat + singkatan 2 huruf (cacat
-// audit #4): tiap kartu kini punya adegan sepak bola berlapis
-// (langit gradasi + sorot lampu + lapangan belang + garis + adegan
-// khas mode) — bukan satu warna solid, bukan pola titik.
+// COACHLINE — Wave B2-A (FM VIDEO REBUILD) + BAGIAN A (foto asli).
+// ModeArt: kartu Mode Selector. Tiap mode kini memakai foto aksi
+// asli (Pexels, lokal di public/modes) di atas adegan SVG — foto
+// gagal dimuat → kartu kembali ke SVG penuh (bukan layar kosong).
 "use client";
 
 import { useId, useState } from "react";
 import type { GameModeId } from "./ModeSelector";
 
 /** Foto aksi asli (Pexels, lisensi gratis pribadi + komersial, tanpa
- *  atribusi wajib — file lokal di public/modes). Hanya 3 mode aksi yang
- *  memakai foto; mode lain tetap memakai adegan SVG. Bila foto gagal
- *  dimuat, kartu kembali ke SVG penuh. Foto anonim (tanpa nama pemain)
- *  sehingga tidak menyesatkan. */
+ *  atribusi wajib — file lokal di public/modes). SEMUA 9 mode kini
+ *  memakai foto; adegan SVG di bawah tetap ada sebagai fallback bila
+ *  foto gagal dimuat. Foto anonim (tanpa nama pemain) sehingga tidak
+ *  menyesatkan. Pemetaan foto ↔ mode (riset 3 Des 2026):
+ *  - manager-career: pelatih menginstruksikan pemain (Franco
+ *    Monsalvo, Pexels 30585023)
+ *  - myclub: tim merayakan kemenangan dengan trofi (Anastasia
+ *    Shuraeva, Pexels 9519497)
+ *  - online: stadion penuh + suporter bersorak (Sami TÜRK, Pexels
+ *    39757695)
+ *  - training: sesi latihan tim di lapangan (Franco Monsalvo,
+ *    Pexels 30612719)
+ *  - watch: stadion malam di bawah lampu (George Zografidis, Pexels
+ *    30651230)
+ *  - legends: trofi emas di atas rumput (Anastasia Shuraeva, Pexels
+ *    9519516)
+ *  - quickplay / player-career / challenge: 3 foto lama (tetap). */
 const MODE_PHOTOS: Partial<Record<GameModeId, string>> = {
   quickplay: "/modes/mode-action-1.jpg",
   "player-career": "/modes/mode-action-2.jpg",
   challenge: "/modes/mode-action-3.jpg",
+  "manager-career": "/modes/training-coach.jpg",
+  myclub: "/modes/trophy-team.jpg",
+  online: "/modes/fans-stadium.jpg",
+  training: "/modes/training-team.jpg",
+  watch: "/modes/stadium-night-crowd.jpg",
+  legends: "/modes/trophy-grass.jpg",
 };
 
 const PALETTES: Record<GameModeId, { sky1: string; sky2: string; accent: string; accent2: string }> = {

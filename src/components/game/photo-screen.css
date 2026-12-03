@@ -1,0 +1,29 @@
+/* COACHLINE — BAGIAN A (kartu mode & latar layar).
+   Pembungkus layar berfoto (dipakai di page.tsx Training, Online,
+   Challenge, Dressing Room, QuickPlay).
+   - .cl-photo-screen: pembungkus relatif; PhotoBackdrop (absolute,
+     inset 0) mengisi seluruh tinggi layar.
+   - .cl-photo-screen-content: konten layar di atas foto (z-index 1).
+   - Aturan latar transparan di bawah ini HANYA berlaku bila layar
+     dirender di dalam .cl-photo-screen (rute /game/*) — bila layar
+     yang sama dirender di dalam shell game (GameScreen), gradasi
+     lamanya tetap dipakai karena pembungkus ini tidak ada.
+   - Tidak ada logika yang diubah di sini, hanya latar. */
+
+.cl-photo-screen {
+  position: relative;
+  min-height: 100dvh;
+}
+
+.cl-photo-screen-content {
+  position: relative;
+  z-index: 1;
+}
+
+.cl-photo-screen .cl-training-root,
+.cl-photo-screen .cl-online-root,
+.cl-photo-screen .cl-challenge-root,
+.cl-photo-screen .cl-dr-root,
+.cl-photo-screen .qp-wrap {
+  background: transparent;
+}
