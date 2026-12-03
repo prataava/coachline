@@ -224,7 +224,7 @@ export default function LegendsCollection({
                   <li className="text-sm text-zinc-400">Tidak ada legenda yang cocok dengan filter.</li>
                 )}
               </ul>
-              <p className="mt-3 text-xs text-zinc-500">OVR = rating estimasi game, bukan data resmi. Potret pemain adalah avatar pengganti (ilustrasi prosedural), bukan foto.</p>
+              <p className="mt-3 text-xs text-zinc-500">OVR = rating estimasi game, bukan data resmi. Legenda berfoto memakai foto asli berlisensi (kredit tercantum di kartu dan panel detail); legenda tanpa foto memakai avatar pengganti (ilustrasi prosedural), bukan foto.</p>
             </section>
 
             {/* Detail legenda */}
@@ -232,11 +232,33 @@ export default function LegendsCollection({
               {selected ? (
                 <>
                   <div className="flex gap-4">
-                    <PlayerAvatar
-                      name={selected.name}
-                      position={selected.position}
-                      size={112}
-                    />
+                    {selected.photoUrl ? (
+                      <div className="shrink-0">
+                        <img
+                          src={selected.photoUrl}
+                          alt={`Foto ${selected.name}`}
+                          style={{
+                            width: 112,
+                            height: 140,
+                            objectFit: "cover",
+                            objectPosition: "top",
+                            display: "block",
+                            borderRadius: 12,
+                          }}
+                        />
+                        {selected.photoCredit ? (
+                          <p className="mt-1 max-w-[112px] text-center text-[10px] leading-snug text-zinc-500">
+                            {selected.photoCredit}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <PlayerAvatar
+                        name={selected.name}
+                        position={selected.position}
+                        size={112}
+                      />
+                    )}
                     <div className="min-w-0">
                       <p className="text-xs font-bold uppercase tracking-wide text-pitch-400">{selected.country} · {selected.era}</p>
                       <h2 className="mt-1 text-2xl font-black text-white">{selected.name}</h2>
