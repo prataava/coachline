@@ -168,6 +168,11 @@ export default function MatchPage() {
   const [liveState, setLiveState] = useState<MatchState | null>(null);
   const [matchReady, setMatchReady] = useState(false);
   const [paused, setPaused] = useState(false);
+  // Konfirmasi keluar dua langkah (in-app): window.confirm tidak dapat
+  // diandalkan — bisa mengembalikan false tanpa aksi user (auto-dismiss,
+  // iframe tanpa allow-modals, dialog berulang) sehingga tombol Keluar
+  // terlihat mati total.
+  const [confirmExit, setConfirmExit] = useState(false);
   // Jeda karena replay gol terbuka (MatchdayOverlay melapor lewat
   // onReplayOpenChange): jam laga DIJEDA selama replay agar replay tidak
   // menutupi layar sementara pertandingan terus berjalan. Terpisah dari
@@ -840,16 +845,15 @@ export default function MatchPage() {
     return m;
   }, [squads]);
 
+  // Keluar dua langkah (in-app): klik pertama meminta konfirmasi
+  // (tombol berubah jadi "Yakin keluar?"), klik kedua navigasi ke /play.
   const handleExit = useCallback(() => {
-    if (
-      liveState &&
-      !isFinished &&
-      !window.confirm("Keluar dari pertandingan? Progres pertandingan ini akan hilang.")
-    ) {
+    if (liveState && !isFinished && !confirmExit) {
+      setConfirmExit(true);
       return;
     }
     router.push("/play");
-  }, [liveState, isFinished, router]);
+  }, [liveState, isFinished, confirmExit, router]);
 
   // --- Handler Coach Mode ---
   const handleStartMatch = useCallback(() => {
@@ -1376,9 +1380,9 @@ export default function MatchPage() {
             <button
               type="button"
               onClick={handleExit}
-              className="ml-auto rounded-xl bg-red-900/60 px-5 py-2.5 text-sm font-semibold text-red-100 hover:bg-red-900"
+              className={`ml-auto rounded-xl px-5 py-2.5 text-sm font-semibold text-red-100 ${confirmExit && !isFinished ? "bg-red-700 hover:bg-red-600" : "bg-red-900/60 hover:bg-red-900"}`}
             >
-              Keluar
+              {confirmExit && !isFinished ? "Yakin keluar?" : "Keluar"}
             </button>
           </div>
         </div>

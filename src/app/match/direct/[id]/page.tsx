@@ -142,6 +142,11 @@ export default function DirectMatchPage() {
   const [matchReady, setMatchReady] = useState(false);
   const [matchError, setMatchError] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  // Konfirmasi keluar dua langkah (in-app): window.confirm tidak dapat
+  // diandalkan — bisa mengembalikan false tanpa aksi user (auto-dismiss,
+  // iframe tanpa allow-modals, dialog berulang) sehingga tombol Keluar
+  // terlihat mati total.
+  const [confirmExit, setConfirmExit] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
   const [resultSaved, setResultSaved] = useState(false);
   // Kontrak dengan agen B2 (sama seperti layar laga Coach Mode):
@@ -659,14 +664,11 @@ export default function DirectMatchPage() {
     if (active) edgeRef.current.add(action);
   }
 
+  // Keluar dua langkah (in-app): klik pertama meminta konfirmasi
+  // (tombol berubah jadi "Yakin keluar?"), klik kedua navigasi ke /play.
   function handleExit() {
-    if (
-      liveState &&
-      !isFinished &&
-      !window.confirm(
-        "Keluar dari pertandingan? Progres pertandingan ini akan hilang.",
-      )
-    ) {
+    if (liveState && !isFinished && !confirmExit) {
+      setConfirmExit(true);
       return;
     }
     router.push("/play");
@@ -997,9 +999,9 @@ export default function DirectMatchPage() {
         <button
           type="button"
           onClick={handleExit}
-          className="ml-auto rounded-xl bg-red-900/60 px-5 py-2.5 text-sm font-semibold text-red-100 hover:bg-red-900"
+          className={`ml-auto rounded-xl px-5 py-2.5 text-sm font-semibold text-red-100 ${confirmExit && !isFinished ? "bg-red-700 hover:bg-red-600" : "bg-red-900/60 hover:bg-red-900"}`}
         >
-          Keluar
+          {confirmExit && !isFinished ? "Yakin keluar?" : "Keluar"}
         </button>
       </div>
 
@@ -1143,13 +1145,22 @@ export default function DirectMatchPage() {
               {config.home.name} {score[0]} – {score[1]} {config.away.name} ·{" "}
               {clock}
             </p>
-            <button
-              type="button"
-              onClick={() => setPaused(false)}
-              className="mt-4 rounded-xl bg-pitch-600 px-6 py-3 text-sm font-bold text-white"
-            >
-              ▶ Lanjutkan
-            </button>
+            <div className="mt-4 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setPaused(false)}
+                className="rounded-xl bg-pitch-600 px-6 py-3 text-sm font-bold text-white"
+              >
+                ▶ Lanjutkan
+              </button>
+              <button
+                type="button"
+                onClick={handleExit}
+                className="rounded-xl bg-red-900/60 px-6 py-3 text-sm font-semibold text-red-100 hover:bg-red-900"
+              >
+                {confirmExit ? "Yakin keluar?" : "Keluar"}
+              </button>
+            </div>
           </div>
         </div>
       )}

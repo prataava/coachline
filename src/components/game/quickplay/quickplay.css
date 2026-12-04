@@ -56,7 +56,7 @@
 .qp-club-crest { flex: none; display: flex; align-items: center; }
 .qp-club-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .qp-club-name { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qp-club-meta { display: block; font-size: 12px; color: #a1a1aa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qp-club-meta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; color: #a1a1aa; }
 @media (max-width: 700px) { .qp-clubs { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); } }
 .qp-pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; }
 .qp-muted { display: block; font-size: 12px; color: #a1a1aa; }
