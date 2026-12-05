@@ -47,12 +47,40 @@
   /* Motion */
   --cl-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
   --cl-fast: 160ms;
+
+  /* Token dasar (Gelombang 1) — dipakai gelombang berikutnya.
+     JANGAN dipakai ulang di file lain pada gelombang ini. */
+  --cl-space-1: 4px;
+  --cl-space-2: 8px;
+  --cl-space-3: 12px;
+  --cl-space-4: 16px;
+  --cl-space-5: 24px;
+  --cl-space-6: 32px;
+  --cl-radius-sm: 8px;
+  --cl-radius-md: 12px;
+  --cl-radius-lg: 16px;
+  --cl-radius-xl: 20px;
+  --cl-shadow-sm: 0 4px 16px -8px rgba(0, 0, 0, 0.6);
+  --cl-shadow-md: 0 12px 32px -16px rgba(0, 0, 0, 0.7);
+  --cl-z-hud: 30;
+  --cl-z-menu: 60;
+  --cl-z-modal: 80;
+  --cl-motion: 240ms;
+}
+
+html {
+  /* Gelombang 1: cegah font-boosting Chrome Android yang membesarkan
+     teks seenaknya di layar sempit (salah satu sumber "terasa zoom"). */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 html,
 body {
   background-color: var(--cl-bg);
   color: var(--cl-text);
+  /* Hardening anti overflow horizontal (font-boosting / 100vw). */
+  overflow-x: clip;
 }
 
 /* Cahaya lampu sorot yang sangat hemat: hanya di atas halaman. */
@@ -143,7 +171,7 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    border-radius: 10px;
+    border-radius: 12px;
     background-color: var(--cl-pitch);
     color: #ffffff;
     font-weight: 700;
@@ -162,11 +190,26 @@ body {
   .cl-btn-primary:active {
     transform: scale(0.98);
   }
+  /* Disabled harus tetap TERBACA (satu definisi kanonik — dulu duplikat di
+     career.css dan inline-style di GameHud). */
+  .cl-btn-primary:disabled {
+    opacity: 1;
+    background-color: #2a3a32;
+    color: #e8f2ec;
+    border: 1px solid var(--cl-line-strong);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+  .cl-btn-primary:focus-visible,
+  .cl-btn-ghost:focus-visible {
+    outline: 2px solid var(--cl-pitch-bright);
+    outline-offset: 2px;
+  }
   .cl-btn-ghost {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    border-radius: 10px;
+    border-radius: 12px;
     border: 1px solid var(--cl-line-strong);
     background-color: transparent;
     color: var(--cl-text);
@@ -334,6 +377,15 @@ body {
     text-transform: uppercase;
   }
 
+  /* ---- H2 seksi (GELOMBANG 4: satu suara — 19px/800/sans/lh 1.2).
+     Panel hub (.cl2-panel-head h2, 12.5px uppercase) tetap sebagai label
+     panel, bukan judul seksi. ---- */
+  .cl-h2 {
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
   /* ---- Input gelap (dipakai Gelombang 2) ---- */
   .cl-input {
     border-radius: 10px;
@@ -341,7 +393,9 @@ body {
     background-color: var(--cl-surface-2);
     color: var(--cl-text);
     padding: 0.6rem 0.8rem;
-    font-size: 0.9rem;
+    /* Gelombang 1: 16px — di bawah 16px, iOS Safari auto-zoom saat
+       input difokuskan (salah satu sumber "layar terlalu zoom"). */
+    font-size: 1rem;
   }
   .cl-input::placeholder {
     color: var(--cl-text-3);
@@ -359,6 +413,20 @@ body {
   }
   .cl-fade-up-3 {
     animation-delay: 180ms;
+  }
+}
+
+/* Gelombang 1: guard anti auto-zoom iOS — SEMUA kontrol form di
+   perangkat sentuh minimal 16px. Dicek: wizard karier & settings
+   memakai .cl-input (sudah 16px di atas); tidak ada input Tailwind
+   text-sm/text-[13px] di sana — guard ini pengaman preventif untuk
+   input lain (mis. tactics/creator) yang mungkin memakai text kecil. */
+@media (pointer: coarse) {
+  .cl-input,
+  input,
+  select,
+  textarea {
+    font-size: 16px;
   }
 }
 

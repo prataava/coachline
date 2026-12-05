@@ -2,7 +2,7 @@
    Style khusus career; JANGAN edit globals.css / game.css.
    Token warna memakai --cl-* dari globals.css. */
 .cl-career {
-  min-height: 100dvh;
+  min-height: 100%;
   background:
     radial-gradient(120% 90% at 50% 0%, rgba(34, 180, 92, 0.16), transparent 55%),
     linear-gradient(180deg, #0a120d 0%, #070b09 60%, #05080a 100%);
@@ -184,6 +184,13 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+/* GELOMBANG 4: tag "Response Needed / Perlu respons" — dulu inline style
+   magenta di 4 tempat (InboxPanel ×3, CareerHub ×1); kini amber, sama
+   seperti banner/pill respons. */
+.cl-career-tag-response {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}
 .cl-career-tag.sim { background: rgba(251, 191, 36, 0.16); color: #fbbf24; }
 .cl-career-tag.real { background: rgba(74, 222, 128, 0.16); color: #4ade80; }
 .cl-career-tag.cat { background: var(--cl-surface-3); color: var(--cl-text-2); }
@@ -235,16 +242,6 @@
   border-radius: 12px;
   background: var(--cl-surface);
   padding: 12px 14px;
-}
-
-/* Tombol Lanjut yang disabled harus tetap TERBACA (cacat audit: kontras rendah). */
-.cl-career-nav .cl-btn-primary:disabled {
-  opacity: 1;
-  background: #2a3a32;
-  color: #e8f2ec;
-  border: 1px solid var(--cl-line-strong);
-  box-shadow: none;
-  cursor: not-allowed;
 }
 
 /* ---- Wave B2-B: Portal hub FM27 (4 kolom) ---- */
@@ -303,11 +300,14 @@
   flex: none; width: 10px; height: 10px; margin-top: 4px;
   border-radius: 50%;
 }
+/* GELOMBANG 4: banner/pill respons — dulu magenta; kini amber (perhatian,
+   sama seperti lencana peringatan lain). Hijau dipakai untuk aksi, bukan
+   untuk "perlu respons". */
 .cl-response-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   flex-wrap: wrap;
-  border: 1px solid rgba(231, 84, 158, 0.55);
-  background: rgba(231, 84, 158, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.1);
   border-radius: 14px;
   padding: 12px 16px;
   margin-bottom: 12px;
@@ -317,8 +317,8 @@
   display: inline-block;
   margin-left: 6px;
   border-radius: 999px;
-  background: rgba(231, 84, 158, 0.25);
-  color: #f9a8d4;
+  background: rgba(245, 158, 11, 0.25);
+  color: #fcd34d;
   font-size: 11px;
   font-weight: 800;
   padding: 2px 8px;

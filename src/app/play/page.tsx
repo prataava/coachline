@@ -90,9 +90,8 @@ const MODES: ModeCard[] = [
 
 export default function PlayCenterPage() {
   // INTEGRATE-A F3: dibungkus GameLegacyWrapper seperti rute legacy lain
-  // (Skuad, Taktik, Pemain, ...) — dibuka dari shell (?shell=1) Nav
-  // website tidak di-mount (NavGate) dan tampil tombol Back to Title.
-  // Dibuka langsung via URL, Nav tetap ada seperti biasa.
+  // (Skuad, Taktik, Pemain, ...) — tampil sidebar vertikal +
+  // tombol Back to Title (GELOMBANG 2: Nav horizontal sudah dihapus).
   return (
     <GameLegacyWrapper title="Play Center">
     <main className="mx-auto max-w-6xl px-4 py-8">

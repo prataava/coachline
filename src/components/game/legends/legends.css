@@ -106,3 +106,5 @@
   z-index: 1;
 }
 .lg-gold-era { font-size: 12px; font-weight: 800; color: #1a1205; }
+/* GELOMBANG 4: foto panel detail — dulu inline style di LegendsCollection. */
+.lg-detail-photo { width: 112px; height: 140px; object-fit: cover; object-position: top; display: block; border-radius: 12px; }

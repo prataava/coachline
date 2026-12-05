@@ -11,7 +11,6 @@ import {
   saveGameGraphicsSettings,
   uiDensityClass,
 } from "../../src/lib/game/graphics-settings";
-import { isGameRoute } from "../../src/components/NavGate";
 
 describe("F3 — sanitizeGameGraphics", () => {
   it("default utuh bila input kosong", () => {
@@ -80,19 +79,5 @@ describe("F3 — save/load round-trip (localStorage)", () => {
     expect(window.localStorage.getItem("coachline:graphics")).toContain(
       '"low"',
     );
-  });
-});
-
-describe("F2 — isGameRoute (NavGate, struktural)", () => {
-  it("rute game + ?shell=1 menyembunyikan Nav; rute legacy langsung tidak", () => {
-    expect(isGameRoute("/", false)).toBe(true);
-    expect(isGameRoute("/game/career", false)).toBe(true);
-    expect(isGameRoute("/game/career/hub", false)).toBe(true);
-    expect(isGameRoute("/players", true)).toBe(true);
-    expect(isGameRoute("/squad", true)).toBe(true);
-    expect(isGameRoute("/players", false)).toBe(false);
-    expect(isGameRoute("/squad", false)).toBe(false);
-    expect(isGameRoute("/play", false)).toBe(false);
-    expect(isGameRoute(null, false)).toBe(false);
   });
 });

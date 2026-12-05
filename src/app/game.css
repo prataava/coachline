@@ -6,10 +6,10 @@
    Semua background = CSS gradient / SVG murni — BUKAN foto berlisensi.
    ============================================================ */
 
-/* F2 (INTEGRATE-A): hack CSS body:has(.cl-game-root) DIHAPUS — Nav
-   website kini tidak di-mount di rute game secara struktural
-   (NavGate di layout.tsx). Rute legacy di luar "/" tetap menampilkan
-   Nav, kecuali dibuka dari shell (?shell=1). */
+/* GELOMBANG 2 (Rombak Total UI): Nav website horizontal SUDAH DIHAPUS
+   (Nav.tsx/NavGate.tsx). Navigasi utama kini sidebar vertikal
+   (AppSidebar): di shell game maupun di rute legacy yang dibungkus
+   GameLegacyWrapper. Tidak ada lagi nav horizontal di mana pun. */
 
 .cl-game-root {
   min-height: 100dvh;
@@ -62,7 +62,10 @@
    backdrop + siluet pemain; pola titik / blob cahaya lama DIHAPUS. */
 .cl-intro {
   position: relative;
-  min-height: 100dvh;
+  /* Gelombang 1: layar dalam — min-height: 100% (bukan 100dvh lagi)
+     supaya tidak menumpuk tinggi shell (100dvh + padding safe-area)
+     yang membuat scroll mati ~80px di HP ber-notch. */
+  min-height: 100%;
   overflow: hidden;
   background: #000;
   display: grid;
@@ -195,7 +198,9 @@
 .cl-intro-name {
   margin-top: 18px;
   font-family: var(--font-display);
-  font-size: clamp(44px, 9vw, 84px);
+  /* Gelombang 1: tinggi ikut vh — di landscape pendek (390px)
+     11vh ≈ 43px, bukan 76px (9vw); desktop 1280×800 tetap 84px. */
+  font-size: clamp(32px, min(9vw, 11vh), 84px);
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1;
@@ -334,7 +339,9 @@
 }
 .cl-menu-main {
   display: grid;
-  grid-template-columns: minmax(320px, 430px) 1fr;
+  /* Gelombang 1: kolom brand min 240px (bukan 320px) agar grid 2-kolom
+     tetap muat di konten ~780px (844px − icon rail sidebar 64px). */
+  grid-template-columns: minmax(240px, 430px) 1fr;
   gap: 28px;
   align-items: center;
 }
@@ -345,15 +352,17 @@
   gap: 10px;
 }
 .cl-menu-eyebrow {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.28em;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--cl-pitch-bright);
 }
 .cl-menu-logo {
   font-family: var(--font-display);
-  font-size: clamp(52px, 7.5vw, 84px);
+  /* Gelombang 1: tinggi ikut vh — di 844×390 min(7.5vw, 11vh) ≈ 43px,
+     bukan 63px; desktop 1280×800 tetap 84px (min(96, 88) → clamp 84). */
+  font-size: clamp(32px, min(7.5vw, 11vh), 84px);
   font-weight: 900;
   line-height: 0.95;
   letter-spacing: -0.02em;
@@ -379,7 +388,8 @@
   background: linear-gradient(180deg, #2fd673, #16a34a);
   color: #04140a;
   font-family: var(--font-display);
-  font-size: 30px;
+  /* Gelombang 1: 4.5vh — di 390px ≈ 18px (lantai clamp), di 800px tetap 30px. */
+  font-size: clamp(18px, 4.5vh, 30px);
   font-weight: 900;
   letter-spacing: 0.12em;
   cursor: pointer;
@@ -431,7 +441,6 @@
 }
 .cl-menu-btn-badge {
   display: inline-block;
-  margin-left: 8px;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--cl-gold);
@@ -439,6 +448,10 @@
   font-size: 11px;
   font-weight: 800;
   vertical-align: middle;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.3;
+  overflow-wrap: break-word; /* jangan pernah meluber keluar pil */
 }
 .cl-menu-continue-note {
   font-size: 13px;
@@ -486,6 +499,13 @@
   min-width: 0;
 }
 .cl-menu-tile-label {
+  /* GELOMBANG 4: flex-wrap — lencana ("Sebagian bisa dimainkan") turun ke
+     baris sendiri saat kolom sempit, bukan terpotong di tepi tile (temuan
+     probe 390×844: badge tampil "Sebag…"). */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
   font-size: 17px;
   font-weight: 800;
   line-height: 1.2;
@@ -579,6 +599,17 @@
     padding-bottom: 10px;
   }
   .cl-menu-main {
+    /* FIX 844×390 — akar bug: kolom brand minmax(240px, 430px)
+       mengembang sampai batas 430px (max-content), menyisakan cuma
+       ~281px untuk grid tile (probe: "430px 280.797px"). Tiap tile
+       tinggal 136px, kolom teks cuma 72px: judul "New Game" melipat
+       2 baris, badge "Sebagian bisa dimainkan" jadi gumpalan 72×43,
+       sub Online menjulang 9 baris (tile 217px), total menu 475px >
+       viewport 390px sehingga Settings/Profile + tombol util
+       terpotong (overflow hidden). Batasi brand ke 300px supaya tile
+       dapat ~411px (kolom teks ~141px): judul 1 baris, badge 1 baris
+       di barisnya sendiri, total menu ~313px < 390px. */
+    grid-template-columns: minmax(200px, 300px) 1fr;
     gap: 18px;
   }
   .cl-menu-logo {
@@ -606,7 +637,82 @@
     font-size: 16px;
   }
 }
-@media (max-width: 860px) {
+
+/* Gelombang 1 — landscape SANGAT pendek (844×390, ≤420px tinggi):
+   padatkan lebih jauh agar main menu muat dalam ~1,2× tinggi
+   viewport. Banner event disembunyikan di sini (promo tetap tampil
+   di layar ≥421px); logo/PLAY/tile ikut lantai clamp masing-masing. */
+@media (max-height: 420px) {
+  .cl-menu-inner {
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .cl-menu-main {
+    gap: 14px;
+  }
+  .cl-menu-brand {
+    gap: 6px;
+  }
+  .cl-menu-logo {
+    font-size: 32px;
+  }
+  .cl-menu-season {
+    font-size: 12px;
+  }
+  .cl-menu-play {
+    margin-top: 4px;
+    padding: 10px 20px;
+    font-size: 18px;
+  }
+  .cl-menu-play-icon {
+    font-size: 16px;
+  }
+  .cl-menu-continue {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  .cl-menu-continue-note {
+    font-size: 12px;
+  }
+  .cl-menu-tiles {
+    gap: 8px;
+  }
+  .cl-menu-tile {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .cl-menu-tile-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .cl-menu-tile-label {
+    font-size: 15px;
+  }
+  /* Lencana di tile sempit: kecilkan supaya kata terpanjang ("dimainkan")
+     muat satu baris di dalam pil (temuan probe: "dimainkan" meluber).
+     FIX: 10px → 9px — teks badge "Sebagian bisa dimainkan" 127px
+     pada 10px, 1px lebih lebar dari kolom teks 138px di 844×390
+     sehingga melipat 2 baris (pil 137×30); pada 9px teks 114px,
+     muat 1 baris. */
+  .cl-menu-btn-badge {
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+  .cl-menu-tile-sub {
+    font-size: 11px;
+  }
+  .cl-menu-banner {
+    display: none;
+  }
+  .cl-menu-util {
+    gap: 8px;
+  }
+  .cl-menu-util-btn {
+    padding: 7px 12px;
+  }
+}
+@media (max-width: 860px) and (min-height: 561px) {
   .cl-menu-main {
     grid-template-columns: 1fr;
     gap: 14px;
@@ -621,6 +727,57 @@
   }
   .cl-menu-continue-note {
     text-align: center;
+  }
+  /* Gelombang 1 — portrait sempit (390×844, di balik OrientationGate):
+     tile dirapatkan supaya label tidak wrap 2 baris dan sub-teks
+     tidak wrap 3-4 baris.
+     FIX portrait — akar sama seperti landscape: kolom teks tile cuma
+     66px (tile 140px − ikon 38 − padding − gap), jadi semua judul
+     melipat 2 baris, badge jadi gumpalan 66×43, dan sub terpotong
+     "..." oleh clamp 2 baris (probe: Load/Quick scrollH 43 vs 29,
+     Online scrollH 129 vs 29). Ikon + padding dikecilkan supaya kolom
+     teks jadi ~82px: 5 dari 6 sub kini muat 2 baris penuh tanpa
+     terpotong; clamp dinaikkan ke 3 baris supaya Online menampilkan
+     lebih banyak; badge dipaksa satu baris selebar kolom teks
+     (bukan gumpalan) dengan teks rata tengah. */
+  .cl-menu-tiles {
+    gap: 8px;
+  }
+  .cl-menu-tile {
+    padding: 8px 9px;
+    gap: 6px;
+  }
+  .cl-menu-tile-icon {
+    width: 32px;
+    height: 32px;
+  }
+  /* FIX lanjutan: label 15px → 14px — judul terpanjang "Load Game"
+     85px pada 15px, 9px lebih lebar dari kolom teks 76px sehingga
+     semua judul melipat 2 baris (probe pasca-fix pertama). Pada 14px
+     + ikon 32 + gap 6, kolom teks ~82px dan "Load Game" ~79px:
+     semua judul 1 baris, 5 dari 6 sub muat 2 baris penuh. */
+  .cl-menu-tile-label {
+    font-size: 14px;
+  }
+  /* Lencana di tile sempit: kecilkan + paksa ke baris sendiri selebar
+     kolom teks, teks rata tengah — supaya tidak jadi gumpalan sempit
+     3 baris yang menutupi teks (temuan probe 390×844: badge 66×43). */
+  .cl-menu-btn-badge {
+    flex: 1 1 100%;
+    text-align: center;
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+  .cl-menu-tile-sub {
+    font-size: 11px;
+    line-height: 1.3;
+    /* Sub terpanjang (tile Online, ~6 baris di kolom 82px) dipotong
+       3 baris supaya tile tidak menjulang di portrait sempit.
+       5 sub lainnya kini muat penuh 2 baris tanpa terpotong. */
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .cl-menu-foot {
     margin-left: 0;
@@ -654,9 +811,9 @@
   padding: 0 20px;
 }
 .cl-modes-eyebrow {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.28em;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--cl-pitch-bright);
 }
@@ -724,10 +881,10 @@
   display: flex;
   flex-direction: column;
   padding: 0;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 2px solid rgba(255, 255, 255, 0.12);
-  background: #0a1410;
-  color: #fff;
+  background: var(--cl-surface);
+  color: var(--cl-text);
   text-align: left;
   cursor: pointer;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -780,6 +937,12 @@
   color: #241a02;
   border-color: transparent;
 }
+/* GELOMBANG 4: catatan kartu mode yang belum dibangun — dulu inline style. */
+.cl-mode-card-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--cl-text-2);
+}
 .cl-modes-detail {
   display: flex;
   align-items: center;
@@ -825,24 +988,6 @@
   font-size: 14px;
   line-height: 1.5;
   color: var(--cl-text-2);
-}
-.cl-modes-dots {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-}
-.cl-modes-dots button {
-  width: 10px;
-  height: 10px;
-  padding: 0;
-  border-radius: 50%;
-  border: none;
-  background: var(--cl-line-strong);
-  cursor: pointer;
-}
-.cl-modes-dot-active {
-  background: var(--cl-pitch-bright) !important;
-  transform: scale(1.3);
 }
 
 /* Viewport sedang (≤800px tinggi): deskripsi dibatasi 2 baris */
@@ -909,9 +1054,6 @@
   .cl-modes-detail-info {
     display: none;
   }
-  .cl-modes-dots {
-    display: none;
-  }
 }
 @media (max-width: 900px) {
   .cl-modes-grid {
@@ -940,9 +1082,9 @@
   text-align: center;
 }
 .cl-placeholder-eyebrow {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.28em;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--cl-pitch-bright);
 }
@@ -974,19 +1116,6 @@
   display: grid;
   gap: 8px;
   width: 100%;
-}
-.cl-settings-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  width: 100%;
-  padding: 14px 18px;
-  border: 1px solid var(--cl-line-strong);
-  border-radius: 14px;
-  background: var(--cl-surface);
-  font-size: 15px;
-  font-weight: 700;
 }
 .cl-settings-toggle {
   padding: 8px 18px;

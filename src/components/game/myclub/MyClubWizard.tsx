@@ -947,8 +947,17 @@ export default function MyClubWizard() {
           )}
         </section>
 
-        {/* Navigasi wizard */}
-        <div className="cl-myclub-nav">
+        {/* Navigasi wizard — footer mengalir normal (bukan sticky):
+            .cl-myclub-nav di myclub.css memakai position: sticky +
+            bottom: 0 dengan margin bawah -96px yang membatalkan
+            padding bawah shell, sehingga di viewport pendek (mis. HP
+            landscape 390px) footer menumpuk konten panel / pesan
+            validasi. Inline style di sini mengesampingkan class
+            tersebut (file CSS tidak boleh diubah dari sini). */}
+        <div
+          className="cl-myclub-nav"
+          style={{ position: "static", margin: "24px -16px 0" }}
+        >
           <button
             type="button"
             onClick={() => goTo(step - 1)}

@@ -24,6 +24,7 @@ import {
   generateLeagueTable,
   pickNextOpponent,
 } from "@/lib/game/career-store";
+import { ConfirmDialog } from "@/components/game/ui-kit";
 import type { Club } from "@/lib/data/types";
 import { ClubCrestSvg, KitPreview } from "./ClubCrest";
 import "./myclub.css";
@@ -45,7 +46,7 @@ export default function ClubHub({
 }) {
   const [section, setSection] = useState<HubSection>("Home");
   const [notice, setNotice] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const table = useMemo(() => {
     if (leagueClubs.length === 0) return [];
@@ -451,32 +452,30 @@ export default function ClubHub({
               ))}
             </ul>
             <div className="mt-6 border-t border-[var(--cl-line)] pt-4">
-              {!confirmDelete ? (
-                <button
-                  type="button"
-                  className="cl-btn-ghost"
-                  onClick={() => setConfirmDelete(true)}
-                  data-testid="hub-delete-club"
-                >
-                  Hapus Klub Ini
-                </button>
-              ) : (
-                <div className="flex flex-wrap items-center gap-3">
-                  <p className="text-sm font-bold text-red-300">
-                    Yakin menghapus {club.name}? Tindakan ini tidak bisa dibatalkan.
-                  </p>
-                  <button type="button" className="cl-btn-primary" onClick={doDelete} data-testid="hub-delete-confirm">
-                    Ya, hapus klub
-                  </button>
-                  <button type="button" className="cl-btn-ghost" onClick={() => setConfirmDelete(false)}>
-                    Batal
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                className="cl-btn-ghost"
+                onClick={() => setDeleteOpen(true)}
+                data-testid="hub-delete-club"
+              >
+                Hapus Klub Ini
+              </button>
             </div>
           </section>
         )}
       </div>
+
+      {/* Konfirmasi hapus klub */}
+      <ConfirmDialog
+        open={deleteOpen}
+        onConfirm={doDelete}
+        onCancel={() => setDeleteOpen(false)}
+        title="Hapus Klub Ini?"
+        message={`Yakin menghapus ${club.name}? Tindakan ini tidak bisa dibatalkan.`}
+        confirmLabel="Ya, hapus klub"
+        testId="hub-delete-confirm-dialog"
+        confirmTestId="hub-delete-confirm"
+      />
     </main>
   );
 }

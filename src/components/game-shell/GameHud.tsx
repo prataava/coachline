@@ -157,18 +157,6 @@ export default function GameHud({
               className="cl-btn-primary"
               onClick={onGoToMatch}
               disabled={!isMatchDay}
-              style={
-                isMatchDay
-                  ? undefined
-                  : {
-                      opacity: 1,
-                      background: "#2a3a32",
-                      color: "#e8f2ec",
-                      border: "1px solid var(--cl-line-strong)",
-                      boxShadow: "none",
-                      cursor: "not-allowed",
-                    }
-              }
               title={goToMatchTitle}
               data-testid="hub-go-to-match"
             >
@@ -176,7 +164,7 @@ export default function GameHud({
             </button>
             {!isMatchDay && goToMatchNote ? (
               <p
-                className="max-w-[240px] text-right text-[11px] leading-tight text-[var(--cl-text-2)]"
+                className="cl2-hud-note"
                 data-testid="hub-go-to-match-note"
               >
                 {goToMatchNote}

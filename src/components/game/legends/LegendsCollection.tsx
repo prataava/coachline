@@ -137,18 +137,16 @@ export default function LegendsCollection({
   }
 
   return (
-    <div className="min-h-screen bg-night-900 text-zinc-100" data-testid="legends-page">
-      <header className="border-b border-night-600 bg-night-800 px-4 py-4 sm:px-6">
+    <div className="min-h-screen bg-[var(--cl-bg)] text-[var(--cl-text)]" data-testid="legends-page">
+      <header className="border-b border-[var(--cl-line-strong)] bg-[var(--cl-surface)] px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div>
-            {/* <a> biasa (bukan Next Link): koleksi ini juga hidup di dalam
-                shell game di URL "/" — Link ke URL yang sama tidak
-                me-remount shell sehingga klik tidak terlihat hasilnya. */}
-            <a href="/" className="text-sm font-bold text-pitch-400 hover:underline" data-testid="legends-back">
-              ← Kembali
-            </a>
-            <h1 className="mt-1 text-2xl font-black tracking-tight text-white">Football Legends Collection</h1>
-            <p className="mt-0.5 text-sm text-zinc-400">
+            {/* GELOMBANG 4: link "← Kembali" sendiri dihapus — pill kembali
+                shell (.cl-back-btn, GameScreen) sudah tampil di layar ini
+                (NO_BACK hanya intro/title/menu), jadi satu tombol kembali
+                saja, konsisten dengan semua layar lain. */}
+            <h1 className="mt-1 text-[clamp(28px,4vw,40px)] font-black leading-[1.05] tracking-tight [font-family:var(--font-display)] text-[var(--cl-text)]">Football Legends Collection</h1>
+            <p className="mt-0.5 text-sm text-[var(--cl-text-2)]">
               {legends.length} legenda · {squads.length} skuad historis · data bersumber, rating = estimasi game
             </p>
           </div>
@@ -180,7 +178,7 @@ export default function LegendsCollection({
                   placeholder="Cari legenda… (mis. Pelé, Maradona)"
                   aria-label="Cari legenda"
                   data-testid="legend-search"
-                  className="min-w-[220px] flex-1 rounded-xl border border-night-600 bg-night-800 px-3 py-2 text-sm text-white"
+                  className="cl-input min-w-[220px] flex-1"
                 />
                 <GameSelect
                   label="Kategori"
@@ -213,7 +211,7 @@ export default function LegendsCollection({
                   testId="legend-country-filter"
                 />
               </div>
-              <p className="mt-3 text-sm text-zinc-400" data-testid="legend-count">
+              <p className="mt-3 text-sm text-[var(--cl-text-2)]" data-testid="legend-count">
                 {filtered.length} legenda ditemukan
               </p>
               <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -227,14 +225,14 @@ export default function LegendsCollection({
                   </li>
                 ))}
                 {filtered.length === 0 && (
-                  <li className="text-sm text-zinc-400">Tidak ada legenda yang cocok dengan filter.</li>
+                  <li className="text-sm text-[var(--cl-text-2)]">Tidak ada legenda yang cocok dengan filter.</li>
                 )}
               </ul>
-              <p className="mt-3 text-xs text-zinc-500">OVR = rating estimasi game, bukan data resmi. Legenda berfoto memakai foto asli berlisensi (kredit tercantum di kartu dan panel detail); legenda tanpa foto memakai avatar pengganti (ilustrasi prosedural), bukan foto.</p>
+              <p className="mt-3 text-xs text-[var(--cl-text-3)]">OVR = rating estimasi game, bukan data resmi. Legenda berfoto memakai foto asli berlisensi (kredit tercantum di kartu dan panel detail); legenda tanpa foto memakai avatar pengganti (ilustrasi prosedural), bukan foto.</p>
             </section>
 
             {/* Detail legenda */}
-            <aside className="rounded-2xl border border-night-600 bg-night-800 p-5 lg:sticky lg:top-4 lg:self-start" data-testid="legend-detail">
+            <aside className="rounded-2xl border border-[var(--cl-line-strong)] bg-[var(--cl-surface)] p-5 lg:sticky lg:top-4 lg:self-start" data-testid="legend-detail">
               {selected ? (
                 <>
                   <div className="flex gap-4">
@@ -248,17 +246,10 @@ export default function LegendsCollection({
                           loading="lazy"
                           decoding="async"
                           onError={() => setDetailImgFailed(true)}
-                          style={{
-                            width: 112,
-                            height: 140,
-                            objectFit: "cover",
-                            objectPosition: "top",
-                            display: "block",
-                            borderRadius: 12,
-                          }}
+                          className="lg-detail-photo"
                         />
                         {selected.photoCredit ? (
-                          <p className="mt-1 max-w-[112px] text-center text-[10px] leading-snug text-zinc-500">
+                          <p className="mt-1 max-w-[112px] text-center text-[10px] leading-snug text-[var(--cl-text-3)]">
                             {selected.photoCredit}
                           </p>
                         ) : null}
@@ -271,53 +262,53 @@ export default function LegendsCollection({
                           size={112}
                           showNote={false}
                         />
-                        <p className="mt-1 max-w-[112px] text-center text-[10px] leading-snug text-zinc-500">
+                        <p className="mt-1 max-w-[112px] text-center text-[10px] leading-snug text-[var(--cl-text-3)]">
                           Foto belum tersedia — avatar pengganti
                         </p>
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="text-xs font-bold uppercase tracking-wide text-pitch-400">{selected.country} · {selected.era}</p>
-                      <h2 className="mt-1 text-2xl font-black text-white">{selected.name}</h2>
-                      {selected.fullName && <p className="text-sm text-zinc-400">{selected.fullName}</p>}
-                      <p className="mt-2 text-sm text-zinc-300">
+                      <p className="text-xs font-bold uppercase tracking-wide text-[var(--cl-pitch-bright)]">{selected.country} · {selected.era}</p>
+                      <h2 className="mt-1 text-2xl font-black text-[var(--cl-text)]">{selected.name}</h2>
+                      {selected.fullName && <p className="text-sm text-[var(--cl-text-2)]">{selected.fullName}</p>}
+                      <p className="mt-2 text-sm text-[var(--cl-text-2)]">
                         {POSITION_LABEL[selected.position]} ({selected.detail}) · Klub utama: {selected.mainClub}
                       </p>
                       <p className="mt-1 text-sm">
                         <span className="font-black text-amber-400">{selected.overall} OVR</span>{" "}
-                        <span className="text-xs text-zinc-400">— estimasi game, bukan data resmi</span>
+                        <span className="text-xs text-[var(--cl-text-2)]">— estimasi game, bukan data resmi</span>
                       </p>
                     </div>
                   </div>
                   <p className="mt-3 flex flex-wrap gap-1">
                     {selected.categories.map((c) => (
-                      <span key={c} className="rounded-full bg-night-700 px-2 py-0.5 text-[11px] font-semibold text-zinc-300">
+                      <span key={c} className="rounded-full bg-[var(--cl-surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--cl-text-2)]">
                         {LEGEND_CATEGORIES.find((x) => x.id === c)?.label ?? c}
                       </span>
                     ))}
                   </p>
-                  <p className="mt-3 text-sm leading-relaxed text-zinc-300">{selected.bio}</p>
-                  <h3 className="mt-4 text-sm font-bold text-white">Prestasi (dengan tahun + sumber)</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-[var(--cl-text-2)]">{selected.bio}</p>
+                  <h3 className="mt-4 text-sm font-bold text-[var(--cl-text)]">Prestasi (dengan tahun + sumber)</h3>
                   <ul className="mt-2 space-y-2">
                     {selected.achievements.map((a, i) => (
-                      <li key={i} className="rounded-xl bg-night-900 p-3 text-sm">
-                        <span className="font-bold text-white">{formatAchievement(a.title, a.year)}</span>
+                      <li key={i} className="rounded-xl bg-[var(--cl-bg)] p-3 text-sm">
+                        <span className="font-bold text-[var(--cl-text)]">{formatAchievement(a.title, a.year)}</span>
                       </li>
                     ))}
                   </ul>
                   {detailSource && (
                     <p className="mt-3 text-sm">
-                      <a href={detailSource.url} target="_blank" rel="noreferrer" className="text-pitch-400 underline">
+                      <a href={detailSource.url} target="_blank" rel="noreferrer" className="text-[var(--cl-pitch-bright)] underline">
                         {joinWithSpaces("Sumber:", detailSource.label)} ↗
                       </a>
                     </p>
                   )}
-                  <p className="mt-3 text-xs text-zinc-500">
+                  <p className="mt-3 text-xs text-[var(--cl-text-3)]">
                     Status verifikasi: {selected.verification === "verified" ? "Terverifikasi" : selected.verification}.
                   </p>
                 </>
               ) : (
-                <p className="text-sm text-zinc-400">Pilih legenda untuk melihat detail.</p>
+                <p className="text-sm text-[var(--cl-text-2)]">Pilih legenda untuk melihat detail.</p>
               )}
             </aside>
           </div>
@@ -326,7 +317,7 @@ export default function LegendsCollection({
         {tab === "squads" && (
           <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
             <section>
-              <h2 className="text-lg font-bold text-white">Skuad Historis</h2>
+              <h2 className="text-lg font-bold text-[var(--cl-text)]">Skuad Historis</h2>
               <ul className="mt-3 space-y-2">
                 {squads.map((s) => {
                   const colours = clubColours(s.team);
@@ -337,7 +328,7 @@ export default function LegendsCollection({
                         type="button"
                         onClick={() => setSelectedSquadId(s.id)}
                         data-testid={`squad-card-${s.id}`}
-                        className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left ${selectedSquadId === s.id ? "border-pitch-500 bg-pitch-600/20" : "border-night-600 bg-night-800 hover:border-night-500"}`}
+                        className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left ${selectedSquadId === s.id ? "border-[var(--cl-pitch)] bg-[rgba(34,180,92,0.13)]" : "border-[var(--cl-line-strong)] bg-[var(--cl-surface)] hover:border-[rgba(255,255,255,0.24)]"}`}
                       >
                         <ClubCrest
                           name={s.team}
@@ -348,12 +339,12 @@ export default function LegendsCollection({
                           size={40}
                         />
                         <span className="min-w-0">
-                          <span className="block font-black text-white">{s.name}</span>
-                          <span className="mt-1 block text-xs text-zinc-400">
+                          <span className="block font-black text-[var(--cl-text)]">{s.name}</span>
+                          <span className="mt-1 block text-xs text-[var(--cl-text-2)]">
                             {s.season} · Pelatih: {s.coach} · Formasi {s.formation}
                             {s.historicalFormation ? ` (historis ${s.historicalFormation})` : ""}
                           </span>
-                          <span className="mt-1 block text-xs text-zinc-400">{s.competition}</span>
+                          <span className="mt-1 block text-xs text-[var(--cl-text-2)]">{s.competition}</span>
                         </span>
                       </button>
                     </li>
@@ -361,62 +352,62 @@ export default function LegendsCollection({
                 })}
               </ul>
             </section>
-            <section className="rounded-2xl border border-night-600 bg-night-800 p-5" data-testid="squad-detail">
+            <section className="rounded-2xl border border-[var(--cl-line-strong)] bg-[var(--cl-surface)] p-5" data-testid="squad-detail">
               {selectedSquad ? (
                 <>
-                  <h2 className="text-xl font-black text-white">{selectedSquad.name}</h2>
-                  <p className="mt-1 text-sm text-zinc-400">
+                  <h2 className="text-xl font-black text-[var(--cl-text)]">{selectedSquad.name}</h2>
+                  <p className="mt-1 text-sm text-[var(--cl-text-2)]">
                     {selectedSquad.team} · {selectedSquad.season} · Pelatih {selectedSquad.coach} · Formasi {selectedSquad.formation}
                     {selectedSquad.historicalFormation ? ` (bentuk historis ${selectedSquad.historicalFormation})` : ""} · {selectedSquad.competition}
                   </p>
-                  <h3 className="mt-4 text-sm font-bold text-white">Prestasi</h3>
+                  <h3 className="mt-4 text-sm font-bold text-[var(--cl-text)]">Prestasi</h3>
                   <ul className="mt-2 space-y-1 text-sm">
                     {selectedSquad.honours.map((h, i) => (
-                      <li key={i} className="text-zinc-300">
-                        <span className="font-bold text-white">{formatAchievement(h.title, h.year)}</span>{" "}
-                        <a href={h.sourceUrl} target="_blank" rel="noreferrer" className="text-xs text-pitch-400 underline">
+                      <li key={i} className="text-[var(--cl-text-2)]">
+                        <span className="font-bold text-[var(--cl-text)]">{formatAchievement(h.title, h.year)}</span>{" "}
+                        <a href={h.sourceUrl} target="_blank" rel="noreferrer" className="text-xs text-[var(--cl-pitch-bright)] underline">
                           {h.source} ↗
                         </a>
                       </li>
                     ))}
                   </ul>
-                  <h3 className="mt-4 text-sm font-bold text-white">Starting XI</h3>
+                  <h3 className="mt-4 text-sm font-bold text-[var(--cl-text)]">Starting XI</h3>
                   <ol className="mt-2 space-y-1 text-sm">
                     {selectedSquad.players.slice(0, 11).map((sp, i) => (
-                      <li key={i} className="flex justify-between gap-2 rounded-lg bg-night-900 px-3 py-2">
-                        <span className="text-zinc-200">
+                      <li key={i} className="flex justify-between gap-2 rounded-lg bg-[var(--cl-bg)] px-3 py-2">
+                        <span className="text-[var(--cl-text)]">
                           {sp.number ? `#${sp.number} ` : ""}{sp.name}
-                          {sp.captain ? " (C)" : ""} <span className="text-zinc-500">— {sp.detail}</span>
+                          {sp.captain ? " (C)" : ""} <span className="text-[var(--cl-text-3)]">— {sp.detail}</span>
                         </span>
-                        <span className="font-bold text-pitch-400">{sp.position}</span>
+                        <span className="font-bold text-[var(--cl-pitch-bright)]">{sp.position}</span>
                       </li>
                     ))}
                   </ol>
-                  <h3 className="mt-4 text-sm font-bold text-white">Cadangan</h3>
+                  <h3 className="mt-4 text-sm font-bold text-[var(--cl-text)]">Cadangan</h3>
                   <ol className="mt-2 space-y-1 text-sm">
                     {selectedSquad.players.slice(11).map((sp, i) => (
-                      <li key={i} className="flex justify-between gap-2 rounded-lg bg-night-900 px-3 py-2">
-                        <span className="text-zinc-200">
-                          {sp.number ? `#${sp.number} ` : ""}{sp.name} <span className="text-zinc-500">— {sp.detail}</span>
+                      <li key={i} className="flex justify-between gap-2 rounded-lg bg-[var(--cl-bg)] px-3 py-2">
+                        <span className="text-[var(--cl-text)]">
+                          {sp.number ? `#${sp.number} ` : ""}{sp.name} <span className="text-[var(--cl-text-3)]">— {sp.detail}</span>
                         </span>
-                        <span className="font-bold text-pitch-400">{sp.position}</span>
+                        <span className="font-bold text-[var(--cl-pitch-bright)]">{sp.position}</span>
                       </li>
                     ))}
                   </ol>
-                  <h3 className="mt-4 text-sm font-bold text-white">Sumber arsip</h3>
+                  <h3 className="mt-4 text-sm font-bold text-[var(--cl-text)]">Sumber arsip</h3>
                   <ul className="mt-2 space-y-1 text-sm">
                     {selectedSquad.sources.map((s, i) => (
                       <li key={i}>
-                        <a href={s.url} target="_blank" rel="noreferrer" className="text-pitch-400 underline">{s.label} ↗</a>
+                        <a href={s.url} target="_blank" rel="noreferrer" className="text-[var(--cl-pitch-bright)] underline">{s.label} ↗</a>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-3 text-xs text-zinc-500">
+                  <p className="mt-3 text-xs text-[var(--cl-text-3)]">
                     Pemain historis tidak masuk skuad modern — data terpisah dari database musim 2026/27.
                   </p>
                 </>
               ) : (
-                <p className="text-sm text-zinc-400">Pilih skuad untuk melihat detail.</p>
+                <p className="text-sm text-[var(--cl-text-2)]">Pilih skuad untuk melihat detail.</p>
               )}
             </section>
           </div>
@@ -425,9 +416,9 @@ export default function LegendsCollection({
         {tab === "classic" && (
           <div>
             {!arenaConfig ? (
-              <section className="rounded-2xl border border-night-600 bg-night-800 p-5" data-testid="classic-setup">
-                <h2 className="text-xl font-black text-white">Classic Match</h2>
-                <p className="mt-1 text-sm text-zinc-400">
+              <section className="rounded-2xl border border-[var(--cl-line-strong)] bg-[var(--cl-surface)] p-5" data-testid="classic-setup">
+                <h2 className="text-xl font-black text-[var(--cl-text)]">Classic Match</h2>
+                <p className="mt-1 text-sm text-[var(--cl-text-2)]">
                   Pertandingan skuad historis vs skuad historis dengan match engine live COACHLINE.
                   Nama, posisi, dan rating estimasi legenda dipakai apa adanya.
                 </p>
@@ -436,7 +427,7 @@ export default function LegendsCollection({
                     type="button"
                     onClick={() => setClassicMode("squads")}
                     data-testid="classic-mode-squads"
-                    className={`rounded-xl px-4 py-2 text-sm font-bold ${classicMode === "squads" ? "bg-pitch-600 text-white" : "bg-night-700 text-zinc-300"}`}
+                    className={`rounded-xl px-4 py-2 text-sm font-bold ${classicMode === "squads" ? "bg-[var(--cl-pitch)] text-[var(--cl-text)]" : "bg-[var(--cl-surface-2)] text-[var(--cl-text-2)]"}`}
                   >
                     Skuad Historis vs Skuad Historis
                   </button>
@@ -444,7 +435,7 @@ export default function LegendsCollection({
                     type="button"
                     onClick={() => setClassicMode("legends-xi")}
                     data-testid="classic-mode-legends-xi"
-                    className={`rounded-xl px-4 py-2 text-sm font-bold ${classicMode === "legends-xi" ? "bg-pitch-600 text-white" : "bg-night-700 text-zinc-300"}`}
+                    className={`rounded-xl px-4 py-2 text-sm font-bold ${classicMode === "legends-xi" ? "bg-[var(--cl-pitch)] text-[var(--cl-text)]" : "bg-[var(--cl-surface-2)] text-[var(--cl-text-2)]"}`}
                   >
                     Legends XI vs Legends XI
                   </button>
@@ -469,13 +460,13 @@ export default function LegendsCollection({
                   </div>
                 ) : (
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-xl bg-night-900 p-4">
-                      <p className="font-bold text-white">Legends XI</p>
-                      <p className="mt-1 text-sm text-zinc-400">{xi1.players.map((l) => l.name).join(", ")}</p>
+                    <div className="rounded-xl bg-[var(--cl-bg)] p-4">
+                      <p className="font-bold text-[var(--cl-text)]">Legends XI</p>
+                      <p className="mt-1 text-sm text-[var(--cl-text-2)]">{xi1.players.map((l) => l.name).join(", ")}</p>
                     </div>
-                    <div className="rounded-xl bg-night-900 p-4">
-                      <p className="font-bold text-white">Legends XI II</p>
-                      <p className="mt-1 text-sm text-zinc-400">{xi2.players.map((l) => l.name).join(", ")}</p>
+                    <div className="rounded-xl bg-[var(--cl-bg)] p-4">
+                      <p className="font-bold text-[var(--cl-text)]">Legends XI II</p>
+                      <p className="mt-1 text-sm text-[var(--cl-text-2)]">{xi2.players.map((l) => l.name).join(", ")}</p>
                     </div>
                   </div>
                 )}
@@ -515,7 +506,7 @@ export default function LegendsCollection({
                   onClick={startClassic}
                   disabled={classicMode === "squads" && homeSquadId === awaySquadId}
                   data-testid="start-classic"
-                  className="mt-5 w-full rounded-xl bg-pitch-600 px-6 py-4 text-lg font-black text-white hover:bg-pitch-500 disabled:opacity-40"
+                  className="mt-5 w-full rounded-xl bg-[var(--cl-pitch)] px-6 py-4 text-lg font-black text-[var(--cl-text)] hover:bg-[#28c465] disabled:opacity-40"
                 >
                   ▶ MULAI CLASSIC MATCH
                 </button>
@@ -524,11 +515,11 @@ export default function LegendsCollection({
                   onClick={playClassicInShell}
                   disabled={classicMode === "squads" && homeSquadId === awaySquadId}
                   data-testid="start-classic-shell"
-                  className="mt-3 w-full rounded-xl border border-pitch-500 bg-pitch-600/10 px-6 py-3 text-base font-bold text-white hover:bg-pitch-600/20 disabled:opacity-40"
+                  className="mt-3 w-full rounded-xl border border-[var(--cl-pitch)] bg-[rgba(34,180,92,0.10)] px-6 py-3 text-base font-bold text-[var(--cl-text)] hover:bg-[rgba(34,180,92,0.13)] disabled:opacity-40"
                 >
                   Main di Match Shell (Coach Mode) →
                 </button>
-                <p className="mt-3 text-xs text-zinc-500">
+                <p className="mt-3 text-xs text-[var(--cl-text-3)]">
                   Classic Match dimainkan di arena ini dengan engine live yang sama.
                   Tombol &ldquo;Main di Match Shell&rdquo; membuka pertandingan yang sama
                   di match shell utama (/match) — Coach Mode lengkap (taktik, tweak,

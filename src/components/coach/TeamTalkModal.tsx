@@ -5,7 +5,7 @@
 // 10 menit; demanding = pressing +0,1. Rekomendasi asisten dihitung dari
 // skor (lihat recommendTeamTalk) — saran, bukan perintah.
 //
-// Wave B2-D: panel SAMPING kanan (GameModal side="right", pola FM26/27)
+// Wave B2-D: panel SAMPING kanan (GameModal variant="side", pola FM26/27)
 // — lapangan tetap terlihat di kiri, bukan modal tengah yang menutupi
 // laga. Ringkasan memakai formatPossession (terjaga di awal laga), dan
 // panel kondisi pemain memakai stamina live nyata dari engine.
@@ -81,7 +81,7 @@ export default function TeamTalkModal({
           ? "Team Talk — Jeda Babak"
           : "Team Talk — Pra-pertandingan"
       }
-      side="right"
+      variant="side"
       testId="team-talk-modal"
     >
       <p className="text-sm text-zinc-400">

@@ -56,45 +56,14 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* ---------- Tombol gaya game (dipakai shell + gate) ---------- */
-.cl-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 48px;
-  padding: 0.75rem 1.5rem;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  font-family: var(--font-display, system-ui, sans-serif);
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: transform var(--cl-fast, 160ms) var(--cl-ease, ease),
-    background-color var(--cl-fast, 160ms) var(--cl-ease, ease),
-    border-color var(--cl-fast, 160ms) var(--cl-ease, ease);
-}
-.cl-btn:active { transform: scale(0.97); }
-.cl-btn:focus-visible {
-  outline: 2px solid var(--cl-pitch-bright, #4ade80);
-  outline-offset: 2px;
-}
-.cl-btn-primary {
-  background-color: var(--cl-pitch, #22b45c);
-  color: #ffffff;
-}
-.cl-btn-primary:hover { background-color: var(--cl-pitch-bright, #4ade80); }
-.cl-btn-ghost {
-  background-color: transparent;
-  color: var(--cl-text-2, #a7b8ad);
-  border-color: var(--cl-line-strong, rgba(255, 255, 255, 0.16));
-}
-.cl-btn-ghost:hover {
-  color: var(--cl-text, #f2f7f3);
-  border-color: var(--cl-text-2, #a7b8ad);
-}
+/* ---------- Tombol gaya game ----------
+   GELOMBANG 4: SATU definisi tombol tinggal di src/app/globals.css
+   (.cl-btn-primary / .cl-btn-ghost, radius 12). Definisi ganda di file ini
+   (.cl-btn pill radius 999 + uppercase, .cl-btn-primary/:hover,
+   .cl-btn-ghost/:hover) SUDAH DIHAPUS — unlayered di sini dulu mengalahkan
+   @layer components globals dan menghasilkan hibrida tak disengaja
+   (radius 10 + hover hijau terang). Pemakai lama "cl-btn cl-btn-primary"
+   (OrientationGate, SplashScreen) sudah dipindah ke kelas kanonik. */
 
 /* ---------- Latar stadion fotorealistik (splash + loading) ----------
    Dibangun dari layer murni CSS/SVG (tanpa aset foto eksternal):
@@ -363,4 +332,325 @@
   .cl-orientation-gate { animation: none; }
   .cl-rotate-icon { animation: none; }
   .cl-progress-indeterminate { animation-duration: 2.4s; }
+}
+
+/* ============================================================
+   GELOMBANG 2 — SIDEBAR VERTIKAL + TRANSISI SLIDE.
+   Token warna memakai --cl-* dari globals.css. Token --cl-space-*
+   / --cl-radius-* / --cl-z-* (agen zoom) belum ada di globals.css
+   saat file ini ditulis — dipakai nilai literal di sini, BUKAN
+   definisi token baru.
+   ============================================================ */
+
+/* ---------- Game body: sidebar + layar ---------- */
+/* .cl-game-body adalah baris flex di dalam GameShell (flex column):
+   sidebar di kiri, .cl-game-screen (satu-satunya scroll container)
+   mengisi sisa lebar. Sidebar adalah SIBLING .cl-game-screen, bukan
+   parent/child — supaya tombol kembali tunggal tetap bekerja. */
+.cl-game-body {
+  display: flex;
+  flex-direction: row;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.cl-game-body > .cl-game-screen {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ---------- AppSidebar ---------- */
+.cl-app-sidebar {
+  flex: 0 0 auto;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 240px),
+    var(--cl-surface, #0e1512);
+  border-right: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+  z-index: 20;
+}
+.cl-app-sidebar[data-collapsed="true"] { width: 64px; }
+
+.cl-app-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 14px 10px;
+  flex: 0 0 auto;
+}
+.cl-app-sidebar-logo {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--cl-pitch, #22b45c);
+  color: #ffffff;
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.cl-app-sidebar-brand-text {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--cl-text, #f2f7f3);
+  white-space: nowrap;
+}
+.cl-app-sidebar-brand-text span { color: var(--cl-pitch-bright, #4ade80); }
+
+/* "Back to Title" (variant legacy) — baris keluar di atas nav.
+   scroll-margin-bottom: saat kontrol ini di-scroll ke tampilan dari
+   bawah (halaman legacy panjang), jangan mendarat tepat di tepi bawah
+   viewport — di sana ada chrome tetap (tombol "N" indikator dev
+   Next.js di dev server, gesture bar / safe-area di HP). */
+.cl-app-sidebar-back {
+  scroll-margin-bottom: 64px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 2px 10px 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  color: var(--cl-text-2, #a7b8ad);
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.cl-app-sidebar-back:hover {
+  color: var(--cl-text, #f2f7f3);
+  border-color: var(--cl-line-strong, rgba(255, 255, 255, 0.16));
+}
+
+.cl-app-sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* padding-bottom 80px (bukan 10px): ruang gulir di bawah item
+     terakhir. Di landscape pendek (844×390) item terakhir tanpa ini
+     mentok di tepi bawah nav tepat di bawah tombol "N" indikator dev
+     Next.js (fixed 36×36 kiri-bawah di dev server) sehingga tidak
+     bisa diklik; 80px > scroll-margin 64px di bawah supaya posisi
+     gulir itu memang tercapai (max scroll = konten + padding). */
+  padding: 2px 10px 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: thin;
+}
+.cl-app-sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cl-app-sidebar-section-title {
+  margin: 0 0 4px;
+  padding: 0 10px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cl-text-3, #6f8177);
+}
+
+.cl-app-sidebar-item {
+  /* scroll-margin-bottom: saat item di-scroll ke tampilan (nav game
+     maupun dokumen halaman legacy), browser menghitung item seolah
+     64px lebih tinggi ke bawah — item mendarat 64px di atas tepi
+     bawah area gulir, bukan tepat di tepi. Itu menjaga titik klik
+     (tengah item) tetap di atas chrome tetap kiri-bawah setinggi
+     ~36px + jarak 20px dari bawah (tombol "N" indikator dev Next.js
+     di dev server; di produksi: gesture bar / safe-area HP). Tanpa
+     ini, item terakhir yang di-scroll minimal selalu mendarat di
+     bawah tombol "N" dan klik Playwright timeout karena "intercepts
+     pointer events" (terbukti di 844×390: Profil & Save Game). */
+  scroll-margin-bottom: 64px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cl-text-2, #a7b8ad);
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--cl-fast, 160ms) var(--cl-ease, ease),
+    color var(--cl-fast, 160ms) var(--cl-ease, ease),
+    border-color var(--cl-fast, 160ms) var(--cl-ease, ease);
+}
+.cl-app-sidebar-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cl-text, #f2f7f3);
+}
+.cl-app-sidebar-item:focus-visible {
+  outline: 2px solid var(--cl-pitch-bright, #4ade80);
+  outline-offset: 1px;
+}
+.cl-app-sidebar-item[data-active="true"] {
+  background: rgba(34, 180, 92, 0.14);
+  border-color: rgba(34, 180, 92, 0.35);
+  color: var(--cl-pitch-bright, #4ade80);
+  box-shadow: inset 3px 0 0 var(--cl-pitch, #22b45c);
+}
+.cl-app-sidebar-item-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+.cl-app-sidebar-item-icon svg { display: block; }
+.cl-app-sidebar-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Toggle ciut/bentang — hanya berpengaruh ≥1024px (di bawah itu
+   media query rail di bawah menyembunyikannya). */
+.cl-app-sidebar-toggle {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: calc(100% - 20px);
+  margin: 8px 10px 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cl-text-2, #a7b8ad);
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cl-app-sidebar-toggle:hover {
+  color: var(--cl-text, #f2f7f3);
+  border-color: var(--cl-line-strong, rgba(255, 255, 255, 0.16));
+}
+.cl-app-sidebar-toggle .cl-app-sidebar-item-icon {
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+/* Sidebar ciut (prop collapsed, ≥1024px): hanya ikon, label
+   disembunyikan — nama tetap terbaca lewat title/aria-label. */
+.cl-app-sidebar[data-collapsed="true"] .cl-app-sidebar-brand-text,
+.cl-app-sidebar[data-collapsed="true"] .cl-app-sidebar-section-title,
+.cl-app-sidebar[data-collapsed="true"] .cl-app-sidebar-item-label {
+  display: none;
+}
+.cl-app-sidebar[data-collapsed="true"] .cl-app-sidebar-brand {
+  justify-content: center;
+  padding: 14px 8px 10px;
+}
+.cl-app-sidebar[data-collapsed="true"] .cl-app-sidebar-item,
+.cl-app-sidebar[data-collapsed="true"] .cl-app-sidebar-back {
+  justify-content: center;
+  padding: 9px 0;
+}
+
+/* Mode rail paksa: viewport <1024px ATAU landscape pendek — apa pun
+   nilai collapsed. Label via title/aria-label; toggle disembunyikan
+   (tidak ada gunanya saat rail sudah dipaksa). */
+@media (max-width: 1023px), (max-height: 480px) {
+  .cl-app-sidebar { width: 64px; }
+  .cl-app-sidebar .cl-app-sidebar-brand-text,
+  .cl-app-sidebar .cl-app-sidebar-section-title,
+  .cl-app-sidebar .cl-app-sidebar-item-label {
+    display: none;
+  }
+  .cl-app-sidebar .cl-app-sidebar-brand {
+    justify-content: center;
+    padding: 14px 8px 10px;
+  }
+  .cl-app-sidebar .cl-app-sidebar-item,
+  .cl-app-sidebar .cl-app-sidebar-back {
+    justify-content: center;
+    padding: 9px 0;
+  }
+  .cl-app-sidebar-toggle { display: none; }
+}
+
+/* ---------- Kompensasi lebar sidebar ----------
+   Banyak lebar layar memakai satuan vw (viewport) yang TIDAK
+   memperhitungkan sidebar. game.css milik agen zoom — TIDAK boleh
+   diedit — jadi override di sini dengan selektor LEBIH SPESIFIK
+   (spesifisitas menang tanpa peduli urutan import).
+   Audit vw di layar shell (Des 2026):
+   - game.css .cl-menu-inner width min(1240px, 96vw) → override ke 96%
+     dari lebar konten (bukan viewport). SATU-SATUNYA lebar vw yang
+     bisa memotong konten.
+   - clamp() font-size vw (logo menu, judul layar) → hanya skala font,
+     tidak menimbulkan overflow; dibiarkan.
+   - clamp() padding vw (quickplay/watch/player-career/dressing-room/
+     settings) → padding, tidak menimbulkan overflow; dibiarkan.
+   - ui-kit .gk-modal-panel width min(560px, 92vw) → di dalam backdrop
+     position: fixed (viewport), jadi vw sudah benar; dibiarkan.
+   - .cl-loading-inner 86vw / .cl-orientation-card 92vw → dirender
+     tanpa sidebar (splash/loading/gate); dibiarkan. */
+.cl-game-screen .cl-menu-inner { width: min(1240px, 96%); }
+
+/* Grid mode 5 kolom: sidebar penuh di viewport sedang menyisakan konten
+   sempit — 5 kolom jadi terlalu sempit, turun ke 3 kolom (layout yang sama
+   dengan yang dipakai game.css ≤900px). Ambang dihitung dari lebar kartu:
+   5 kolom butuh konten ≥ ~950px (kartu ~170px); sidebar penuh 240px, jadi
+   batasnya viewport ~1200px. Di 1280×800 (konten 1040px, kartu ~190px)
+   5 kolom dipertahankan — GELOMBANG 4: dulu ambang 1440px membuat Modes
+   1280 ikut 3 kolom + scroll 1.44× tanpa perlu. */
+@media (max-width: 1200px) {
+  .cl-game-body.cl-sidebar-full .cl-modes-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* Rail / sidebar ciut di viewport sedang (mis. 844×390 → konten
+   ~780px): 5 kolom ≈145px juga terlalu sempit — 3 kolom. */
+@media (max-width: 1100px) {
+  .cl-game-body.cl-sidebar-collapsed .cl-modes-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Shell rute legacy (GameLegacyWrapper) ---------- */
+.cl-legacy-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.cl-legacy-body {
+  display: flex;
+  flex-direction: row;
+  flex: 1 1 auto;
+  align-items: stretch;
+}
+.cl-legacy-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Rute legacy: halaman bisa sangat panjang — nav tidak boleh meregang
+   (toggle akan tenggelam ke bawah halaman). Toggle duduk tepat di
+   bawah nav; latar sidebar tetap setinggi halaman. */
+.cl-legacy-body .cl-app-sidebar-nav {
+  flex: 0 0 auto;
+  overflow-y: visible;
 }

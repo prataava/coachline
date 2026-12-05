@@ -615,7 +615,7 @@ export default function CareerHub({
                             {joinWithSpaces(INBOX_SENDERS[m.category].name, "·", formatGameDate(m.date))}
                           </span>
                           {needsResponse(m) && (
-                            <span className="cl-career-tag mt-1" style={{ background: "rgba(231,84,158,0.2)", color: "#f472b6" }}>
+                            <span className="cl-career-tag cl-career-tag-response mt-1">
                               Perlu respons
                             </span>
                           )}
@@ -953,7 +953,7 @@ export default function CareerHub({
                   size={56}
                 />
               )}
-              <h2 className="text-lg font-black">Informasi Klub</h2>
+              <h2 className="cl-h2">Informasi Klub</h2>
             </div>
             {club ? (
               <dl className="mt-3 grid gap-2">
@@ -974,7 +974,7 @@ export default function CareerHub({
             </p>
           </section>
           <section className="cl-career-panel">
-            <h2 className="text-lg font-black">Keuangan</h2>
+            <h2 className="cl-h2">Keuangan</h2>
             <dl className="mt-3 grid gap-2">
               <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Anggaran transfer</dt><dd className="font-bold">{formatEur(game.transferBudget)}</dd></div>
               <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Anggaran gaji/tahun</dt><dd className="font-bold">{formatEur(game.wageBudget)}</dd></div>
@@ -990,7 +990,7 @@ export default function CareerHub({
 
       {section === "Squad" && (
         <div className="mt-3 cl-career-panel">
-          <h2 className="text-lg font-black">Skuad — {game.clubName ?? "Tanpa Klub"}</h2>
+          <h2 className="cl-h2">Skuad — {game.clubName ?? "Tanpa Klub"}</h2>
           {effectiveSquad.length === 0 ? (
             <p className="mt-3 text-sm text-[var(--cl-text-2)]">Skuad belum dimuat atau klub belum dipilih.</p>
           ) : (
@@ -1065,7 +1065,7 @@ export default function CareerHub({
 
       {section === "Competitions" && (
         <div className="mt-3 cl-career-panel">
-          <h2 className="text-lg font-black">
+          <h2 className="cl-h2">
             Klasemen {game.leagueName ?? "Liga"}
           </h2>
           <p className="mt-1 text-xs text-[var(--cl-text-2)]">
@@ -1131,7 +1131,7 @@ export default function CareerHub({
                   framing="bust"
                 />
               </div>
-              <h2 className="text-lg font-black">Profil Manajer</h2>
+              <h2 className="cl-h2">Profil Manajer</h2>
             </div>
             <dl className="mt-3 grid gap-2">
               <div className="flex justify-between"><dt className="text-[var(--cl-text-2)]">Nama</dt><dd className="font-bold">{game.manager.name}</dd></div>
@@ -1144,7 +1144,7 @@ export default function CareerHub({
             </dl>
           </section>
           <section className="cl-career-panel">
-            <h2 className="text-lg font-black">Riwayat Karier (Log)</h2>
+            <h2 className="cl-h2">Riwayat Karier (Log)</h2>
             <ul className="mt-3 grid gap-1 text-sm">
               {[...game.log].slice(-10).reverse().map((l, i) => (
                 <li key={i} className="text-[var(--cl-text-2)]">
@@ -1170,7 +1170,7 @@ export default function CareerHub({
 
       {(section === "Tactics" || section === "Development" || section === "Search") && (
         <div className="mt-3 cl-career-panel">
-          <h2 className="text-lg font-black">{SECTION_INFO[section].title}</h2>
+          <h2 className="cl-h2">{SECTION_INFO[section].title}</h2>
           <p className="mt-2 text-sm text-[var(--cl-text-2)]">
             {SECTION_INFO[section].desc} Versi game-first layar ini belum
             dibangun — fitur lamanya tetap berfungsi lewat rute Phase 1–2

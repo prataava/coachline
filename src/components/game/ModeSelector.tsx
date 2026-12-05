@@ -277,10 +277,7 @@ export default function ModeSelector({
               {!m.available ? (
                 <>
                   <span className="cl-mode-card-badge">Segera Hadir</span>
-                  <span
-                    className="cl-mode-card-note"
-                    style={{ fontSize: 12, lineHeight: 1.5, color: "#a1a1aa" }}
-                  >
+                  <span className="cl-mode-card-note">
                     Belum dibangun — pilih untuk lihat penjelasan
                   </span>
                 </>
@@ -323,19 +320,6 @@ export default function ModeSelector({
           </p>
         )}
       </section>
-
-      <div className="cl-modes-dots" role="group" aria-label="Pilih mode">
-        {GAME_MODES.map((m, i) => (
-          <button
-            key={m.id}
-            type="button"
-            className={i === selected ? "cl-modes-dot-active" : ""}
-            aria-label={joinWithSpaces("Pilih", m.title)}
-            aria-pressed={i === selected}
-            onClick={() => select(i)}
-          />
-        ))}
-      </div>
     </div>
   );
 }

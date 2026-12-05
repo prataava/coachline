@@ -195,7 +195,7 @@
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--cl-line-strong, rgba(255, 255, 255, 0.16));
-  border-radius: 8px;
+  border-radius: 12px; /* GELOMBANG 4: dulu 8px — satu radius kontrol (12px) */
   background: #101814;
   color: var(--cl-text, #f2f7f3);
   font-family: var(--font-display, system-ui, sans-serif);
@@ -206,6 +206,14 @@
   cursor: pointer;
 }
 .cl2-hud-bell:hover { border-color: var(--cl-pitch-bright, #4ade80); }
+/* GELOMBANG 4: catatan tombol "Mainkan Laga" — dulu utilitas Tailwind inline. */
+.cl2-hud-note {
+  max-width: 240px;
+  text-align: right;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--cl-text-2);
+}
 .cl2-hud-badge {
   display: inline-flex;
   align-items: center;
@@ -218,43 +226,6 @@
   color: #fff;
   font-size: 0.7rem;
   font-weight: 900;
-}
-
-/* ---------- Rel navigasi game (rute klasik) ----------
-   Strip horizontal huruf kapital; aktif = teks hijau + garis bawah
-   hijau tebal, bukan pill. */
-.cl2-navrail {
-  display: flex;
-  gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  background: #0a0f0c;
-  border-bottom: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
-  padding: 0 12px;
-}
-.cl2-navrail::-webkit-scrollbar { display: none; }
-.cl2-navrail a,
-.cl2-navrail button {
-  flex: 0 0 auto;
-  padding: 12px 14px 10px;
-  border-bottom: 3px solid transparent;
-  color: var(--cl-text-2, #a7b8ad);
-  font-family: var(--font-display, system-ui, sans-serif);
-  font-size: 0.8rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  text-decoration: none;
-  background: none;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.cl2-navrail a:hover,
-.cl2-navrail button:hover { color: var(--cl-text, #f2f7f3); }
-.cl2-navrail [aria-current="page"],
-.cl2-navrail [data-active="true"] {
-  color: var(--cl-pitch-bright, #4ade80);
-  border-bottom-color: var(--cl-pitch, #22b45c);
 }
 
 /* ---------- Tabel ala FM ----------

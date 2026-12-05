@@ -14,7 +14,7 @@
 
 .cl-photo-screen {
   position: relative;
-  min-height: 100dvh;
+  min-height: 100%;
 }
 
 .cl-photo-screen-content {

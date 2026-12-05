@@ -5,6 +5,7 @@
 // riset manual musim 2026/27 (13 liga / 250 klub / 7.977 pemain).
 "use client";
 
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -19,6 +20,7 @@ import {
   saveCareer,
 } from "@/lib/store/career-store";
 import { getClubs, getLeagues } from "@/lib/data/loader";
+import { ConfirmDialog } from "@/components/game/ui-kit";
 import type { CareerState, Club, Contract, League, Manager } from "@/lib/data/types";
 
 /** Data liga/klub dari loader (database riset manual 2026/27) — dimuat lazy. */
@@ -53,7 +55,7 @@ export default function CareerPage() {
   const [leagueId, setLeagueId] = useState<string>("");
   const [clubId, setClubId] = useState<string>("");
   const [duration, setDuration] = useState(2);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -113,7 +115,7 @@ export default function CareerPage() {
   function resetCareer() {
     clearCareer();
     setExisting(null);
-    setConfirmReset(false);
+    setResetOpen(false);
   }
 
   // Karier sudah ada: tawarkan lanjut atau mulai baru.
@@ -122,8 +124,9 @@ export default function CareerPage() {
       clubs.find((c) => c.id === existing.contract.clubId)?.name ??
       existing.contract.clubId;
     return (
-      <main className="cl-fade-up mx-auto max-w-4xl px-4 py-8">
-        <p className="cl-eyebrow">Karier Aktif</p>
+      <GameLegacyWrapper title="Karier">
+        <main className="cl-fade-up mx-auto max-w-4xl px-4 py-8">
+          <p className="cl-eyebrow">Karier Aktif</p>
         <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Karier Saya</h1>
         <div className="mt-6 rounded-2xl border border-pitch-500/40 bg-pitch-500/10 p-5">
           <p className="text-sm text-[var(--cl-text-2)]">Pelatih</p>
@@ -153,40 +156,34 @@ export default function CareerPage() {
             >
               Lanjutkan ke Skuad
             </button>
-            {confirmReset ? (
-              <>
-                <button
-                  type="button"
-                  onClick={resetCareer}
-                  className="rounded-xl border border-red-400/60 px-5 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/10"
-                >
-                  Ya, hapus karier ini
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="cl-btn-ghost"
-                >
-                  Batal
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="rounded-xl border border-red-400/60 px-5 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/10"
-              >
-                Mulai Karier Baru
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setResetOpen(true)}
+              className="rounded-xl border border-red-400/60 px-5 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/10"
+            >
+              Mulai Karier Baru
+            </button>
           </div>
         </div>
-      </main>
+
+        {/* Konfirmasi reset karier */}
+        <ConfirmDialog
+          open={resetOpen}
+          onConfirm={resetCareer}
+          onCancel={() => setResetOpen(false)}
+          title="Mulai Karier Baru?"
+          message="Karier yang ada akan dihapus dan kamu memulai dari awal. Tindakan ini tidak bisa dibatalkan."
+          confirmLabel="Ya, hapus karier ini"
+          testId="reset-career-confirm-dialog"
+        />
+        </main>
+      </GameLegacyWrapper>
     );
   }
 
   return (
-    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-8">
+    <GameLegacyWrapper title="Karier">
+      <main className="cl-fade-up mx-auto max-w-6xl px-4 py-8">
       <p className="cl-eyebrow">Karier · Pilih Klub</p>
       <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Pilih Karier</h1>
       <p className="mt-1 text-sm text-[var(--cl-text-2)]">
@@ -428,6 +425,7 @@ export default function CareerPage() {
           </section>
         </div>
       )}
-    </main>
+      </main>
+    </GameLegacyWrapper>
   );
 }

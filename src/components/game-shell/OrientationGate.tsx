@@ -116,7 +116,7 @@ export default function OrientationGate() {
           apa pun.
         </p>
         <div className="cl-orientation-actions">
-          <button type="button" className="cl-btn cl-btn-primary" onClick={handleRetry}>
+          <button type="button" className="cl-btn-primary" onClick={handleRetry}>
             Coba Lagi
           </button>
         </div>

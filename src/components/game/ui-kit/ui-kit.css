@@ -1,25 +1,30 @@
 /* COACHLINE — Wave B1-B shared UI kit (FM VIDEO REBUILD).
    Dark premium game styling: tile gelap semi-transparan, teks putih kontras
-   tinggi, aksen magenta/pink (tombol Continue ala FM26/27), ungu untuk tab
-   aktif, hijau untuk nilai bagus, emas untuk Legends. Token --cl-* berasal
-   dari src/app/globals.css — jangan duplikasi di sini.
+   tinggi, SATU aksen aksi hijau stadion (--cl-pitch) untuk tombol utama,
+   tab aktif, dan stepper — magenta/ungu dihapus di Gelombang 4 (rapikan
+   visual): satu aksen aksi hijau, emas hanya rating/trofi/Legends.
+   Token --cl-* berasal dari src/app/globals.css — jangan duplikasi di sini.
    File ini di-import dari src/components/game/ui-kit/index.ts. JANGAN
    ditambahkan ke src/app/game.css (risiko tabrakan file bersama). */
 
 :root {
-  --gk-accent: #e7549e; /* magenta/pink — tombol utama ala FM26/27 Continue */
-  --gk-accent-deep: #c22e7d;
-  --gk-purple: #8b5cf6; /* tab aktif */
-  --gk-purple-soft: rgba(139, 92, 246, 0.22);
+  /* GELOMBANG 4: --gk-accent/--gk-purple dipetakan ke hijau stadion.
+     Nama token --gk-* dipertahankan supaya konsumen lama tidak pecah,
+     tapi nilainya kini hijau (bukan magenta/ungu lagi). */
+  --gk-accent: #22b45c; /* == --cl-pitch (dulu magenta #e7549e) */
+  --gk-accent-deep: #0c612c; /* == --cl-pitch-deep (dulu #c22e7d) */
+  --gk-purple: #22b45c; /* == --cl-pitch (dulu ungu #8b5cf6) */
+  --gk-purple-soft: rgba(34, 180, 92, 0.22); /* hijau lembut (dulu ungu) */
   --gk-good: #4ade80;
   --gk-warn: #fbbf24;
   --gk-bad: #f87171;
   --gk-gold: #e8b93e;
   --gk-surface: rgba(14, 21, 18, 0.92);
   --gk-surface-2: rgba(255, 255, 255, 0.06);
-  --gk-line: rgba(255, 255, 255, 0.14);
+  --gk-line: rgba(255, 255, 255, 0.16); /* == --cl-line-strong (dulu 0.14) */
   --gk-text: #f2f7f3;
   --gk-text-2: #a7b8ad;
+  --gk-z-modal: 80; /* satu lapisan z untuk SEMUA popup/modal */
 }
 
 .gk-select { position: relative; display: inline-block; min-width: 180px; }
@@ -88,7 +93,7 @@
   font-size: 12px; font-weight: 800;
 }
 .gk-step[data-done="true"] .num { background: var(--gk-good); color: #06210f; }
-.gk-step[data-active="true"] { border-color: var(--gk-accent); color: var(--gk-text); background: rgba(231, 84, 158, 0.16); }
+.gk-step[data-active="true"] { border-color: var(--gk-accent); color: var(--gk-text); background: rgba(34, 180, 92, 0.16); }
 .gk-step[data-active="true"] .num { background: var(--gk-accent); color: #fff; }
 .gk-step:disabled { cursor: default; opacity: 0.6; }
 .gk-step:focus-visible { outline: 2px solid var(--gk-accent); outline-offset: 2px; }
@@ -120,30 +125,102 @@
 .gk-gauge-seg[data-filled="true"][data-tone="warn"] { background: var(--gk-warn); }
 .gk-gauge-seg[data-filled="true"][data-tone="bad"] { background: var(--gk-bad); }
 .gk-gauge-seg[data-filled="true"][data-tone="accent"] { background: var(--gk-accent); }
-.gk-gauge-seg[data-filled="true"][data-tone="purple"] { background: var(--gk-purple); }
+.gk-gauge-seg[data-filled="true"][data-tone="purple"] { background: #4ade80; /* GELOMBANG 4: dulu ungu — kini hijau terang supaya tetap beda dari tone accent */ }
 .gk-gauge-seg[data-filled="true"][data-tone="gold"] { background: var(--gk-gold); }
 
-.gk-modal-backdrop {
-  position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, 0.6);
+/* ---- Dialog terpadu (GameModal / ConfirmDialog) ----
+   SATU backdrop (rgba(0,0,0,0.6) + blur 4px) dan SATU lapisan z
+   (--gk-z-modal) untuk semua popup. Kelas lama .gk-modal-* dipertahankan
+   sebagai alias. Warna/token di file ini sudah disatukan ke hijau stadion
+   di Gelombang 4 (lihat :root di atas). */
+.gk-dialog-backdrop, .gk-modal-backdrop {
+  position: fixed; inset: 0; z-index: var(--gk-z-modal);
+  background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px);
   display: flex; align-items: stretch; justify-content: flex-end;
+  animation: gk-dialog-in 300ms var(--cl-ease, cubic-bezier(0.2, 0.7, 0.3, 1)) both;
 }
-.gk-modal-panel {
+.gk-dialog-backdrop[data-variant="center"],
+.gk-dialog-backdrop[data-variant="confirm"] {
+  align-items: center; justify-content: center;
+}
+.gk-dialog-backdrop[data-variant="sheet"] {
+  align-items: center; justify-content: center;
+}
+.gk-dialog-backdrop[data-closing="true"] {
+  animation: gk-dialog-out 180ms ease both;
+}
+.gk-dialog-panel, .gk-modal-panel {
   width: min(560px, 92vw); max-height: 100dvh; overflow-y: auto;
   background: var(--gk-surface); border-left: 1px solid var(--gk-line);
   padding: 20px; color: var(--gk-text); box-shadow: -16px 0 48px rgba(0, 0, 0, 0.55);
+  animation: gk-dialog-side-in 300ms var(--cl-ease, cubic-bezier(0.2, 0.7, 0.3, 1)) both;
 }
-.gk-modal-panel[data-side="center"] {
+.gk-dialog-panel[data-variant="center"],
+.gk-dialog-panel[data-variant="sheet"] {
   margin: auto; border: 1px solid var(--gk-line); border-radius: 16px;
   max-height: 88dvh; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  animation-name: gk-dialog-in;
 }
-.gk-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.gk-modal-close {
+.gk-dialog-panel[data-variant="confirm"] {
+  margin: auto; border: 1px solid var(--gk-line); border-radius: 16px;
+  max-height: 88dvh; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  animation-name: gk-dialog-in;
+}
+.gk-dialog-panel[data-size="sm"] { width: min(440px, 92vw); }
+.gk-dialog-panel[data-size="lg"] { width: min(720px, 94vw); }
+.gk-dialog-panel[data-closing="true"] {
+  animation: gk-dialog-out 180ms ease both;
+}
+.gk-dialog-head, .gk-modal-head {
+  /* Sticky: tombol ✕ selalu terlihat di layar pendek (panel side
+     full-height ikut ter-scroll sebelumnya). */
+  position: sticky; top: 0; z-index: 2;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  margin: -20px -20px 0; padding: 20px 20px 12px;
+  background: var(--gk-surface);
+}
+.gk-dialog-close, .gk-modal-close {
   flex: none; width: 32px; height: 32px; border-radius: 50%;
   border: 1px solid var(--gk-line); background: var(--gk-surface-2);
   color: var(--gk-text); font-size: 16px; cursor: pointer;
 }
-.gk-modal-close:hover { border-color: var(--gk-accent); }
-.gk-modal-close:focus-visible { outline: 2px solid var(--gk-accent); outline-offset: 2px; }
+.gk-dialog-close:hover, .gk-modal-close:hover { border-color: var(--gk-accent); }
+.gk-dialog-close:focus-visible, .gk-modal-close:focus-visible { outline: 2px solid var(--gk-accent); outline-offset: 2px; }
+.gk-dialog-footer {
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+  margin-top: 16px;
+}
+@keyframes gk-dialog-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes gk-dialog-side-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes gk-dialog-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes gk-sheet-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* Sheet: di viewport sempit/pendek panel menempel bawah, lebar penuh. */
+@media (max-width: 700px), (max-height: 500px) {
+  .gk-dialog-backdrop[data-variant="sheet"] {
+    align-items: flex-end; justify-content: center;
+  }
+  .gk-dialog-panel[data-variant="sheet"] {
+    width: 100%; max-width: none; max-height: 88dvh; margin: 0;
+    border: 1px solid var(--gk-line); border-bottom: none;
+    border-radius: 20px 20px 0 0;
+    animation-name: gk-sheet-in;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gk-dialog-backdrop, .gk-dialog-panel { animation: none !important; }
+}
 
 .gk-statbar { display: block; }
 .gk-statbar-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
@@ -154,7 +231,7 @@
 .gk-statbar-fill[data-tone="warn"] { background: var(--gk-warn); }
 .gk-statbar-fill[data-tone="bad"] { background: var(--gk-bad); }
 .gk-statbar-fill[data-tone="accent"] { background: var(--gk-accent); }
-.gk-statbar-fill[data-tone="purple"] { background: var(--gk-purple); }
+.gk-statbar-fill[data-tone="purple"] { background: #4ade80; /* GELOMBANG 4: dulu ungu — kini hijau terang supaya tetap beda dari tone accent */ }
 .gk-statbar-fill[data-tone="gold"] { background: var(--gk-gold); }
 
 .gk-btn {
@@ -164,11 +241,11 @@
 }
 .gk-btn:focus-visible { outline: 2px solid var(--gk-accent); outline-offset: 2px; }
 .gk-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.gk-btn-primary { background: linear-gradient(135deg, var(--gk-accent), var(--gk-accent-deep)); color: #fff; }
-.gk-btn-primary:hover { filter: brightness(1.1); }
-.gk-btn-accent { background: var(--gk-purple); color: #fff; }
+.gk-btn-primary { background-color: var(--cl-pitch, #22b45c); color: #fff; box-shadow: 0 8px 24px -8px rgba(34, 180, 92, 0.55); }
+.gk-btn-primary:hover { background-color: #28c465; filter: none; }
+.gk-btn-accent { background-color: var(--cl-pitch, #22b45c); color: #fff; /* GELOMBANG 4: dulu ungu — kini hijau (satu aksen aksi) */ }
 .gk-btn-ghost { background: transparent; border-color: var(--gk-line); color: var(--gk-text); }
-.gk-btn-ghost:hover { border-color: var(--gk-purple); }
+.gk-btn-ghost:hover { border-color: var(--cl-pitch-bright, #4ade80); background-color: var(--cl-surface-2, rgba(255, 255, 255, 0.06)); }
 .gk-btn-danger { background: rgba(248, 113, 113, 0.16); border-color: rgba(248, 113, 113, 0.5); color: #fca5a5; }
 .gk-btn-gold { background: linear-gradient(135deg, #f6d365, var(--gk-gold)); color: #241a02; }
 .gk-btn-sm { padding: 7px 12px; font-size: 13px; border-radius: 10px; }

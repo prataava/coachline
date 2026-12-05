@@ -2,7 +2,7 @@
    Style khusus My Club; JANGAN edit globals.css / game.css.
    Token warna memakai --cl-* dari globals.css. */
 .cl-myclub {
-  min-height: 100dvh;
+  min-height: 100%;
   background:
     radial-gradient(120% 90% at 50% 0%, rgba(34, 180, 92, 0.16), transparent 55%),
     linear-gradient(180deg, #0a120d 0%, #070b09 60%, #05080a 100%);

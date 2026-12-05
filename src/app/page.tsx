@@ -2,9 +2,9 @@
 // ROMBAK TOTAL: homepage dashboard lama diganti game entry fullscreen:
 // Boot (Splash → Loading dengan progres NYATA dari pemuatan database
 // liga) → Intro (atau skip untuk pengguna lama) → MainMenu →
-// ModeSelector → layar game aktif. TIDAK ada navbar website / footer /
-// sidebar di root ini — Nav tidak di-mount di rute game secara
-// struktural (NavGate di layout.tsx).
+// ModeSelector → layar game aktif. TIDAK ada navbar website / footer di
+// root ini — Nav horizontal sudah dihapus di Gelombang 2; navigasi utama
+// adalah sidebar vertikal.
 // OrientationGate selalu terpasang: di portrait menampilkan instruksi
 // rotasi (tidak ada lanjut dalam portrait — Wave B1-A).
 // /career, ...) TETAP ada dan diakses dari shell sebagai layar
@@ -13,7 +13,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import GameShell from "@/components/game-shell/GameShell";
-import GameScreen from "@/components/game/GameScreen";
+import AppSidebar, {
+  useSidebarCollapsed,
+} from "@/components/game-shell/AppSidebar";
+import { GameScreenView, useGameScreens } from "@/components/game/GameScreen";
 import OrientationGate from "@/components/game-shell/OrientationGate";
 import SplashScreen from "@/components/game-shell/SplashScreen";
 import LoadingScreen from "@/components/game-shell/LoadingScreen";
@@ -26,6 +29,18 @@ export default function GameEntryPage() {
   const [phase, setPhase] = useState<BootPhase>("splash");
   const [progress, setProgress] = useState(15);
   const [label, setLabel] = useState("Memuat database liga…");
+
+  // GELOMBANG 2: state machine layar diangkat ke sini supaya AppSidebar
+  // berbagi state + navigasi yang sama dengan GameScreenView.
+  const screens = useGameScreens();
+  const { collapsed, toggle: toggleSidebar } = useSidebarCollapsed();
+
+  // Sidebar SEMBUNYI saat splash/loading/intro/title — TitleScreen itu
+  // click-anywhere, sidebar akan mencegat klik. Pertama muncul di menu.
+  const showSidebar =
+    phase === "ready" &&
+    screens.state.current !== "intro" &&
+    screens.state.current !== "title";
 
   // Splash brand: tampil cukup lama untuk dibaca + tombol "Lewati"
   // sempat ditekan — dulu auto-maju setelah 700 ms sehingga "Lewati"
@@ -82,7 +97,24 @@ export default function GameEntryPage() {
           tip="Tekan Continue di hub karier untuk maju ke hari pertandingan berikutnya."
         />
       ) : (
-        <GameScreen />
+        <div
+          className={`cl-game-body${collapsed ? " cl-sidebar-collapsed" : " cl-sidebar-full"}`}
+        >
+          {showSidebar ? (
+            <AppSidebar
+              current={screens.state.current}
+              onNavigate={screens.goTo}
+              collapsed={collapsed}
+              onToggleCollapse={toggleSidebar}
+            />
+          ) : null}
+          <GameScreenView
+            state={screens.state}
+            ready={screens.ready}
+            goTo={screens.goTo}
+            back={screens.back}
+          />
+        </div>
       )}
     </GameShell>
   );

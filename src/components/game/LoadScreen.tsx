@@ -29,6 +29,7 @@ import {
 import { getClub } from "@/lib/data/loader";
 import type { CareerState } from "@/lib/data/types";
 import { ClubCrest } from "@/components/game/identity";
+import { ConfirmDialog } from "@/components/game/ui-kit";
 import "./settings.css";
 
 function hashString(s: string): number {
@@ -75,7 +76,7 @@ export default function LoadScreen({
   const [slots, setSlots] = useState<LegacyCard[]>([]);
   const [gameSlots, setGameSlots] = useState<SlotCard[]>([]);
   const [corrupt, setCorrupt] = useState<{ slot: number; reason: string }[]>([]);
-  const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  const [deleteSlot, setDeleteSlot] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [migrating, setMigrating] = useState<number | null>(null);
 
@@ -148,12 +149,12 @@ export default function LoadScreen({
   }
 
   function handleDelete(slot: number) {
-    if (confirmDelete !== slot) {
-      setConfirmDelete(slot);
-      return;
-    }
+    setDeleteSlot(slot);
+  }
+
+  function doDelete(slot: number) {
     deleteGameCareer(slot);
-    setConfirmDelete(null);
+    setDeleteSlot(null);
     setNotice(`Karier game slot ${slot} dihapus.`);
     refresh();
   }
@@ -275,9 +276,7 @@ export default function LoadScreen({
                             data-testid={`delete-game-slot-${s.slot}`}
                             onClick={() => handleDelete(s.slot)}
                           >
-                            {confirmDelete === s.slot
-                              ? "Ketuk lagi untuk hapus"
-                              : "Hapus karier"}
+                            Hapus karier
                           </button>
                         </div>
                       </li>
@@ -344,6 +343,24 @@ export default function LoadScreen({
           Save lama tetap tersimpan dan tidak dihapus.
         </p>
       </div>
+
+      {/* Konfirmasi hapus karier game */}
+      <ConfirmDialog
+        open={deleteSlot !== null}
+        onConfirm={() => {
+          const target = deleteSlot;
+          if (target !== null) doDelete(target);
+        }}
+        onCancel={() => setDeleteSlot(null)}
+        title="Hapus Karier Game?"
+        message={
+          deleteSlot !== null
+            ? `Hapus karier game slot ${deleteSlot}? Tindakan ini tidak bisa dibatalkan.`
+            : ""
+        }
+        testId="delete-game-confirm-dialog"
+        confirmTestId="delete-game-confirm"
+      />
     </div>
   );
 }

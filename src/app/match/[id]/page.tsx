@@ -57,7 +57,7 @@ import type { CameraMode } from "@/components/matchday/StadiumScene";
 import MatchdayStatsPanel from "@/components/matchday/MatchdayStatsPanel";
 import ShootoutPanel from "@/components/matchday/ShootoutPanel";
 import { MatchHud } from "@/components/matchday/MatchHud";
-import { GameSelect } from "@/components/game/ui-kit";
+import { ConfirmDialog, GameSelect } from "@/components/game/ui-kit";
 import { clubColours } from "@/lib/game/club-colours";
 import {
   describeOpponentCommands,
@@ -168,11 +168,11 @@ export default function MatchPage() {
   const [liveState, setLiveState] = useState<MatchState | null>(null);
   const [matchReady, setMatchReady] = useState(false);
   const [paused, setPaused] = useState(false);
-  // Konfirmasi keluar dua langkah (in-app): window.confirm tidak dapat
+  // Konfirmasi keluar (ConfirmDialog terpadu): window.confirm tidak dapat
   // diandalkan — bisa mengembalikan false tanpa aksi user (auto-dismiss,
   // iframe tanpa allow-modals, dialog berulang) sehingga tombol Keluar
   // terlihat mati total.
-  const [confirmExit, setConfirmExit] = useState(false);
+  const [exitOpen, setExitOpen] = useState(false);
   // Jeda karena replay gol terbuka (MatchdayOverlay melapor lewat
   // onReplayOpenChange): jam laga DIJEDA selama replay agar replay tidak
   // menutupi layar sementara pertandingan terus berjalan. Terpisah dari
@@ -845,15 +845,11 @@ export default function MatchPage() {
     return m;
   }, [squads]);
 
-  // Keluar dua langkah (in-app): klik pertama meminta konfirmasi
-  // (tombol berubah jadi "Yakin keluar?"), klik kedua navigasi ke /play.
+  // Keluar laga — navigasi langsung; konfirmasi ditangani ConfirmDialog
+  // (tombol Keluar membuka dialog, "Ya, keluar" menavigasi ke /play).
   const handleExit = useCallback(() => {
-    if (liveState && !isFinished && !confirmExit) {
-      setConfirmExit(true);
-      return;
-    }
     router.push("/play");
-  }, [liveState, isFinished, confirmExit, router]);
+  }, [router]);
 
   // --- Handler Coach Mode ---
   const handleStartMatch = useCallback(() => {
@@ -1379,10 +1375,10 @@ export default function MatchPage() {
             )}
             <button
               type="button"
-              onClick={handleExit}
-              className={`ml-auto rounded-xl px-5 py-2.5 text-sm font-semibold text-red-100 ${confirmExit && !isFinished ? "bg-red-700 hover:bg-red-600" : "bg-red-900/60 hover:bg-red-900"}`}
+              onClick={() => setExitOpen(true)}
+              className="ml-auto rounded-xl bg-red-900/60 px-5 py-2.5 text-sm font-semibold text-red-100 hover:bg-red-900"
             >
-              {confirmExit && !isFinished ? "Yakin keluar?" : "Keluar"}
+              Keluar
             </button>
           </div>
         </div>
@@ -1551,6 +1547,17 @@ export default function MatchPage() {
           </div>
         </div>
       )}
+
+      {/* Konfirmasi keluar laga */}
+      <ConfirmDialog
+        open={exitOpen}
+        onConfirm={handleExit}
+        onCancel={() => setExitOpen(false)}
+        title="Keluar dari Laga?"
+        message="Laga yang sedang berjalan akan ditinggalkan. Kamu bisa memulai laga baru dari Play Center."
+        confirmLabel="Ya, keluar"
+        testId="exit-confirm"
+      />
 
       {/* Team talk half-time — panel samping (lapangan tetap terlihat) */}
       <TeamTalkModal

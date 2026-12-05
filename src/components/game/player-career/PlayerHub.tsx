@@ -17,7 +17,7 @@ import {
   type ClubOption,
   type PlayerCareer,
 } from "@/lib/game/player-career-store";
-import { GameTabs, StatBar } from "@/components/game/ui-kit";
+import { ConfirmDialog, GameTabs, StatBar } from "@/components/game/ui-kit";
 import TrainingPanel from "./TrainingPanel";
 import TransferPanel from "./TransferPanel";
 
@@ -73,7 +73,7 @@ export default function PlayerHub({
 }: PlayerHubProps) {
   const [tab, setTab] = useState<Tab>("hub");
   const [showAvatar3d, setShowAvatar3d] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const avgRating =
     career.seasonStats.ratings.length > 0
@@ -330,36 +330,15 @@ export default function PlayerHub({
           <section className="cl-pc-card">
             <h2>Kelola Karier</h2>
             <div className="cl-pc-actions">
-              {confirmDelete ? (
-                <>
-                  <button
-                    type="button"
-                    className="cl-pc-btn"
-                    data-danger="true"
-                    data-testid="pc-delete-confirm"
-                    onClick={onDelete}
-                  >
-                    Ya, hapus karier ini
-                  </button>
-                  <button
-                    type="button"
-                    className="cl-pc-btn"
-                    onClick={() => setConfirmDelete(false)}
-                  >
-                    Batal
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="cl-pc-btn"
-                  data-danger="true"
-                  data-testid="pc-delete"
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  Hapus Karier Pemain
-                </button>
-              )}
+              <button
+                type="button"
+                className="cl-pc-btn"
+                data-danger="true"
+                data-testid="pc-delete"
+                onClick={() => setDeleteOpen(true)}
+              >
+                Hapus Karier Pemain
+              </button>
             </div>
           </section>
         </div>
@@ -446,6 +425,18 @@ export default function PlayerHub({
           </section>
         </div>
       )}
+
+      {/* Konfirmasi hapus karier pemain */}
+      <ConfirmDialog
+        open={deleteOpen}
+        onConfirm={onDelete}
+        onCancel={() => setDeleteOpen(false)}
+        title="Hapus Karier Pemain?"
+        message="Yakin menghapus karier pemain ini? Tindakan ini tidak bisa dibatalkan."
+        confirmLabel="Ya, hapus karier ini"
+        testId="pc-delete-confirm-dialog"
+        confirmTestId="pc-delete-confirm"
+      />
     </div>
   );
 }

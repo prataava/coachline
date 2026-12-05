@@ -8,11 +8,11 @@ body:has(.cl-challenge-root) > header {
 }
 
 .cl-challenge-root {
-  min-height: 100dvh;
+  min-height: 100%;
   background:
     radial-gradient(1200px 500px at 50% -10%, rgba(22, 163, 74, 0.22), transparent 60%),
     linear-gradient(180deg, #070b09 0%, #0a120c 55%, #070b09 100%);
-  color: #f4f4f5;
+  color: var(--cl-text);
   padding: 20px 16px 64px;
 }
 
@@ -51,7 +51,7 @@ body:has(.cl-challenge-root) > header {
   grid-template-columns: 1fr;
 }
 .cl-challenge-card.is-selected {
-  border-color: #22c55e;
+  border-color: var(--cl-pitch-bright);
   background: rgba(22, 163, 74, 0.12);
 }
 
@@ -83,20 +83,20 @@ body:has(.cl-challenge-root) > header {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 .is-soon-art {
-  background: linear-gradient(135deg, #27272a, #52525b);
+  background: linear-gradient(135deg, var(--cl-surface-3), rgba(255, 255, 255, 0.24));
 }
 .cl-challenge-target {
   font-size: 13px;
   line-height: 1.5;
-  color: #e4e4e7;
+  color: var(--cl-text);
 }
 .cl-challenge-target strong {
-  color: #4ade80;
+  color: var(--cl-pitch-bright);
 }
 .cl-challenge-progress {
   font-size: 13px;
   font-weight: 700;
-  color: #4ade80;
+  color: var(--cl-pitch-bright);
 }
 
 /* Hub: tiga panel bawah berdampingan di landscape. */
@@ -118,7 +118,7 @@ body:has(.cl-challenge-root) > header {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.22em;
-  color: #4ade80;
+  color: var(--cl-pitch-bright);
   text-transform: uppercase;
 }
 
@@ -133,7 +133,7 @@ body:has(.cl-challenge-root) > header {
 .cl-challenge-subtitle {
   margin-top: 8px;
   max-width: 760px;
-  color: #a1a1aa;
+  color: var(--cl-text-2);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -141,7 +141,7 @@ body:has(.cl-challenge-root) > header {
 .cl-challenge-desc {
   margin-top: 12px;
   max-width: 760px;
-  color: #e4e4e7;
+  color: var(--cl-text);
   font-size: 15px;
   line-height: 1.6;
 }
@@ -150,7 +150,7 @@ body:has(.cl-challenge-root) > header {
   margin-top: 10px;
   font-size: 14px;
   font-weight: 700;
-  color: #f4f4f5;
+  color: var(--cl-text);
 }
 
 .cl-challenge-notice {
@@ -226,7 +226,7 @@ body:has(.cl-challenge-root) > header {
 .cl-challenge-field select,
 .cl-challenge-field input {
   background: #0e1512;
-  color: #f4f4f5;
+  color: var(--cl-text);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 10px;
   padding: 10px 12px;
@@ -259,7 +259,7 @@ body:has(.cl-challenge-root) > header {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.14em;
-  color: #4ade80;
+  color: var(--cl-pitch-bright);
   text-transform: uppercase;
 }
 
@@ -271,7 +271,7 @@ body:has(.cl-challenge-root) > header {
 .cl-challenge-card-desc {
   font-size: 13px;
   line-height: 1.6;
-  color: #a1a1aa;
+  color: var(--cl-text-2);
 }
 
 .cl-challenge-card .cl-btn-primary {
@@ -308,11 +308,11 @@ body:has(.cl-challenge-root) > header {
 .cl-challenge-obj-list strong {
   margin-left: auto;
   white-space: nowrap;
-  color: #f4f4f5;
+  color: var(--cl-text);
 }
 
 .cl-challenge-obj-check {
-  color: #4ade80;
+  color: var(--cl-pitch-bright);
   font-weight: 900;
 }
 
@@ -395,7 +395,7 @@ body:has(.cl-challenge-root) > header {
 
 .cl-challenge-empty {
   font-size: 13px;
-  color: #a1a1aa;
+  color: var(--cl-text-2);
 }
 
 @media (max-width: 640px) {

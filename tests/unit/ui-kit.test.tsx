@@ -254,16 +254,19 @@ describe("GameModal", () => {
         Isi
       </GameModal>,
     );
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    // Modal dirender via portal ke document.body, bukan di dalam container.
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     render(
       <GameModal open={true} onClose={onClose} title="Pengaturan">
         Isi
       </GameModal>,
     );
-    const dialog = container.querySelector('[role="dialog"]');
+    const dialog = document.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
-    expect(dialog!.getAttribute("aria-label")).toBe("Pengaturan");
-    expect(dialog!.getAttribute("data-side")).toBe("right");
+    const labelledBy = dialog!.getAttribute("aria-labelledby");
+    expect(labelledBy).not.toBeNull();
+    expect(document.getElementById(labelledBy!)?.textContent).toBe("Pengaturan");
+    expect(dialog!.getAttribute("data-variant")).toBe("side");
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });

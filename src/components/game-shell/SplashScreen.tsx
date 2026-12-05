@@ -34,7 +34,7 @@ export default function SplashScreen({ onFinish, durationMs, onSkip }: SplashScr
       {onSkip ? (
         <button
           type="button"
-          className="cl-btn cl-btn-ghost cl-splash-skip"
+          className="cl-btn-ghost cl-splash-skip"
           onClick={() => {
             playSound("click");
             onSkip();

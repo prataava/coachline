@@ -28,7 +28,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import {
   createInitialState,
@@ -201,9 +201,11 @@ function useSaveInfo() {
 }
 
 function LegacyScreen() {
-  // Link rute lama dibuka DARI shell (?shell=1): Nav website tidak
-  // di-mount (NavGate) dan halaman menampilkan "Back to Title"
-  // (GameLegacyWrapper). Dibuka langsung via URL, Nav tetap ada.
+  // Link rute lama dibuka DARI shell (?shell=1): halaman dibungkus
+  // GameLegacyWrapper (sidebar vertikal + tombol "Back to Title").
+  // Dibuka langsung via URL, halaman yang sama dibungkus wrapper juga
+  // (GELOMBANG 2: Nav horizontal sudah dihapus — tidak ada lagi Nav
+  // website di rute mana pun).
   const links: { href: string; label: string }[] = [
     { href: "/play?shell=1", label: "Play Center" },
     { href: "/creator?shell=1", label: "Manager Creator" },
@@ -215,17 +217,38 @@ function LegacyScreen() {
     { href: "/saves?shell=1", label: "Save Game" },
   ];
   return (
-    <div className="cl-placeholder" data-testid="legacy-screen">
+    <div
+      className="cl-placeholder"
+      data-testid="legacy-screen"
+      // HP landscape pendek (844×390): padding 80px/40px bawaan
+      // .cl-placeholder membuat heading + 8 link tidak muat tanpa scroll
+      // panjang — rapatkan padding vertikal (layout saja, bukan perilaku).
+      style={{ paddingTop: 24, paddingBottom: 24 }}
+    >
       <p className="cl-placeholder-eyebrow">COACHLINE</p>
       <h2>Mode Klasik</h2>
       <p>
         Semua fitur Phase 1–2 tetap berfungsi di rute lamanya. Pilih salah
         satu:
       </p>
-      <ul className="cl-load-list">
+      <ul
+        className="cl-load-list"
+        // 2 kolom supaya 8 link tersusun dalam 4 baris dan muat di
+        // viewport landscape pendek tanpa tumpukan.
+        style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}
+      >
         {links.map((l) => (
           <li key={l.href}>
-            <Link href={l.href} className="cl-placeholder-link">
+            <Link
+              href={l.href}
+              className="cl-placeholder-link"
+              // AKAR BUG: <a> itu inline — padding vertikal 12px dari
+              // .cl-placeholder-link TIDAK menambah tinggi baris grid
+              // (baris hanya setinggi line-height teks), jadi pil meluber
+              // ~12px ke atas/bawah dan menumpuk pil tetangga.
+              // display:block membuat <li> setinggi pil penuh.
+              style={{ display: "block", textAlign: "center" }}
+            >
               {l.label} →
             </Link>
           </li>
@@ -309,8 +332,40 @@ function TitleScreen({ onEnter }: { onEnter: () => void }) {
 
 const NO_BACK: readonly GameScreen[] = ["intro", "title", "menu"];
 
-export default function GameScreen() {
-  const { state, ready, goTo, back } = useGameScreens();
+export interface GameScreenProps {
+  state: ScreenState;
+  ready: boolean;
+  goTo: (screen: GameScreen) => void;
+  back: () => void;
+}
+
+/**
+ * GameScreenView — versi presentasional GameScreen yang menerima state
+ * + navigasi dari luar (page.tsx mengangkat useGameScreens() supaya
+ * AppSidebar bisa memakai state yang sama). Default export GameScreen
+ * di bawah tetap memanggil useGameScreens() sendiri, jadi pemakaian
+ * lama `<GameScreen />` tanpa props tetap berfungsi.
+ *
+ * TRANSISI SLIDE BERARAH (GELOMBANG 2): arah navigasi dilacak di ref
+ * lokal — goTo = maju (+1, layar baru masuk dari kanan, layar lama
+ * keluar ke kiri), back = mundur (-1, sebaliknya). screens.ts TIDAK
+ * diubah (API useGameScreens tetap sama); arah hanya hidup di view
+ * ini. prefers-reduced-motion → hanya opacity, tanpa x.
+ */
+export function GameScreenView({ state, ready, goTo, back }: GameScreenProps) {
+  const dirRef = useRef(1);
+  const reduceMotion = useReducedMotion();
+  const goForward = useCallback(
+    (screen: GameScreen) => {
+      dirRef.current = 1;
+      goTo(screen);
+    },
+    [goTo],
+  );
+  const goBackDir = useCallback(() => {
+    dirRef.current = -1;
+    back();
+  }, [back]);
   const saveInfo = useSaveInfo();
   const screen = state.current;
   // Batch 1 ROOT: tiap ganti layar (mis. kembali ke menu setelah wizard
@@ -357,30 +412,30 @@ export default function GameScreen() {
           <Intro
             onDone={() => {
               gameSound.playConfirm();
-              goTo("menu");
+              goForward("menu");
             }}
           />
         );
       case "title":
         // Layar judul tersendiri — BUKAN MainMenu (temuan live #2).
-        return <TitleScreen onEnter={() => goTo("menu")} />;
+        return <TitleScreen onEnter={() => goForward("menu")} />;
       case "menu":
         return (
           <MainMenu
-            onNavigate={goTo}
+            onNavigate={goForward}
             hasSave={saveInfo.hasSave}
             saveSummary={saveInfo.summary}
           />
         );
       case "modes":
-        return <ModeSelector onNavigate={goTo} />;
+        return <ModeSelector onNavigate={goForward} />;
       case "career-wizard":
         // F3: wizard 13 langkah NYATA di dalam shell (bukan placeholder).
         // Selesai wizard → hub di dalam shell (tanpa navigasi URL).
         return (
           <GameCareerWizard
-            onStarted={() => goTo("career-hub")}
-            onOpenHub={() => goTo("career-hub")}
+            onStarted={() => goForward("career-hub")}
+            onOpenHub={() => goForward("career-hub")}
           />
         );
       case "career-hub":
@@ -507,7 +562,7 @@ export default function GameScreen() {
       case "profile":
         return <ProfileScreen />;
       case "load":
-        return <LoadScreen onOpenCareerHub={() => goTo("career-hub")} />;
+        return <LoadScreen onOpenCareerHub={() => goForward("career-hub")} />;
       case "legacy":
         return <LegacyScreen />;
       default:
@@ -539,7 +594,7 @@ export default function GameScreen() {
           className="cl-back-btn"
           data-testid="game-back"
           aria-label="Kembali"
-          onClick={back}
+          onClick={goBackDir}
         >
           ← Kembali
         </button>
@@ -549,14 +604,22 @@ export default function GameScreen() {
         <motion.div
           key={ready ? screen : "boot"}
           className="cl-screen-motion"
-          initial={{ opacity: 0, scale: 0.985 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 1.015 }}
-          transition={{ duration: 0.22, ease: [0.2, 0.7, 0.3, 1] }}
+          initial={{ opacity: 0, x: reduceMotion ? 0 : dirRef.current * 48 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: reduceMotion ? 0 : dirRef.current * -48 }}
+          transition={{ duration: 0.25, ease: [0.2, 0.7, 0.3, 1] }}
         >
           {renderScreen()}
         </motion.div>
       </AnimatePresence>
     </div>
   );
+}
+
+/** Pemakaian lama: <GameScreen /> tanpa props — state machine milik
+ *  komponen sendiri. page.tsx memakai GameScreenView + useGameScreens
+ *  yang diangkat supaya AppSidebar berbagi state yang sama. */
+export default function GameScreen() {
+  const { state, ready, goTo, back } = useGameScreens();
+  return <GameScreenView state={state} ready={ready} goTo={goTo} back={back} />;
 }

@@ -65,7 +65,7 @@ import type { CameraMode as MatchdayCameraMode } from "@/components/matchday/Sta
 import MatchdayStatsPanel from "@/components/matchday/MatchdayStatsPanel";
 import ShootoutPanel from "@/components/matchday/ShootoutPanel";
 import { MatchHud } from "@/components/matchday/MatchHud";
-import { GameSelect } from "@/components/game/ui-kit";
+import { ConfirmDialog, GameButton, GameModal, GameSelect } from "@/components/game/ui-kit";
 import { clubColours } from "@/lib/game/club-colours";
 import type {
   DirectInput,
@@ -142,11 +142,11 @@ export default function DirectMatchPage() {
   const [matchReady, setMatchReady] = useState(false);
   const [matchError, setMatchError] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
-  // Konfirmasi keluar dua langkah (in-app): window.confirm tidak dapat
+  // Konfirmasi keluar (ConfirmDialog terpadu): window.confirm tidak dapat
   // diandalkan — bisa mengembalikan false tanpa aksi user (auto-dismiss,
   // iframe tanpa allow-modals, dialog berulang) sehingga tombol Keluar
   // terlihat mati total.
-  const [confirmExit, setConfirmExit] = useState(false);
+  const [exitOpen, setExitOpen] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
   const [resultSaved, setResultSaved] = useState(false);
   // Kontrak dengan agen B2 (sama seperti layar laga Coach Mode):
@@ -664,13 +664,9 @@ export default function DirectMatchPage() {
     if (active) edgeRef.current.add(action);
   }
 
-  // Keluar dua langkah (in-app): klik pertama meminta konfirmasi
-  // (tombol berubah jadi "Yakin keluar?"), klik kedua navigasi ke /play.
+  // Keluar laga — navigasi langsung; konfirmasi ditangani ConfirmDialog
+  // (tombol Keluar membuka dialog, "Ya, keluar" menavigasi ke /play).
   function handleExit() {
-    if (liveState && !isFinished && !confirmExit) {
-      setConfirmExit(true);
-      return;
-    }
     router.push("/play");
   }
 
@@ -998,10 +994,10 @@ export default function DirectMatchPage() {
         </Link>
         <button
           type="button"
-          onClick={handleExit}
-          className={`ml-auto rounded-xl px-5 py-2.5 text-sm font-semibold text-red-100 ${confirmExit && !isFinished ? "bg-red-700 hover:bg-red-600" : "bg-red-900/60 hover:bg-red-900"}`}
+          onClick={() => setExitOpen(true)}
+          className="ml-auto rounded-xl bg-red-900/60 px-5 py-2.5 text-sm font-semibold text-red-100 hover:bg-red-900"
         >
-          {confirmExit && !isFinished ? "Yakin keluar?" : "Keluar"}
+          Keluar
         </button>
       </div>
 
@@ -1137,33 +1133,43 @@ export default function DirectMatchPage() {
           onAction={handleVirtualAction}
         />
       )}
-      {paused && !isFinished && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60">
-          <div className="rounded-2xl border border-night-600 bg-night-800 p-6 text-center">
-            <p className="text-xl font-black">Jeda</p>
-            <p className="mt-1 text-sm text-zinc-400">
-              {config.home.name} {score[0]} – {score[1]} {config.away.name} ·{" "}
-              {clock}
-            </p>
-            <div className="mt-4 flex items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setPaused(false)}
-                className="rounded-xl bg-pitch-600 px-6 py-3 text-sm font-bold text-white"
-              >
-                ▶ Lanjutkan
-              </button>
-              <button
-                type="button"
-                onClick={handleExit}
-                className="rounded-xl bg-red-900/60 px-6 py-3 text-sm font-semibold text-red-100 hover:bg-red-900"
-              >
-                {confirmExit ? "Yakin keluar?" : "Keluar"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Jeda — modal tengah terpadu (Esc menutup = lanjutkan laga;
+          Esc global di atas me-toggle pause, tapi dihentikan oleh modal
+          saat modal terbuka, jadi tidak bentrok). */}
+      <GameModal
+        open={paused && !isFinished}
+        onClose={() => setPaused(false)}
+        title="Jeda"
+        variant="center"
+        size="sm"
+        testId="pause-modal"
+        footer={
+          <>
+            <GameButton variant="danger" onClick={() => setExitOpen(true)}>
+              Keluar
+            </GameButton>
+            <GameButton variant="primary" onClick={() => setPaused(false)} data-autofocus>
+              ▶ Lanjutkan
+            </GameButton>
+          </>
+        }
+      >
+        <p className="text-center text-sm text-zinc-400">
+          {config.home.name} {score[0]} – {score[1]} {config.away.name} ·{" "}
+          {clock}
+        </p>
+      </GameModal>
+
+      {/* Konfirmasi keluar laga */}
+      <ConfirmDialog
+        open={exitOpen}
+        onConfirm={handleExit}
+        onCancel={() => setExitOpen(false)}
+        title="Keluar dari Laga?"
+        message="Laga yang sedang berjalan akan ditinggalkan. Kamu bisa memulai laga baru dari Play Center."
+        confirmLabel="Ya, keluar"
+        testId="exit-confirm"
+      />
     </main>
   );
 }

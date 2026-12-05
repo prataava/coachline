@@ -119,7 +119,7 @@ table.b2-table {
   min-width: 30px;
   padding: 2px 7px;
   border-radius: 8px;
-  background: #16a34a;
+  background: var(--cl-pitch);
   color: #fff;
   font-weight: 900;
   font-size: 13px;
@@ -180,7 +180,7 @@ table.b2-table {
   overflow: hidden;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: repeating-linear-gradient(90deg, #15803d 0 12.5%, #16a34a 12.5% 25%);
+  background: repeating-linear-gradient(90deg, #0c612c 0 12.5%, var(--cl-pitch) 12.5% 25%);
 }
 .b2-pitch-slot {
   position: absolute;
@@ -239,7 +239,7 @@ table.b2-table {
   border: 1px solid rgba(255, 255, 255, 0.18);
   background:
     linear-gradient(rgba(255,255,255,0.10), rgba(255,255,255,0.10)),
-    repeating-linear-gradient(90deg, #15803d 0 12.5%, #16a34a 12.5% 25%);
+    repeating-linear-gradient(90deg, #0c612c 0 12.5%, var(--cl-pitch) 12.5% 25%);
 }
 
 /* --- Kalender latihan 7 kolom --- */
@@ -264,7 +264,7 @@ table.b2-table {
   gap: 6px;
 }
 .b2-cal-day[data-today="true"] {
-  border-color: #e7549e;
+  border-color: var(--cl-pitch-bright);
 }
 .b2-cal-day h3 {
   font-size: 12px;
@@ -381,7 +381,7 @@ table.b2-table {
 }
 .b2-search input::placeholder { color: var(--cl-text-3, #8a9a90); }
 .b2-search input:focus-visible {
-  outline: 2px solid #e7549e;
+  outline: 2px solid var(--cl-pitch-bright);
   outline-offset: 1px;
 }
 

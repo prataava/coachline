@@ -10,6 +10,7 @@
 // pernah dihapus/diubah oleh halaman ini.
 "use client";
 
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,6 +36,7 @@ import {
   summarizeLegacyCareer,
 } from "@/lib/game/migration";
 import type { CareerState, SaveSlotData } from "@/lib/data/types";
+import { ConfirmDialog } from "@/components/game/ui-kit";
 
 const SLOT_NUMBERS = [1, 2, 3, 4, 5];
 
@@ -63,7 +65,15 @@ export default function SavesPage() {
   const [corruptGameSlots, setCorruptGameSlots] = useState<
     { slot: number; reason: string }[]
   >([]);
-  const [confirmDeleteGame, setConfirmDeleteGame] = useState<number | null>(null);
+  const [overwriteSlot, setOverwriteSlot] = useState<{
+    slot: number;
+    existing: SaveSlotData;
+  } | null>(null);
+  const [deleteSlotState, setDeleteSlotState] = useState<{
+    slot: number;
+    existing: SaveSlotData;
+  } | null>(null);
+  const [deleteGameSlot, setDeleteGameSlot] = useState<number | null>(null);
   const [migratingSlot, setMigratingSlot] = useState<number | null>(null);
 
   const refresh = () => {
@@ -111,11 +121,16 @@ export default function SavesPage() {
   const handleSave = async (slot: number, existing: SaveSlotData | null) => {
     if (!career) return;
     if (existing) {
-      const ok = window.confirm(
-        `Slot ${slot} sudah berisi "${existing.label}" (${formatSavedAt(existing.savedAt)}). Timpa dengan karier aktif saat ini?`,
-      );
-      if (!ok) return;
+      // Timpa slot terisi — konfirmasi lewat ConfirmDialog terpadu
+      // (bukan window.confirm: gagal di iframe tanpa allow-modals).
+      setOverwriteSlot({ slot, existing });
+      return;
     }
+    doSave(slot);
+  };
+
+  const doSave = async (slot: number) => {
+    if (!career) return;
     setBusySlot(slot);
     try {
       const label = `${career.manager.name} · Minggu ${career.week} · ${career.season}`;
@@ -146,10 +161,10 @@ export default function SavesPage() {
 
   const handleDelete = async (slot: number, existing: SaveSlotData | null) => {
     if (!existing) return;
-    const ok = window.confirm(
-      `Hapus save di slot ${slot} ("${existing.label}")? Tindakan ini tidak bisa dibatalkan.`,
-    );
-    if (!ok) return;
+    setDeleteSlotState({ slot, existing });
+  };
+
+  const doDelete = async (slot: number) => {
     setBusySlot(slot);
     try {
       deleteSlot(slot);
@@ -167,12 +182,11 @@ export default function SavesPage() {
   };
 
   const handleDeleteGame = (slot: number) => {
-    if (confirmDeleteGame !== slot) {
-      setConfirmDeleteGame(slot);
-      return;
-    }
+    setDeleteGameSlot(slot);
+  };
+
+  const doDeleteGame = (slot: number) => {
     deleteGameCareer(slot);
-    setConfirmDeleteGame(null);
     setMessage(`Karier game slot ${slot} dihapus.`);
     refreshGame();
   };
@@ -230,17 +244,20 @@ export default function SavesPage() {
 
   if (loading) {
     return (
-      <main className="cl-fade-up mx-auto max-w-4xl px-4 py-10">
-        <div className="cl-card-static p-8 text-center">
-          <p className="text-lg font-bold">Memuat slot save…</p>
-          <p className="mt-1 text-sm text-[var(--cl-text-2)]">Daftar save kariermu sedang dimuat.</p>
-        </div>
-      </main>
+      <GameLegacyWrapper title="Save Game">
+        <main className="cl-fade-up mx-auto max-w-4xl px-4 py-10">
+          <div className="cl-card-static p-8 text-center">
+            <p className="text-lg font-bold">Memuat slot save…</p>
+            <p className="mt-1 text-sm text-[var(--cl-text-2)]">Daftar save kariermu sedang dimuat.</p>
+          </div>
+        </main>
+      </GameLegacyWrapper>
     );
   }
 
   return (
-    <main className="cl-fade-up mx-auto max-w-4xl px-4 py-8">
+    <GameLegacyWrapper title="Save Game">
+      <main className="cl-fade-up mx-auto max-w-4xl px-4 py-8">
       <p className="cl-eyebrow">Save Game · 5 Slot</p>
       <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Save Game</h1>
       <p className="mt-1 text-sm text-[var(--cl-text-2)]">
@@ -302,9 +319,7 @@ export default function SavesPage() {
                       onClick={() => handleDeleteGame(s.slot)}
                       className="rounded-xl border border-red-500/40 px-4 py-2 text-sm font-bold text-red-300 hover:bg-red-500/10"
                     >
-                      {confirmDeleteGame === s.slot
-                        ? "Ketuk lagi untuk hapus"
-                        : "Hapus"}
+                      Hapus
                     </button>
                   </div>
                 </div>
@@ -434,6 +449,59 @@ export default function SavesPage() {
           Buat Pelatih
         </Link>
       )}
-    </main>
+
+      {/* Konfirmasi terpadu (pengganti window.confirm + klik-dua-kali) */}
+      <ConfirmDialog
+        open={overwriteSlot !== null}
+        onConfirm={() => {
+          const target = overwriteSlot;
+          setOverwriteSlot(null);
+          if (target) void doSave(target.slot);
+        }}
+        onCancel={() => setOverwriteSlot(null)}
+        title={overwriteSlot ? `Timpa Slot ${overwriteSlot.slot}?` : "Timpa Slot?"}
+        message={
+          overwriteSlot
+            ? `Slot ${overwriteSlot.slot} sudah berisi "${overwriteSlot.existing.label}" (${formatSavedAt(overwriteSlot.existing.savedAt)}). Timpa dengan karier aktif saat ini?`
+            : ""
+        }
+        confirmLabel="Ya, timpa"
+        tone="default"
+        testId="overwrite-confirm"
+      />
+      <ConfirmDialog
+        open={deleteSlotState !== null}
+        onConfirm={() => {
+          const target = deleteSlotState;
+          setDeleteSlotState(null);
+          if (target) void doDelete(target.slot);
+        }}
+        onCancel={() => setDeleteSlotState(null)}
+        title={deleteSlotState ? `Hapus Save Slot ${deleteSlotState.slot}?` : "Hapus Save?"}
+        message={
+          deleteSlotState
+            ? `Hapus save di slot ${deleteSlotState.slot} ("${deleteSlotState.existing.label}")? Tindakan ini tidak bisa dibatalkan.`
+            : ""
+        }
+        testId="delete-slot-confirm"
+      />
+      <ConfirmDialog
+        open={deleteGameSlot !== null}
+        onConfirm={() => {
+          const target = deleteGameSlot;
+          setDeleteGameSlot(null);
+          if (target !== null) doDeleteGame(target);
+        }}
+        onCancel={() => setDeleteGameSlot(null)}
+        title="Hapus Karier Game?"
+        message={
+          deleteGameSlot !== null
+            ? `Hapus karier game slot ${deleteGameSlot}? Tindakan ini tidak bisa dibatalkan.`
+            : ""
+        }
+        testId="delete-game-confirm"
+      />
+      </main>
+    </GameLegacyWrapper>
   );
 }

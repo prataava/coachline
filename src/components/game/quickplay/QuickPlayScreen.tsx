@@ -362,7 +362,7 @@ export default function QuickPlayScreen() {
         ))}
       </ol>
       {step < STEP_LABELS.length - 1 && (
-        <p className="qp-muted" style={{ marginTop: 6 }}>
+        <p className="qp-muted qp-muted-mt6">
           Langkah ke depan terkunci — selesaikan langkah saat ini dulu untuk
           membukanya.
         </p>
@@ -663,7 +663,7 @@ export default function QuickPlayScreen() {
                                     ({p.detail})
                                   </span>
                                   {inUse && (
-                                    <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 600, color: "#fcd34d" }}>
+                                    <span className="qp-used-flag">
                                       Sudah dipakai
                                     </span>
                                   )}
@@ -719,7 +719,7 @@ export default function QuickPlayScreen() {
                 </ul>
                 <h3 className="qp-h3">Pemain lain — ketuk untuk jadi cadangan</h3>
                 {bench.length >= 7 && (
-                  <p className="qp-muted" style={{ marginTop: 4 }}>
+                  <p className="qp-muted qp-muted-mt4">
                     Cadangan penuh (7/7) — ketuk pemain di daftar cadangan
                     untuk menghapusnya sebelum menambah yang baru.
                   </p>
@@ -852,7 +852,7 @@ export default function QuickPlayScreen() {
                   {starting ? "Memulai…" : "▶ START MATCH"}
                 </button>
                 {!starting && !quickPlayCanStart(draft) && startBlockReason() && (
-                  <p className="qp-muted" style={{ marginTop: 8 }}>
+                  <p className="qp-muted qp-muted-mt8">
                     {startBlockReason()}
                   </p>
                 )}
@@ -890,7 +890,7 @@ export default function QuickPlayScreen() {
         )}
       </div>
       {step < 5 && continueHint() && (
-        <p className="qp-muted" style={{ marginTop: 8, textAlign: "right" }}>
+        <p className="qp-muted qp-muted-right">
           {continueHint()}
         </p>
       )}

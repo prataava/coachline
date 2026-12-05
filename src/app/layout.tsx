@@ -1,6 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Suspense } from "react";
-import NavGate from "@/components/NavGate";
 import ServiceWorkerRegister from "@/components/game-shell/ServiceWorkerRegister";
 import "./globals.css";
 import "./game-shell.css";
@@ -29,8 +27,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  minimumScale: 1,
+  maximumScale: 5,
   viewportFit: "cover",
-  userScalable: false,
   themeColor: "#070b09",
 };
 
@@ -43,12 +42,6 @@ export default function RootLayout({
     <html lang="id">
       <body className="min-h-screen antialiased">
         <ServiceWorkerRegister />
-        {/* F2: Nav website hanya di rute legacy — NavGate tidak me-mount
-            <Nav/> sama sekali di rute game ("/" + "/game/*") atau saat
-            rute legacy dibuka dari shell (?shell=1). Bukan CSS hack. */}
-        <Suspense fallback={null}>
-          <NavGate />
-        </Suspense>
         {children}
       </body>
     </html>

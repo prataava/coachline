@@ -4,7 +4,7 @@ import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { GameGauge, GameSelect, GameTabs, GameToggle, StatBar } from "@/components/game/ui-kit";
+import { ConfirmDialog, GameGauge, GameSelect, GameTabs, GameToggle, StatBar } from "@/components/game/ui-kit";
 import { formatLabelValue, joinWithSeparator, joinWithSpaces } from "@/lib/game/format";
 import type {
   CareerState,
@@ -395,7 +395,7 @@ function TacticsPageInner() {
   const [selectedSlot, setSelectedSlot] = useState<number | null>(0);
   const [phase, setPhase] = useState<PitchPhase>("combined");
   const [presetName, setPresetName] = useState("");
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** Batch 7: indikator "tersimpan pada" + error simpan yang jujur. */
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -1132,52 +1132,16 @@ function TacticsPageInner() {
                         >
                           Gandakan
                         </button>
-                        {confirmDeleteId === t.id ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const remaining = career!.tactics.filter((x) => x.id !== t.id);
-                              setConfirmDeleteId(null);
-                              applyCareer(
-                                {
-                                  ...career!,
-                                  tactics: remaining,
-                                  activeTacticId:
-                                    career!.activeTacticId === t.id
-                                      ? (remaining[0]?.id ?? null)
-                                      : career!.activeTacticId,
-                                },
-                                `Taktik "${t.name}" dihapus.`,
-                              );
-                            }}
-                            className="rounded-lg bg-red-500 px-2.5 py-1.5 text-xs font-bold text-white"
-                          >
-                            Ya, Hapus
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={career.tactics.length <= 1}
-                            onClick={() => setConfirmDeleteId(t.id)}
-                            className="rounded-lg border border-red-500/50 px-2.5 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/10 disabled:opacity-40"
-                          >
-                            Hapus
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    {confirmDeleteId === t.id && (
-                      <p className="mt-2 text-xs text-amber-300">
-                        Hapus taktik ini? Tindakan ini tidak bisa dibatalkan.
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="ml-2 underline"
+                          disabled={career.tactics.length <= 1}
+                          onClick={() => setDeleteTarget({ id: t.id, name: t.name })}
+                          className="rounded-lg border border-red-500/50 px-2.5 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/10 disabled:opacity-40"
                         >
-                          Batal
+                          Hapus
                         </button>
-                      </p>
-                    )}
+                      </div>
+                    </div>
                   </li>
                 );
               })}
@@ -1550,6 +1514,37 @@ function TacticsPageInner() {
           </section>
         </aside>
       </div>
+
+      {/* Konfirmasi hapus taktik */}
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onConfirm={() => {
+          const target = deleteTarget;
+          if (!target || !career) return;
+          const remaining = career.tactics.filter((x) => x.id !== target.id);
+          setDeleteTarget(null);
+          applyCareer(
+            {
+              ...career,
+              tactics: remaining,
+              activeTacticId:
+                career.activeTacticId === target.id
+                  ? (remaining[0]?.id ?? null)
+                  : career.activeTacticId,
+            },
+            `Taktik "${target.name}" dihapus.`,
+          );
+        }}
+        onCancel={() => setDeleteTarget(null)}
+        title="Hapus Taktik?"
+        message={
+          deleteTarget
+            ? `Hapus taktik "${deleteTarget.name}"? Tindakan ini tidak bisa dibatalkan.`
+            : ""
+        }
+        confirmLabel="Ya, Hapus"
+        testId="delete-tactic-confirm-dialog"
+      />
     </main>
   );
 }

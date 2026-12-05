@@ -18,6 +18,7 @@ import {
   isLineupComplete,
 } from "@/lib/play/lineup";
 import { loadMatchResults, newMatchId, saveMatchConfig } from "@/lib/play/match-store";
+import { ConfirmDialog } from "@/components/game/ui-kit";
 import {
   ATTRIBUTE_LABELS,
   advanceWeek,
@@ -65,7 +66,7 @@ export default function TrainingPanel({
   const [pending, setPending] = useState<PendingPlayedMatch | null>(null);
   const [pendingResult, setPendingResult] = useState<StoredMatchResult | null>(null);
   /** P2: konfirmasi 2-tahap sebelum "Jalankan 1 Minggu" menghanguskan laga tertunda. */
-  const [confirmRunWeek, setConfirmRunWeek] = useState(false);
+  const [runWeekOpen, setRunWeekOpen] = useState(false);
   const router = useRouter();
 
   const refreshPending = () => {
@@ -190,7 +191,7 @@ export default function TrainingPanel({
     clearPendingPlayedMatch();
     setPending(null);
     setPendingResult(null);
-    setConfirmRunWeek(false);
+    setRunWeekOpen(false);
     setLastWeek(report);
     setLastTraining(null);
     setMessage(null);
@@ -201,7 +202,7 @@ export default function TrainingPanel({
     clearPendingPlayedMatch();
     setPending(null);
     setPendingResult(null);
-    setConfirmRunWeek(false);
+    setRunWeekOpen(false);
   };
 
   const focus = focuses.find((f) => f.id === focusId) ?? focuses[0];
@@ -226,25 +227,19 @@ export default function TrainingPanel({
     onUpdate(result.career);
   };
 
+  // P2: pending match hanya dikenali untuk minggu ini — bila minggu
+  // maju, pending lama tak bisa diklaim/dibatalkan lagi dan hasil laga
+  // hilang diam-diam. Konfirmasi ditangani ConfirmDialog terpadu
+  // (tombol "Jalankan 1 Minggu" membuka dialog bila ada laga tertunda),
+  // lalu pending dihapuskan secara eksplisit sebelum minggu berjalan.
   const runWeek = () => {
     if (!focus) return;
-    // P2: pending match hanya dikenali untuk minggu ini — bila minggu
-    // maju, pending lama tak bisa diklaim/dibatalkan lagi dan hasil laga
-    // hilang diam-diam. Minta konfirmasi dulu, lalu hapuskan pending
-    // secara eksplisit sebelum minggu berjalan.
-    if (pending && !confirmRunWeek) {
-      setConfirmRunWeek(true);
-      setMessage(
-        "Laga tertunda minggu ini belum diklaim — bila minggu dijalankan sekarang, laga itu hangus dan hasilnya hilang. Tekan “Jalankan 1 Minggu” sekali lagi untuk tetap lanjut, atau klaim/batalkan laga di atas.",
-      );
-      return;
-    }
     if (pending) {
       clearPendingPlayedMatch();
       setPending(null);
       setPendingResult(null);
     }
-    setConfirmRunWeek(false);
+    setRunWeekOpen(false);
     const { career: next, report } = advanceWeek(career, {
       focusId: focus.id,
       intensity,
@@ -426,11 +421,12 @@ export default function TrainingPanel({
               className="cl-pc-btn"
               data-testid="pc-run-week"
               disabled={career.injuryWeeksLeft > 0}
-              onClick={runWeek}
+              onClick={() => {
+                if (pending) setRunWeekOpen(true);
+                else runWeek();
+              }}
             >
-              {pending && confirmRunWeek
-                ? "Ya, Jalankan 1 Minggu (Laga Tertunda Hangus)"
-                : "Jalankan 1 Minggu (Latihan + Laga)"}
+              Jalankan 1 Minggu (Latihan + Laga)
             </button>
           </div>
           <p className="cl-pc-small" style={{ marginTop: 10 }}>
@@ -523,6 +519,18 @@ export default function TrainingPanel({
           )}
         </section>
       </div>
+
+      {/* Konfirmasi jalankan minggu (ada laga tertunda yang akan hangus) */}
+      <ConfirmDialog
+        open={runWeekOpen}
+        onConfirm={runWeek}
+        onCancel={() => setRunWeekOpen(false)}
+        title="Jalankan 1 Minggu?"
+        message="Laga tertunda minggu ini belum diklaim — bila minggu dijalankan sekarang, laga itu hangus dan hasilnya hilang. Klaim atau batalkan laga di atas dulu bila ingin menyimpannya."
+        confirmLabel="Ya, Jalankan 1 Minggu"
+        testId="run-week-confirm-dialog"
+        confirmTestId="pc-run-week-confirm"
+      />
     </div>
   );
 }

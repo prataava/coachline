@@ -127,8 +127,7 @@ export default function InboxPanel({
         )}
         {tasksCount > 0 && (
           <span
-            className="cl-career-tag"
-            style={{ background: "rgba(231,84,158,0.2)", color: "#f472b6" }}
+            className="cl-career-tag cl-career-tag-response"
             data-testid="inbox-response-needed-count"
           >
             {tasksCount} Response Needed
@@ -199,7 +198,7 @@ export default function InboxPanel({
                         <span className="font-bold">{sender.name}</span>
                         <span className="cl-career-tag cat">{m.category}</span>
                         {needsResponse(m) && (
-                          <span className="cl-career-tag" style={{ background: "rgba(231,84,158,0.2)", color: "#f472b6" }}>
+                          <span className="cl-career-tag cl-career-tag-response">
                             Response Needed
                           </span>
                         )}
@@ -255,7 +254,7 @@ export default function InboxPanel({
                   {selected.source === "simulated" ? "SIMULASI" : "DATA NYATA"}
                 </span>
                 {needsResponse(selected) && (
-                  <span className="cl-career-tag" style={{ background: "rgba(231,84,158,0.2)", color: "#f472b6" }}>
+                  <span className="cl-career-tag cl-career-tag-response">
                     Response Needed
                   </span>
                 )}

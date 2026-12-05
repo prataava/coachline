@@ -4,6 +4,7 @@
 // Reputasi awal dihitung career-engine dari lisensi + pengalaman (R1).
 "use client";
 
+import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import CoachAvatar, {
@@ -226,7 +227,8 @@ export default function CreatorPage() {
   const labelCls = "mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--cl-text-2)]";
 
   return (
-    <main className="cl-fade-up mx-auto max-w-6xl px-4 py-8">
+    <GameLegacyWrapper title="Buat Pelatih">
+      <main className="cl-fade-up mx-auto max-w-6xl px-4 py-8">
       <p className="cl-eyebrow">Manager Creator · Musim 2026/27</p>
       <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Buat Pelatih</h1>
       <p className="mt-2 text-sm text-[var(--cl-text-2)]">
@@ -667,6 +669,7 @@ export default function CreatorPage() {
           </p>
         </aside>
       </div>
-    </main>
+      </main>
+    </GameLegacyWrapper>
   );
 }

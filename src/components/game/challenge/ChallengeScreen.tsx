@@ -30,7 +30,7 @@ import {
 } from "@/lib/game/challenge-store";
 import { getLeagues, loadLeague } from "@/lib/data/loader";
 import type { Club, League, Player } from "@/lib/data/types";
-import { GameSelect } from "@/components/game/ui-kit";
+import { ConfirmDialog, GameSelect } from "@/components/game/ui-kit";
 
 /** Gradien ilustrasi per skenario (original, bukan aset game lain). */
 const SCENARIO_ART: Record<string, string> = {
@@ -84,7 +84,7 @@ export default function ChallengeScreen() {
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   /** C2: konfirmasi 2-tahap sebelum menghapus challenge (konsisten dengan MyClub/PlayerCareer). */
-  const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [abandonOpen, setAbandonOpen] = useState(false);
 
   useEffect(() => {
     getLeagues()
@@ -128,7 +128,7 @@ export default function ChallengeScreen() {
       setActive(game);
       setScenarioId(null);
       setNotice(null);
-      setConfirmAbandon(false);
+      setAbandonOpen(false);
     }
   }, []);
 
@@ -165,19 +165,16 @@ export default function ChallengeScreen() {
     }
   }, [active, leagueData, playing]);
 
+  // Hapus challenge — langsung menghapus; konfirmasi ditangani
+  // ConfirmDialog terpadu (dulu klik-dua-kali via abandonOpen).
   const abandonChallenge = useCallback(() => {
     if (!active) return;
-    // C2: klik pertama hanya mengaktifkan konfirmasi; klik kedua menghapus.
-    if (!confirmAbandon) {
-      setConfirmAbandon(true);
-      return;
-    }
     deleteChallenge(active.id);
     setActive(null);
-    setConfirmAbandon(false);
+    setAbandonOpen(false);
     setSlots(listChallengeSlots());
     setNotice("Challenge dihapus.");
-  }, [active, confirmAbandon]);
+  }, [active]);
 
   // C3: mulai ulang skenario yang sama setelah menang/kalah.
   const restartChallenge = useCallback(() => {
@@ -195,7 +192,7 @@ export default function ChallengeScreen() {
     deleteChallenge(oldId);
     saveChallenge(game);
     setActive(game);
-    setConfirmAbandon(false);
+    setAbandonOpen(false);
     setSlots(listChallengeSlots());
     setNotice(
       `Challenge "${getScenarioMeta(active.scenarioId).title}" dimulai ulang — ${club.name}.`,
@@ -311,35 +308,14 @@ export default function ChallengeScreen() {
                 ↻ Mulai Ulang Skenario
               </button>
             )}
-            {confirmAbandon ? (
-              <>
-                <button
-                  type="button"
-                  className="cl-btn-ghost"
-                  data-testid="challenge-delete-confirm"
-                  onClick={abandonChallenge}
-                >
-                  Ya, hapus challenge ini
-                </button>
-                <button
-                  type="button"
-                  className="cl-btn-ghost"
-                  data-testid="challenge-delete-cancel"
-                  onClick={() => setConfirmAbandon(false)}
-                >
-                  Batal
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="cl-btn-ghost"
-                data-testid="challenge-delete"
-                onClick={abandonChallenge}
-              >
-                Hapus Challenge
-              </button>
-            )}
+            <button
+              type="button"
+              className="cl-btn-ghost"
+              data-testid="challenge-delete"
+              onClick={() => setAbandonOpen(true)}
+            >
+              Hapus Challenge
+            </button>
             <button
               type="button"
               className="cl-btn-ghost"
@@ -347,7 +323,7 @@ export default function ChallengeScreen() {
               onClick={() => {
                 setActive(null);
                 setScenarioId(null);
-                setConfirmAbandon(false);
+                setAbandonOpen(false);
               }}
             >
               ← Daftar Skenario
@@ -425,6 +401,18 @@ export default function ChallengeScreen() {
           </section>
           </div>
         </div>
+
+        {/* Konfirmasi hapus challenge */}
+        <ConfirmDialog
+          open={abandonOpen}
+          onConfirm={abandonChallenge}
+          onCancel={() => setAbandonOpen(false)}
+          title="Hapus Challenge?"
+          message="Yakin menghapus challenge ini? Tindakan ini tidak bisa dibatalkan."
+          confirmLabel="Ya, hapus challenge ini"
+          testId="challenge-delete-confirm-dialog"
+          confirmTestId="challenge-delete-confirm"
+        />
       </div>
     );
   }

@@ -64,23 +64,7 @@ const AUTOSAVE_KEY = "coachline:game:autosave";
  *  Bahasa, Mata uang, Pengaturan Laga, Aksesibilitas, dan Autosave. */
 function StoredBadge() {
   return (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        borderRadius: 999,
-        border: "1px solid rgba(245, 158, 11, 0.4)",
-        background: "rgba(245, 158, 11, 0.1)",
-        color: "#fcd34d",
-        fontSize: 11,
-        fontWeight: 700,
-        letterSpacing: "0.02em",
-        padding: "2px 8px",
-        marginLeft: 8,
-        verticalAlign: "middle",
-        whiteSpace: "nowrap",
-      }}
-    >
+    <span className="cl-stored-badge">
       Disimpan, belum berpengaruh
     </span>
   );

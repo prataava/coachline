@@ -1,6 +1,6 @@
 /* COACHLINE Phase 3 — Player Career styles (Touchline tokens dari globals.css). */
 .cl-pc {
-  min-height: 100dvh;
+  min-height: 100%;
   background:
     radial-gradient(1100px 500px at 70% -10%, rgba(34, 180, 92, 0.16), transparent 60%),
     radial-gradient(800px 420px at 10% 110%, rgba(47, 127, 196, 0.14), transparent 60%),
