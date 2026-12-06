@@ -4,6 +4,16 @@
 // Watch Match / arena, x = panjang 105 m, y = lebar 68 m).
 // Garis: touchline, garis tengah, lingkaran tengah + titik, kotak penalti,
 // kotak 6 yard, titik penalti + busur, gawang, busur sudut.
+//
+// KONTRAK FIT (Rombak Total, Agen 2): SVG ini mengisi 100% wrapper-nya
+// (absolute inset-0, width/height 100%) dan TIDAK PERNAH meluber keluar
+// wrapper. Rasio aspek dijaga oleh WRAPPER-nya — semua pemakai lapangan
+// (PitchCanvas/DirectPitchCanvas fit, ClassicMatchArena) mengunci
+// wrapper ke rasio 105:68 (atau 68:105 untuk vertikal), jadi
+// preserveAspectRatio="none" di sini merender proporsi benar, bukan
+// distorsi. Jangan pakai komponen ini di wrapper tanpa rasio terkunci
+// bila garis harus proporsional; bila ragu, bungkus dengan aspect-ratio
+// 105/68 (atau 68/105).
 "use client";
 
 import React from "react";
@@ -15,6 +25,9 @@ const SVG_STYLE: React.CSSProperties = {
   inset: 0,
   width: "100%",
   height: "100%",
+  maxWidth: "100%",
+  maxHeight: "100%",
+  display: "block",
   pointerEvents: "none",
 };
 
@@ -27,6 +40,7 @@ function VerticalPitch() {
       preserveAspectRatio="none"
       style={SVG_STYLE}
       aria-hidden="true"
+      data-testid="pitch-lines"
     >
       <rect x="1" y="1" width="66" height="103" fill="none" stroke={STROKE} strokeWidth="0.6" />
       <line x1="1" y1="52.5" x2="67" y2="52.5" stroke={STROKE} strokeWidth="0.6" />
@@ -64,6 +78,7 @@ function HorizontalPitch() {
       preserveAspectRatio="none"
       style={SVG_STYLE}
       aria-hidden="true"
+      data-testid="pitch-lines"
     >
       <rect x="1" y="1" width="103" height="66" fill="none" stroke={STROKE} strokeWidth="0.6" />
       <line x1="52.5" y1="1" x2="52.5" y2="67" stroke={STROKE} strokeWidth="0.6" />
@@ -98,4 +113,36 @@ export function PitchLines({
   orientation?: "vertical" | "horizontal";
 }) {
   return orientation === "vertical" ? <VerticalPitch /> : <HorizontalPitch />;
+}
+
+// ---------------------------------------------------------------------------
+// Fit token (Rombak Total, Agen TA): token pemain + label nama TIDAK BOLEH
+// terpotong tepi lapangan. Slot dasar memakai koordinat 0–100 di seluruh
+// bentang lapangan, sementara token punya diameter nyata (24–40px) dan
+// label nama di bawah/atasnya — token di slot 3% atau 97% akan keluar
+// dari kanvas (overflow-hidden) bila dipetakan 1:1. Karena itu posisi
+// tampilan dipetakan ke dalam inset aman 10–90% (PITCH_TOKEN_INSET):
+// token + label selalu utuh di 844×390 / 390×844 / 1280×800.
+// pitchBaseCoord adalah invers persis pitchDisplayCoord (dipakai drag).
+// ---------------------------------------------------------------------------
+
+/** Inset aman (%) dari tiap tepi lapangan untuk pusat token. */
+export const PITCH_TOKEN_INSET = 10;
+
+export function pitchDisplayCoord(value: number): number {
+  const v = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 50;
+  return PITCH_TOKEN_INSET + (v / 100) * (100 - PITCH_TOKEN_INSET * 2);
+}
+
+export function pitchBaseCoord(display: number): number {
+  const d = Number.isFinite(display)
+    ? Math.min(100, Math.max(0, display))
+    : 50;
+  return ((d - PITCH_TOKEN_INSET) / (100 - PITCH_TOKEN_INSET * 2)) * 100;
+}
+
+/** Label nama di ATAS token bila token di paruh bawah lapangan —
+//  supaya label tidak keluar dari tepi bawah; di paruh atas, di bawah. */
+export function pitchLabelAbove(displayTop: number): boolean {
+  return displayTop > 55;
 }

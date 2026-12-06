@@ -1,6 +1,26 @@
 // COACHLINE — Matchday 3D: Pitch3D (rumput prosedural + gawang).
+//
+// KONTRAK FIT (Rombak Total, Agen 2): seluruh geometri lapangan berpusat
+// di titik tengah (0, 0, 0) dan TIDAK PERNAH keluar dari jejak
+// PITCH3D_FOOTPRINT (panjang+30 x lebar+30 m, termasuk apron) —
+// rumput (panjang+8), gawang di kedua ujung garis gawang, bendera sudut
+// tepat di keempat sudut. Framing kamera (agar jejak ini muat penuh di
+// layar) adalah tanggung jawab StadiumScene, bukan builder ini; builder
+// hanya menjamin tidak ada mesh yang meluber keluar jejak.
 import type * as THREE from "three";
 import { makeNetTexture, makePitchTexture, PITCH_LENGTH, PITCH_WIDTH, worldX, worldZ, type ThreeModule } from "./coords";
+
+/** Jejak maksimum grup lapangan 3D (meter, berpusat di 0,0): apron
+    terluar. Dipakai StadiumScene untuk membingkai kamera agar seluruh
+    lapangan muat penuh tanpa zoom/overflow. */
+export const PITCH3D_FOOTPRINT = {
+  /** 105 + 30 (apron) — sumbu X dunia. */
+  length: PITCH_LENGTH + 30,
+  /** 68 + 30 (apron) — sumbu Z dunia. */
+  width: PITCH_WIDTH + 30,
+  /** Rasio aspek jejak (dipakai kamera agar muat penuh). */
+  aspect: (PITCH_LENGTH + 30) / (PITCH_WIDTH + 30),
+} as const;
 
 export interface Pitch3DResult {
   group: THREE.Group;

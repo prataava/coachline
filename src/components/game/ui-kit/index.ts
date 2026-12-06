@@ -17,5 +17,7 @@ export { GameModal, ConfirmDialog } from "./GameModal";
 export type { GameModalProps, GameModalVariant, GameModalSize, ConfirmDialogProps } from "./GameModal";
 export { StatBar } from "./StatBar";
 export type { StatTone } from "./StatBar";
+export { CountUp } from "./CountUp";
+export { showToast, dismissAllToasts } from "./toast";
 export { GameButton } from "./GameButton";
 export type { GameButtonVariant, GameButtonSize } from "./GameButton";

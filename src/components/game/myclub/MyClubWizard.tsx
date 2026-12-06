@@ -284,7 +284,7 @@ export default function MyClubWizard() {
     "mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--cl-text-2)]";
 
   return (
-    <main className="cl-myclub">
+    <main className="cl-myclub cl-anim-enter">
       <div className="cl-myclub-shell">
         <p className="cl-eyebrow">My Club · Musim 2026/27</p>
         <h1 className="cl-display mt-2 text-4xl">Buat Klubmu Sendiri</h1>
@@ -313,7 +313,7 @@ export default function MyClubWizard() {
           </p>
         )}
 
-        <section className="cl-myclub-panel mt-4" aria-label={`Langkah ${step + 1}: ${MYCLUB_STEPS[step]}`}>
+        <section className="cl-myclub-panel cl-glass mt-4" aria-label={`Langkah ${step + 1}: ${MYCLUB_STEPS[step]}`}>
           {/* 1 — Nama Klub */}
           {step === 0 && (
             <div className="grid gap-4">
@@ -641,7 +641,7 @@ export default function MyClubWizard() {
           {/* 7 — Skuad */}
           {step === 6 && (
             <div className="grid gap-4">
-              <div className="cl-myclub-panel">
+              <div className="cl-myclub-panel cl-glass">
                 <p className="font-bold">
                   Skuad: {squad.length} / {MAX_SQUAD_SIZE} pemain
                   {squad.length > 0 && (

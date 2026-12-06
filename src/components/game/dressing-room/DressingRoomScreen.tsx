@@ -283,7 +283,7 @@ export default function DressingRoomScreen() {
 
   if (!career) {
     return (
-      <div className="cl-dr-root" data-testid="dressing-room-screen">
+      <div className="cl-dr-root cl-anim-enter" data-testid="dressing-room-screen">
         <div className="cl-dr-shell">
           <p className="cl-dr-eyebrow">COACHLINE — Ruang Ganti</p>
           <h1 className="cl-dr-title">Ruang Ganti</h1>
@@ -317,7 +317,7 @@ export default function DressingRoomScreen() {
     TEAM_TALKS.find((t) => t.kind === suggestedTalk)?.label ?? suggestedTalk;
 
   return (
-    <div className="cl-dr-root" data-testid="dressing-room-screen">
+    <div className="cl-dr-root cl-anim-enter" data-testid="dressing-room-screen">
       <div className="cl-dr-shell">
         <header className="cl-dr-head">
           <ClubCrest
@@ -367,7 +367,7 @@ export default function DressingRoomScreen() {
 
         <div className="cl-dr-grid">
           {/* Kolom kiri: pemain + hierarki + event moral */}
-          <section className="cl-dr-panel" aria-label="Skuad dan dinamika">
+          <section className="cl-dr-panel cl-glass" aria-label="Skuad dan dinamika">
             <h2>Dinamika Skuad</h2>
             <p className="cl-dr-hint">
               Hierarki dihitung dari overall (estimasi game) — bukan data
@@ -496,7 +496,7 @@ export default function DressingRoomScreen() {
           </section>
 
           {/* Kolom tengah: team talk */}
-          <section className="cl-dr-panel" aria-label="Team talk">
+          <section className="cl-dr-panel cl-glass" aria-label="Team talk">
             <h2>Team Talk</h2>
             <GameTabs
               tabs={MOMENTS.map((m) => ({ id: m.id, label: m.label }))}
@@ -569,7 +569,7 @@ export default function DressingRoomScreen() {
           </section>
 
           {/* Kolom kanan: shouts */}
-          <section className="cl-dr-panel" aria-label="Shouts">
+          <section className="cl-dr-panel cl-glass" aria-label="Shouts">
             <h2>Shouts</h2>
             <p className="cl-dr-hint">
               8 shout ala FM26 — cooldown 10 menit per shout. 5 pertama

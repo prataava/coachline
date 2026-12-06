@@ -1,0 +1,318 @@
+/* ============================================================
+   COACHLINE — Data Hub (ROMBAK TOTAL, Agen D)
+   CSS milik Agen D: src/app/analysis/** saja.
+   Memakai token kaca dari brief (--cl-*) + kelas bersama
+   .cl-glass / .cl-tabstrip / .cl-section-label (Agen G).
+   Kelas motion .cl-anim-enter / .cl-stagger di bawah ini adalah
+   FALLBACK dengan nilai persis kontrak brief — src/app/motion.css
+   milik Agen A belum ada di disk saat file ini dibuat; bila Agen A
+   sudah membuat motion.css, definisi di sana yang berlaku dan
+   duplikat identik ini boleh dihapus koordinator.
+   ANTI-SLOP: angka tabular, label caps kecil, tanpa gradien
+   ungu/biru generik, tanpa orb glowing, tanpa ikon emoji.
+   ============================================================ */
+
+/* ---- Cangkang halaman Data Hub: padat, tanpa scroll horizontal ---- */
+.cl-dh-page {
+  min-width: 0;
+  overflow-x: clip;
+  padding-top: 0.75rem;
+  padding-bottom: 1.25rem;
+}
+.cl-dh-page :is(h1, h2, h3, p, li, span) {
+  overflow-wrap: anywhere;
+}
+.cl-dh-page svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* ---- Bar atas kaca ala konsep (logo + DATA HUB • ANALISIS) ---- */
+.cl-dh-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--cl-radius, 14px);
+  min-width: 0;
+}
+.cl-dh-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.cl-dh-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+  color: var(--cl-accent, #22c55e);
+  font-weight: 900;
+  font-size: 1rem;
+  line-height: 1;
+}
+.cl-dh-brand-name {
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  font-size: 0.95rem;
+  line-height: 1.1;
+  color: var(--cl-text, #f1f5f9);
+  white-space: nowrap;
+}
+.cl-dh-brand-sub {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #8fa3c0);
+  white-space: nowrap;
+}
+.cl-dh-pill {
+  flex: none;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 999px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--cl-text-2, #8fa3c0);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Skor besar: clamp supaya muat di 390px lebar ---- */
+.cl-dh-score {
+  font-size: clamp(2rem, 8vw, 3.5rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.cl-dh-teamname {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(0.95rem, 3.4vw, 1.5rem);
+  line-height: 1.15;
+}
+
+/* ---- Tab strip konsep: bisa geser horizontal, tidak wrap ---- */
+.cl-dh-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.cl-dh-tabs::-webkit-scrollbar {
+  display: none;
+}
+.cl-dh-tabs > button {
+  flex: none;
+}
+
+/* ---- Grid Data Hub: 2 kolom desktop, 1 kolom sempit ---- */
+.cl-dh-hubgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  min-width: 0;
+}
+.cl-dh-col {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.cl-dh-panel {
+  padding: 0.85rem 1rem;
+  min-width: 0;
+}
+.cl-dh-panel[data-active="true"] {
+  border-color: rgba(34, 197, 94, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 2px 0 var(--cl-accent, #22c55e),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- Kartu statistik kecil (penguasaan / akurasi umpan) ---- */
+.cl-dh-statgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  min-width: 0;
+}
+.cl-dh-stat {
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  padding: 0.6rem 0.75rem;
+  min-width: 0;
+}
+.cl-dh-stat-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #8fa3c0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cl-dh-stat-num {
+  margin-top: 0.15rem;
+  font-size: 1.6rem;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--cl-accent, #22c55e);
+  font-variant-numeric: tabular-nums;
+}
+.cl-dh-stat-bar {
+  margin-top: 0.5rem;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.cl-dh-stat-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cl-accent, #22c55e);
+}
+
+/* ---- Legenda intensitas peta panas (Rendah → Tinggi) ---- */
+.cl-dh-legend {
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  padding: 0.5rem 0.75rem;
+}
+.cl-dh-legend-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(34, 197, 94, 0.05),
+    rgba(34, 197, 94, 0.55),
+    #4ade80
+  );
+}
+.cl-dh-legend-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--cl-text-2, #8fa3c0);
+}
+
+/* ---- Strip bawah: ringkasan angka laga ---- */
+.cl-dh-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--cl-radius, 14px);
+  min-width: 0;
+}
+.cl-dh-chip {
+  flex: none;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 999px;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--cl-text, #f1f5f9);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cl-dh-chip > span {
+  color: var(--cl-text-2, #8fa3c0);
+  font-weight: 600;
+}
+
+/* ---- Tile jujur "butuh data" (peta umpan) ---- */
+.cl-dh-empty {
+  border: 1px dashed var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: rgba(14, 25, 48, 0.4);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  min-width: 0;
+}
+
+/* ---- Motion fallback (nilai persis kontrak brief) ---- */
+.cl-anim-enter {
+  animation: cl-dh-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cl-anim-enter-scale {
+  animation: cl-dh-enter-scale 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cl-stagger > * {
+  animation: cl-dh-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cl-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.cl-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.cl-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.cl-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.cl-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.cl-stagger > *:nth-child(6) { animation-delay: 200ms; }
+.cl-press:active {
+  transform: scale(0.97);
+}
+@keyframes cl-dh-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes cl-dh-enter-scale {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-anim-enter,
+  .cl-anim-enter-scale,
+  .cl-stagger > * {
+    animation: none;
+  }
+}
+
+/* ---- Viewport pendek (landscape HP 844×390): rapatkan ---- */
+@media (max-height: 480px) {
+  .cl-dh-page {
+    padding-top: 0.5rem;
+    padding-bottom: 0.75rem;
+  }
+  .cl-dh-panel {
+    padding: 0.6rem 0.8rem;
+  }
+  .cl-dh-stat-num {
+    font-size: 1.35rem;
+  }
+}
+@media (max-width: 900px) {
+  .cl-dh-hubgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .cl-dh-brand-sub {
+    display: none;
+  }
+  .cl-dh-pill {
+    font-size: 0.66rem;
+    padding: 0.3rem 0.55rem;
+  }
+}

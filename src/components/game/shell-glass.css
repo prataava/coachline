@@ -1,0 +1,563 @@
+/* ============================================================
+   COACHLINE — ROMBAK TOTAL (Agen 3, Layar Shell): sistem kaca FM27.
+   Token kaca (nilai dari brief rombak total; --cl-bg/--cl-text tetap
+   milik globals.css, JANGAN didefinisikan ulang di sini):
+   --cl-panel / --cl-accent / --cl-border didefinisikan di bawah ini
+   sebagai alias kaca; kelas .cl-glass* memakai var(--cl-*) supaya
+   konsisten dengan token Agen 1 (fallback = nilai brief bila token
+   belum ada).
+   Anti-slop: tanpa gradien ungu/biru generik, tanpa glowing orb,
+   tanpa emoji — kaca navy gelap + SATU aksen hijau stadion.
+   Landscape-first: semua grid menumpuk rapi di 844x390 / 390x844,
+   tabel menggulir di dalam wadahnya (bukan halaman melebar).
+   ============================================================ */
+:root {
+  --cl-panel: rgba(14, 25, 48, 0.72);
+  --cl-panel-solid: #0e1930;
+  --cl-accent: #22c55e;
+  --cl-accent-soft: rgba(34, 197, 94, 0.14);
+  --cl-border: rgba(255, 255, 255, 0.14);
+  --cl-glass-shadow: 0 10px 32px -12px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* ---- Panel kaca ----
+   Diselaraskan koordinator (gelombang gabung) ke definisi kanonik
+   game-shell.css / kontrak brief: blur 20px, gradient highlight atas,
+   shadow inset + 0 12px 32px. Sebelumnya blur 18px tanpa highlight. */
+.cl-glass,
+.cl-glass-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  color: var(--cl-text, #f1f5f9);
+}
+.cl-glass-card { padding: 14px; }
+.cl-glass-card > :first-child { margin-top: 0; }
+
+/* Panel-panel layar shell yang sudah ada → kaca (tanpa ubah class di TSX).
+   Spesifisitas dinaikkan lewat .cl-game-screen supaya menang atas CSS
+   per-layar, tapi tetap di bawah aturan inline. */
+.cl-game-screen .cl-career-panel,
+.cl-game-screen .cl-myclub-panel,
+.cl-game-screen .cl-pc-card,
+.cl-game-screen .qp-panel,
+.cl-game-screen .cl-challenge-panel,
+.cl-game-screen .cl-dr-panel,
+.cl-game-screen .cl-training-panel,
+.cl-game-screen .wt-detail,
+.cl-game-screen .cl-online-card,
+.cl-game-screen .cl-career-inbox-item,
+.cl-game-screen .cl-portal-msg {
+  background: var(--cl-panel, rgba(14, 25, 48, 0.72));
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 14px;
+  box-shadow: var(--cl-glass-shadow);
+}
+
+/* ---- Bar atas layar (crest + judul + pil tanggal + aksi) ---- */
+.cl-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  flex-wrap: wrap;
+}
+/* Wave 2c — scoreboard laga coach: .cl-topbar display:flex ROW membuat
+   baris skor + meta <p> duduk BERDAMPINGAN (baris cuma ~430px, nama
+   "Liverpool" terpotong 2 baris; saat Jeda tombol melebar -> meta wrap ke
+   baris 2 -> tinggi +36px -> lapangan turun 36px). Varian ini menumpuk
+   baris di atas meta (kolom, stretch) supaya tinggi stabil dan baris
+   dapat lebar penuh. Spesifisitas 0,2,0 mengalahkan .cl-topbar (0,1,0). */
+.cl-topbar.cl-scoreboard-stack {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+.cl-topbar .cl-topbar-title {
+  min-width: 0;
+  flex: 1;
+}
+.cl-topbar .cl-topbar-title h1,
+.cl-topbar .cl-topbar-title h2 {
+  margin: 0;
+  font-size: clamp(17px, 2.4vw, 22px);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.cl-topbar .cl-topbar-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--cl-text-2, #8fa3c0);
+}
+.cl-topbar .cl-date-pill {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cl-text, #f1f5f9);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 999px;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+
+/* ---- Label seksi kecil caps (hierarki FM27, lebih jelas) ---- */
+.cl-section-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em; /* diselaraskan koordinator ke kontrak brief (dulu 0.12em) */
+  text-transform: uppercase;
+  color: var(--cl-text-2, #8fa3c0);
+}
+.cl-section-label::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--cl-accent, #22c55e);
+}
+/* Heading panel lama (.cl2-panel-head h2) → label seksi yang sama. */
+.cl-game-screen .cl2-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.cl-game-screen .cl2-panel-head h2 {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #8fa3c0);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Tabel padat (header hijau, zebra, angka tabular) ---- */
+.cl-dense-table,
+.cl-game-screen table.cl2-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.cl-dense-table thead th,
+.cl-game-screen table.cl2-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #bbf7d0;
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+  border-bottom: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  padding: 7px 8px;
+  white-space: nowrap;
+}
+.cl-dense-table thead th.num,
+.cl-dense-table td.num,
+.cl-game-screen table.cl2-table thead th.num,
+.cl-game-screen table.cl2-table td.num { text-align: right; }
+.cl-dense-table tbody td,
+.cl-game-screen table.cl2-table tbody td {
+  padding: 7px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: middle;
+}
+.cl-dense-table tbody tr:nth-child(even),
+.cl-game-screen table.cl2-table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.025);
+}
+.cl-dense-table tbody tr:hover,
+.cl-game-screen table.cl2-table tbody tr:hover {
+  background: rgba(34, 197, 94, 0.07);
+}
+.cl-dense-table tbody tr.cl-row-own,
+.cl-game-screen table.cl2-table tbody tr.cl2-row-own {
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+}
+.cl-dense-table tbody tr.cl-row-selected,
+.cl-game-screen table.cl2-table tbody tr.cl-row-selected {
+  background: rgba(34, 197, 94, 0.18);
+  outline: 1px solid rgba(34, 197, 94, 0.45);
+  outline-offset: -1px;
+}
+/* Wadah gulir tabel: tabel panjang menggulir di dalam, halaman tidak melebar. */
+.cl-table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 62vh;
+  border-radius: 10px;
+  scrollbar-width: thin;
+}
+.cl-table-scroll .cl-dense-table { min-width: 560px; }
+
+/* Pil rating (OVR) ala FM27 — hijau, bukan biru mentah. */
+.cl-rating-pill {
+  display: inline-block;
+  min-width: 34px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #052e16;
+  background: var(--cl-accent, #22c55e);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.cl-rating-pill--mid { background: #86efac; }
+.cl-rating-pill--low { background: rgba(255, 255, 255, 0.16); color: var(--cl-text, #f1f5f9); }
+
+/* ---- Strip tab bawah / tab sekunder ---- */
+.cl-tabstrip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.cl-tabstrip::-webkit-scrollbar { display: none; }
+.cl-tabstrip > * { flex: none; }
+
+/* ---- Pil filter (posisi / rating) ---- */
+.cl-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.cl-pill {
+  appearance: none;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--cl-text, #f1f5f9);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cl-pill:hover { border-color: rgba(255, 255, 255, 0.32); }
+.cl-pill[aria-pressed="true"],
+.cl-pill[data-active="true"] {
+  background: var(--cl-accent, #22c55e);
+  border-color: var(--cl-accent, #22c55e);
+  color: #052e16;
+}
+
+/* ---- Grid 3 kolom Beranda Klub ala FM27 ---- */
+.cl-shell-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.cl-shell-grid > .cl-portal-col { min-width: 0; }
+/* Kolom ke-4 lama (Lawan + Data Hub + Anggaran + Training + Ruang Ganti)
+   menjadi baris bawah selebar grid, panelnya tersusun 3 kolom. */
+.cl-game-screen .cl-portal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cl-game-screen .cl-portal-grid > .cl-portal-col:nth-child(4) {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+/* ---- Baris KPI / stat kecil ---- */
+.cl-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+}
+.cl-kpi {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.04);
+}
+.cl-kpi .cl-kpi-value {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.cl-kpi .cl-kpi-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #8fa3c0);
+  margin-top: 2px;
+}
+
+/* ---- Kartu "belum tersedia" yang JUJUR (bukan tombol dekoratif) ---- */
+.cl-unavailable {
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 12px 14px;
+}
+.cl-unavailable .cl-unavailable-tag {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 999px;
+  padding: 3px 8px;
+  margin-bottom: 6px;
+}
+.cl-unavailable p { margin: 4px 0 0; font-size: 13px; color: var(--cl-text-2, #8fa3c0); }
+
+/* ---- Layout taktik: lapangan + daftar pemain (flex, tanpa tinggi tetap) ---- */
+.cl-tactic-layout {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  min-width: 0;
+}
+.cl-tactic-pitch {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cl-pitch-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 105 / 68;
+  min-height: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background:
+    linear-gradient(rgba(5, 12, 8, 0.25), rgba(5, 12, 8, 0.25)),
+    repeating-linear-gradient(
+      90deg,
+      #14532d 0 52px,
+      #166534 52px 104px
+    );
+}
+.cl-pitch-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  z-index: 2;
+}
+.cl-pitch-dot .cl-pitch-dot-ball {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #052e16;
+  background: var(--cl-accent, #22c55e);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+.cl-pitch-dot .cl-pitch-dot-name {
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.cl-tactic-side {
+  flex: 0 0 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cl-tactic-xi {
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+}
+.cl-tactic-xi-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: 8px;
+}
+.cl-tactic-xi-row:nth-child(even) { background: rgba(255, 255, 255, 0.025); }
+.cl-tactic-xi-row .cl-pos {
+  flex: none;
+  width: 34px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--cl-accent, #22c55e);
+}
+.cl-tactic-xi-row .cl-xi-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Baris label-kiri + nilai-kanan (pengaturan / profil / taktik). */
+.cl-kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+  min-width: 0;
+}
+.cl-kv:last-child { border-bottom: 0; }
+.cl-kv dt { color: var(--cl-text-2, #8fa3c0); flex: none; }
+.cl-kv dd { margin: 0; font-weight: 700; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+
+/* Polygon atribut (SVG responsif, tanpa tinggi tetap). */
+.cl-polygon-wrap {
+  width: 100%;
+  max-width: 240px;
+  margin: 0 auto;
+}
+.cl-polygon-wrap svg { width: 100%; height: auto; display: block; }
+
+/* ---- Responsif: HP landscape 844x390 & portrait 390x844 ---- */
+@media (max-width: 1180px) {
+  .cl-game-screen .cl-portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cl-game-screen .cl-portal-grid > .cl-portal-col:nth-child(4) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cl-shell-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cl-tactic-side { flex-basis: 260px; }
+}
+@media (max-width: 900px) {
+  /* Taktik menumpuk: lapangan di atas, daftar di bawah — tanpa zoom. */
+  .cl-tactic-layout { flex-direction: column; }
+  .cl-tactic-side { flex: 1 1 auto; }
+  .cl-pitch-wrap { aspect-ratio: 105 / 68; }
+}
+@media (max-width: 700px) {
+  .cl-game-screen .cl-portal-grid { grid-template-columns: minmax(0, 1fr); }
+  .cl-game-screen .cl-portal-grid > .cl-portal-col:nth-child(4) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cl-shell-grid { grid-template-columns: minmax(0, 1fr); }
+  .cl-table-scroll { max-height: none; }
+  .cl-glass-card { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-glass, .cl-glass-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ============================================================
+   Restyle layar shell lain ke struktur kaca FM27 (tanpa ubah TSX
+   mereka — kelas wadah yang sudah ada dipetakan ke kaca di sini).
+   Bar atas → kaca + judul rapat; panel → kaca; tabel → padat hijau.
+   ============================================================ */
+.cl-game-screen .cl-modes-header,
+.cl-game-screen .cl-settings-shell,
+.cl-game-screen .cl-myclub-shell,
+.cl-game-screen .cl-pc-shell,
+.cl-game-screen .cl-challenge-inner,
+.cl-game-screen .cl-dr-shell,
+.cl-game-screen .qp-wrap,
+.cl-game-screen .wt-wrap {
+  min-width: 0;
+}
+.cl-game-screen .cl-modes-header,
+.cl-game-screen .cl-myclub-titlebar,
+.cl-game-screen .cl-pc-topbar,
+.cl-game-screen .qp-head,
+.cl-game-screen .wt-head {
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: var(--cl-panel, rgba(14, 25, 48, 0.72));
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: var(--cl-glass-shadow);
+}
+.cl-game-screen .cl-settings-shell,
+.cl-game-screen .cl-myclub-panel,
+.cl-game-screen .cl-pc-card,
+.cl-game-screen .qp-panel,
+.cl-game-screen .wt-detail,
+.cl-game-screen .cl-challenge-panel,
+.cl-game-screen .cl-dr-panel,
+.cl-game-screen .cl-training-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Judul layar: label caps kecil + angka tabular, tanpa gradien. */
+.cl-game-screen .cl-modes-eyebrow,
+.cl-game-screen .cl-settings-eyebrow,
+.cl-game-screen .cl-dr-eyebrow,
+.cl-game-screen .qp-eyebrow,
+.cl-game-screen .wt-eyebrow,
+.cl-game-screen .cl-challenge-eyebrow,
+.cl-game-screen .cl-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #8fa3c0);
+}
+/* Layout Watch + Quick Play: menumpuk di HP, tanpa overflow horizontal. */
+.cl-game-screen .wt-layout,
+.cl-game-screen .qp-steps {
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .cl-game-screen .wt-layout { grid-template-columns: minmax(0, 1fr); }
+  .cl-game-screen .cl-training-landscape { grid-template-columns: minmax(0, 1fr); }
+  .cl-game-screen .cl-inbox-layout { grid-template-columns: minmax(0, 1fr); }
+  .cl-game-screen .cl-wizard-step { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .cl-game-screen .cl-myclub-titlebar,
+  .cl-game-screen .cl-pc-topbar { flex-wrap: wrap; }
+  .cl-game-screen .qp-wrap,
+  .cl-game-screen .wt-wrap { overflow-x: hidden; }
+}

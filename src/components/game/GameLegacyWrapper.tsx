@@ -43,7 +43,7 @@ export default function GameLegacyWrapper({
           collapsed={collapsed}
           onToggleCollapse={toggle}
         />
-        <div className="cl-legacy-content">
+        <div className="cl-legacy-content cl-anim-enter">
           <p
             style={{
               padding: "6px 16px 0",

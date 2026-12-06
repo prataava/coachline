@@ -55,8 +55,9 @@ const MatchdayOverlay = dynamic(
 import { CAMERA_MODES } from "@/components/matchday/StadiumScene";
 import type { CameraMode } from "@/components/matchday/StadiumScene";
 import MatchdayStatsPanel from "@/components/matchday/MatchdayStatsPanel";
+import LiveMatchDay from "@/components/matchday/LiveMatchDay";
+import { CL_GLASS_CARD, glassCardStyle } from "@/components/matchday/glass";
 import ShootoutPanel from "@/components/matchday/ShootoutPanel";
-import { MatchHud } from "@/components/matchday/MatchHud";
 import { ConfirmDialog, GameSelect } from "@/components/game/ui-kit";
 import { clubColours } from "@/lib/game/club-colours";
 import {
@@ -1075,7 +1076,12 @@ export default function MatchPage() {
               awayName={config.away.name}
               numbers={numbers}
             />
-            <div className="mt-4 rounded-2xl border border-night-600 bg-night-800 p-4">
+            {/* R4 (gelombang 2): kartu prematch kini kaca (sebelumnya
+                panel solid tanpa elemen kaca sama sekali — glassEls=0). */}
+            <div
+              className={`mt-4 ${CL_GLASS_CARD} rounded-2xl p-4`}
+              style={glassCardStyle}
+            >
               <h2 className="font-bold">
                 Starting XI — {config.home.name} · {config.home.formation}
               </h2>
@@ -1107,7 +1113,10 @@ export default function MatchPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-night-600 bg-night-800 p-4">
+          <div
+            className={`${CL_GLASS_CARD} rounded-2xl p-4`}
+            style={glassCardStyle}
+          >
             <h2 className="font-bold">Team Talk — Pra-pertandingan</h2>
             <p className="mt-1 text-sm text-zinc-400">
               Pilih satu pesan sebelum pemain keluar dari terowongan.
@@ -1155,38 +1164,21 @@ export default function MatchPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1560px] px-4 py-4">
-      {/* HUD siaran: crest + nama, skor besar, jam + fase */}
-      <MatchHud
-        homeName={config.home.name}
-        awayName={config.away.name}
-        score={score}
-        clock={clock}
-        phaseLabel={`${PHASE_LABELS[phase] ?? phase}${isFinished && resultSaved ? " · Hasil tersimpan" : ""}`}
-        meta={joinWithSeparator(
-          " · ",
-          config.stadium,
-          weatherLabel(config.weather),
-          difficultyLabel(config.difficulty),
-          formatDurationMinutes(config.durationMinutes),
-          "Coach Mode",
-        )}
-        scoreTestId="match-score"
-        clockTestId="match-clock"
-      >
-        {opponent && (
-          <p
-            className="mt-1 text-center text-xs text-zinc-500"
-            data-testid="opponent-philosophy"
-          >
-            Lawan: {opponent.philosophy.name} (
-            {opponent.source === "riset" ? "riset" : "estimasi game"})
-            {opponent.fallback
-              ? " · klub belum dipetakan — filosofi diperkirakan dari reputasi"
-              : ""}
-          </p>
-        )}
-      </MatchHud>
+    <main className="mx-auto w-full max-w-[1560px] px-4 py-2">
+      {/* Filosofi lawan (dulu anak MatchHud — scoreboard kini di dalam
+          LiveMatchDay di bawah; baris ini tetap di atas layar laga). */}
+      {opponent && (
+        <p
+          className="text-center text-xs text-zinc-500"
+          data-testid="opponent-philosophy"
+        >
+          Lawan: {opponent.philosophy.name} (
+          {opponent.source === "riset" ? "riset" : "estimasi game"})
+          {opponent.fallback
+            ? " · klub belum dipetakan — filosofi diperkirakan dari reputasi"
+            : ""}
+        </p>
+      )}
 
       {/* Reaksi team talk jeda babak (efek perintah yang dikirim). */}
       {talkReaction && (
@@ -1247,11 +1239,40 @@ export default function MatchPage() {
         </div>
       )}
 
-      {/* Lapangan full-width + panel statistik live di samping (bentuk FM) */}
+      {/* Layar laga live kaca (Rombak Total, Agen 2): lapangan 2D muat
+          penuh + scoreboard kaca + strip statistik live + pergantian +
+          pengalih kamera + jeda/lanjutkan. Panel pelatih + statistik
+          detail tetap di kolom samping (aside di bawah). */}
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_370px]">
         <div className="min-w-0">
-          <div className="relative">
-            {view === "3d" ? (
+          <LiveMatchDay
+            state={liveState}
+            homeName={config.home.name}
+            awayName={config.away.name}
+            score={score}
+            clock={clock}
+            phaseLabel={`${PHASE_LABELS[phase] ?? phase}${isFinished && resultSaved ? " · Hasil tersimpan" : ""}`}
+            meta={joinWithSeparator(
+              " · ",
+              config.stadium,
+              weatherLabel(config.weather),
+              difficultyLabel(config.difficulty),
+              formatDurationMinutes(config.durationMinutes),
+              "Coach Mode",
+            )}
+            prematchDots={prematchDots}
+            numbers={numbers}
+            xiPlayers={xiPlayers}
+            benchPlayers={benchPlayers}
+            subsUsed={subsUsed}
+            maxSubs={MAX_SUBS}
+            paused={paused || replayPaused}
+            autoPaused={replayPaused}
+            disabled={!engine || isFinished}
+            onTogglePause={() => setPaused((p) => !p)}
+            view={view}
+            onViewChange={handleViewChange}
+            pitch3d={
               <MatchdayScene
                 state={liveState}
                 stadiumName={config.stadium}
@@ -1263,51 +1284,39 @@ export default function MatchPage() {
                 cameraMode={cameraMode}
                 onError={handle3dError}
               />
-            ) : (
-              <PitchCanvas
+            }
+            pitchOverlay={
+              <MatchdayOverlay
+                asPitchOverlay
                 state={liveState}
-                prematch={liveState ? undefined : prematchDots}
                 homeName={config.home.name}
                 awayName={config.away.name}
-                numbers={numbers}
+                homeColor={clubColours(config.home.name).primary}
+                awayColor={clubColours(config.away.name).primary}
+                homeLineup={xiPlayers.map((p) => p.name)}
+                awayLineup={awayLineupNames}
+                replayHistory={replayHistoryRef.current}
+                // Jeda jam laga selama replay gol terbuka (Batch 12).
+                onReplayOpenChange={setReplayPaused}
               />
-            )}
-            <MatchdayOverlay
-              asPitchOverlay
-              state={liveState}
-              homeName={config.home.name}
-              awayName={config.away.name}
-              homeColor={clubColours(config.home.name).primary}
-              awayColor={clubColours(config.away.name).primary}
-              homeLineup={xiPlayers.map((p) => p.name)}
-              awayLineup={awayLineupNames}
-              replayHistory={replayHistoryRef.current}
-              // Jeda jam laga selama replay gol terbuka (Batch 12).
-              onReplayOpenChange={setReplayPaused}
-            />
-          </div>
+            }
+            belowPitch={
+              /* Adu penalti (Batch B4): panel dalam alur normal — di atas
+                 kontrol, tidak pernah menutupi tombol Keluar. */
+              liveState?.phase === "penalties" ? (
+                <ShootoutPanel
+                  state={liveState}
+                  homeName={config.home.name}
+                  awayName={config.away.name}
+                />
+              ) : undefined
+            }
+            onSubstitute={handleSubstitute}
+          />
 
-          {/* Adu penalti (Batch B4): panel dalam alur normal — di atas
-              kontrol, tidak pernah menutupi tombol Keluar. */}
-          {liveState?.phase === "penalties" && (
-            <ShootoutPanel
-              state={liveState}
-              homeName={config.home.name}
-              awayName={config.away.name}
-            />
-          )}
-
-          {/* Kontrol */}
+          {/* Kontrol lanjutan — jeda + pengalih tampilan sudah ada di
+              LiveMatchDay di atas (tidak diduplikasi di sini). */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPaused((p) => !p)}
-              disabled={!engine || isFinished}
-              title={replayPaused ? "Dijeda otomatis — replay gol sedang terbuka" : undefined}
-              className="rounded-xl bg-night-700 px-5 py-2.5 text-sm font-semibold disabled:opacity-40"
-            >
-              {paused || replayPaused ? "▶ Lanjutkan" : "⏸ Pause"}
-            </button>
             <div
               className="flex rounded-xl border border-night-600"
               role="group"
@@ -1331,34 +1340,6 @@ export default function MatchPage() {
             <span className="text-xs text-zinc-500">
               1x = 10 detik pertandingan per detik nyata
             </span>
-            <div
-              className="flex rounded-xl border border-night-600"
-              role="group"
-              aria-label="Tampilan pertandingan"
-            >
-              <button
-                type="button"
-                onClick={() => handleViewChange("2d")}
-                aria-pressed={view === "2d"}
-                data-testid="view-2d"
-                className={`px-4 py-2.5 text-sm font-semibold first:rounded-l-xl disabled:opacity-40 ${
-                  view === "2d" ? "bg-pitch-600 text-white" : "bg-night-800"
-                }`}
-              >
-                2D
-              </button>
-              <button
-                type="button"
-                onClick={() => handleViewChange("3d")}
-                aria-pressed={view === "3d"}
-                data-testid="view-3d"
-                className={`px-4 py-2.5 text-sm font-semibold last:rounded-r-xl disabled:opacity-40 ${
-                  view === "3d" ? "bg-pitch-600 text-white" : "bg-night-800"
-                }`}
-              >
-                3D Stadion
-              </button>
-            </div>
             {view === "3d" && (
               <div className="w-48">
                 <GameSelect

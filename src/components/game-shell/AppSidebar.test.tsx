@@ -274,3 +274,138 @@ describe("useSidebarCollapsed", () => {
     expect(btn.getAttribute("data-collapsed")).toBe("true");
   });
 });
+
+describe("AppSidebar pemicu seksi + panel slide-over (ROMBAK TOTAL)", () => {
+  function clickEl(el: Element | null | undefined) {
+    expect(el).not.toBeNull();
+    act(() => {
+      (el as HTMLElement).click();
+    });
+  }
+
+  it("mode terbentang: 4 pemicu seksi, klik menciutkan seksi Mode (8 item hilang)", () => {
+    render(<AppSidebar current="menu" onNavigate={() => undefined} />);
+    const triggers = container.querySelectorAll(
+      '[data-testid^="sidebar-section-"]',
+    );
+    expect(triggers.length).toBe(4);
+    expect(
+      container.querySelectorAll('[data-testid^="sidebar-nav-"]').length,
+    ).toBe(16);
+    clickEl(container.querySelector('[data-testid="sidebar-section-mode"]'));
+    expect(
+      container.querySelectorAll('[data-testid^="sidebar-nav-"]').length,
+    ).toBe(8);
+    expect(
+      container.querySelector('[data-testid="sidebar-nav-online"]'),
+    ).toBeNull();
+    // Klik lagi = bentang kembali.
+    clickEl(container.querySelector('[data-testid="sidebar-section-mode"]'));
+    expect(
+      container.querySelectorAll('[data-testid^="sidebar-nav-"]').length,
+    ).toBe(16);
+  });
+
+  it("mode rel (collapsed): data-rail=true, pemicu membuka flyout seksi", () => {
+    render(
+      <AppSidebar
+        current="menu"
+        onNavigate={() => undefined}
+        collapsed
+        onToggleCollapse={() => undefined}
+      />,
+    );
+    const aside = container.querySelector('[data-testid="app-sidebar"]');
+    expect(aside?.getAttribute("data-rail")).toBe("true");
+    expect(container.querySelector('[data-testid="sidebar-flyout"]')).toBeNull();
+    clickEl(container.querySelector('[data-testid="sidebar-section-mode"]'));
+    const flyout = container.querySelector('[data-testid="sidebar-flyout"]');
+    expect(flyout).not.toBeNull();
+    expect(flyout?.getAttribute("aria-label")).toBe("Menu Mode");
+    expect(
+      flyout?.querySelectorAll('[data-testid^="sidebar-flyout-"]').length,
+    ).toBe(8);
+    // 16 item nav utama tetap ada di DOM (disembunyikan CSS saja).
+    expect(
+      container.querySelectorAll('[data-testid^="sidebar-nav-"]').length,
+    ).toBe(16);
+  });
+
+  it("klik item flyout memanggil onNavigate dan menutup flyout", () => {
+    const onNavigate = vi.fn();
+    render(
+      <AppSidebar
+        current="menu"
+        onNavigate={onNavigate}
+        collapsed
+        onToggleCollapse={() => undefined}
+      />,
+    );
+    clickEl(container.querySelector('[data-testid="sidebar-section-mode"]'));
+    clickEl(container.querySelector('[data-testid="sidebar-flyout-online"]'));
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith("online");
+    expect(container.querySelector('[data-testid="sidebar-flyout"]')).toBeNull();
+  });
+
+  it("klik pemicu yang sama menutup flyout", () => {
+    render(
+      <AppSidebar
+        current="menu"
+        onNavigate={() => undefined}
+        collapsed
+        onToggleCollapse={() => undefined}
+      />,
+    );
+    clickEl(container.querySelector('[data-testid="sidebar-section-sistem"]'));
+    expect(container.querySelector('[data-testid="sidebar-flyout"]')).not.toBeNull();
+    clickEl(container.querySelector('[data-testid="sidebar-section-sistem"]'));
+    expect(container.querySelector('[data-testid="sidebar-flyout"]')).toBeNull();
+  });
+});
+
+describe("AppSidebar indikator scroll nav (ROMBAK TOTAL, D9)", () => {
+  it("tanpa overflow tidak ada strip; meluber -> strip muncul; sudah di bawah -> strip hilang", () => {
+    render(<AppSidebar current="menu" onNavigate={() => undefined} />);
+    const nav = container.querySelector(
+      '[data-testid="app-sidebar-nav"]',
+    ) as HTMLElement;
+    expect(nav).not.toBeNull();
+    // jsdom: scrollHeight/clientHeight 0 -> tidak ada overflow.
+    expect(
+      container.querySelector('[data-testid="sidebar-scroll-hint"]'),
+    ).toBeNull();
+    // Simulasikan nav meluber (konten 1000px di viewport nav 300px).
+    Object.defineProperty(nav, "scrollHeight", {
+      value: 1000,
+      configurable: true,
+    });
+    Object.defineProperty(nav, "clientHeight", {
+      value: 300,
+      configurable: true,
+    });
+    Object.defineProperty(nav, "scrollTop", {
+      value: 0,
+      configurable: true,
+    });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    const hint = container.querySelector(
+      '[data-testid="sidebar-scroll-hint"]',
+    );
+    expect(hint).not.toBeNull();
+    expect(hint?.textContent).toContain("Gulir untuk lebih");
+    // Gulir sampai bawah -> strip hilang.
+    Object.defineProperty(nav, "scrollTop", {
+      value: 700,
+      configurable: true,
+    });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(
+      container.querySelector('[data-testid="sidebar-scroll-hint"]'),
+    ).toBeNull();
+  });
+});

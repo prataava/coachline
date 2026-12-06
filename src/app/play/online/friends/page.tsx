@@ -1,9 +1,10 @@
 import Link from "next/link";
+import "@/components/coach/legacy-glass.css";
 import { ServerNotice, SoonBadge } from "../_shared";
 
 export default function OnlineFriendsPage() {
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10">
+    <main className="cl-legacy-page mx-auto max-w-6xl px-4 py-10">
       <header className="mb-6">
         <p className="text-sm font-semibold tracking-widest text-pitch-400">
           ONLINE — TEMAN
@@ -18,7 +19,7 @@ export default function OnlineFriendsPage() {
 
       <ServerNotice />
 
-      <section className="mt-6 rounded-xl border border-zinc-800 bg-night-800 p-5">
+      <section className="mt-6 cl-glass-card-muted">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-bold">Temanmu</h2>
           <SoonBadge />

@@ -12,6 +12,7 @@
 // (pengguna datang dari hub); bila rute dibuka langsung lewat URL,
 // ia mendarat di main menu dan Continue mengembalikan ke hub.
 import type { Metadata } from "next";
+import "@/components/coach/legacy-glass.css";
 import Link from "next/link";
 import DressingRoomScreen from "@/components/game/dressing-room/DressingRoomScreen";
 import PhotoBackdrop from "@/components/game/PhotoBackdrop";
@@ -33,8 +34,8 @@ export default function GameDressingRoomPage() {
           alignItems: "center",
           gap: 12,
           padding: "10px 16px",
-          background: "#0a120d",
-          borderBottom: "1px solid #1d2b22",
+          background: "var(--cl-panel-strong, rgba(14, 25, 48, 0.88))",
+          borderBottom: "1px solid var(--cl-border, rgba(255, 255, 255, 0.14))",
           position: "sticky",
           top: 0,
           zIndex: 40,
@@ -48,7 +49,7 @@ export default function GameDressingRoomPage() {
         >
           ← Kembali
         </Link>
-        <span style={{ fontSize: 12, color: "#9db3a4" }}>
+        <span style={{ fontSize: 12, color: "var(--cl-text-2, #8fa3c0)" }}>
           Ruang Ganti — kembali ke hub karier bila kamu datang dari sana
         </span>
       </div>

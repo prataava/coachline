@@ -1,0 +1,398 @@
+/* ============================================================
+   COACHLINE — Gaya Skuad & Database Pemain (ROMBAK TOTAL, Agen S).
+   Dipakai /squad dan /players. Token kaca + kelas bersama
+   (.cl-glass, .cl-dense-table, .cl-tabstrip, .cl-section-label)
+   berasal dari kontrak brief — file ini TIDAK mendefinisikan
+   ulang token, hanya gaya lokal layar skuad/pemain.
+
+   ANTI-SLOP: tanpa gradien ungu/biru generik, tanpa glowing orb,
+   tanpa ikon emoji. Kaca = navy translusen + blur + border 1px
+   + aksen hijau stadion #22c55e (var --cl-*).
+
+   Perbaikan D6 (wajib): nama pemain TIDAK BOLEH terpotong dan
+   kartu TIDAK BOLEH meluber di 390×844 / 844×390 / 1280×800.
+   Akar masalah (audit BEFORE): grid kartu /players memakai kolom
+   implisit `auto` (max-content) sehingga baris "Sumber:" yang
+   panjang meregangkan kartu 45px melewati viewport; nama h3
+   memakai `truncate` (satu baris + elipsis). Perbaikan di sini:
+   kolom eksplisit minmax(0,1fr) + min-width:0 di semua item grid
+   + nama dibungkus maksimal 2 baris (line-clamp) + semua teks
+   panjang boleh patah kata (overflow-wrap:anywhere).
+   ============================================================ */
+
+/* ---- Cangkang halaman skuad: semua turunan min-width:0 ---- */
+.cl-squad-page {
+  min-width: 0;
+  overflow-x: clip;
+}
+.cl-squad-page .cl-glass {
+  min-width: 0;
+}
+
+/* ---- Header kaca ala konsep: judul + cari/filter + anggaran ---- */
+.cl-squad-header {
+  padding: 16px 18px;
+}
+.cl-squad-header .cl-squad-headrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.cl-squad-header .cl-squad-titleblock {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.cl-squad-header .cl-squad-titleblock > div {
+  min-width: 0;
+}
+.cl-squad-header h1 {
+  overflow-wrap: anywhere;
+}
+.cl-squad-header .cl-squad-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Baris cari + filter di dalam header (konsep: Cari Pemain, Filter). */
+.cl-squad-headfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 14px;
+  min-width: 0;
+}
+.cl-squad-headfilters .b2-search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.cl-squad-headfilters .gk-select {
+  flex: 0 1 200px;
+  min-width: 0;
+}
+
+/* Pil anggaran sisa (konsep, kanan atas): nilai ASLI dari karier
+   game aktif (transferBudget). Bila tidak ada karier game, "—". */
+.cl-squad-budget {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+  border-radius: 12px;
+  padding: 8px 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cl-squad-budget .cl-squad-budget-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #8fa3c0);
+}
+.cl-squad-budget .cl-squad-budget-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--cl-accent, #22c55e);
+}
+
+/* ---- Bilah ringkasan bawah ala konsep: rata-rata + aksi ---- */
+.cl-squad-footerbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 16px;
+  padding: 14px 18px;
+}
+.cl-squad-footerbar .cl-squad-stat {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl-squad-footerbar .cl-squad-stat .cl-squad-stat-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #8fa3c0);
+}
+.cl-squad-footerbar .cl-squad-stat .cl-squad-stat-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--cl-text, #f1f5f9);
+}
+.cl-squad-footerbar .cl-squad-stat .cl-squad-stat-value .cl-squad-stat-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cl-text-2, #8fa3c0);
+}
+.cl-squad-footerbar .cl-squad-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+/* ---- Badge angka kecil di tabstrip ---- */
+.cl-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.cl-tabstrip > [data-active="true"] .cl-tab-badge,
+.cl-tabstrip > [aria-selected="true"] .cl-tab-badge,
+.cl-tabstrip > .cl-tabstrip-active .cl-tab-badge {
+  background: rgba(4, 20, 10, 0.22);
+}
+
+/* ---- Tabel skuad kaca: sel pemain cukup lebar, nama membungkus ---- */
+.cl-squad-table-scroll {
+  overflow-x: auto;
+  min-width: 0;
+  border-radius: 12px;
+}
+.cl-squad-table-scroll .cl-dense-table {
+  min-width: 760px;
+}
+.cl-squad-table-scroll .cl-dense-table td {
+  vertical-align: middle;
+}
+.cl-squad-table-scroll .cl-dense-table td,
+.cl-squad-table-scroll .cl-dense-table th {
+  white-space: nowrap;
+}
+/* Sel pemain + sel aksi boleh membungkus — nama TIDAK BOLEH terpotong. */
+.cl-squad-table-scroll .cl-dense-table td.cl-squad-cell-player,
+.cl-squad-table-scroll .cl-dense-table td.cl-squad-cell-actions {
+  white-space: normal;
+}
+.cl-squad-table-scroll .cl-dense-table td.cl-squad-cell-player {
+  min-width: 210px;
+}
+.cl-squad-table-scroll .cl-dense-table td.cl-squad-cell-player .cl-squad-playername {
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.cl-squad-table-scroll .cl-dense-table td.cl-squad-cell-player .cl-squad-playersub {
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.cl-squad-table-scroll .cl-dense-table td.cl-squad-cell-actions .cl-squad-actionrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.cl-squad-table-scroll .cl-dense-table tbody tr[data-selected="true"] td {
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+}
+.cl-squad-table-scroll .cl-dense-table tbody tr {
+  cursor: pointer;
+}
+
+/* ---- Kedalaman (Squad Depth): kelompok per posisi ---- */
+.cl-depth-group {
+  min-width: 0;
+}
+.cl-depth-group + .cl-depth-group {
+  margin-top: 12px;
+}
+.cl-depth-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--cl-text, #f1f5f9);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cl-depth-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.cl-depth-row[data-selected="true"] {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+}
+.cl-depth-rank {
+  flex: 0 0 auto;
+  width: 26px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--cl-text-2, #8fa3c0);
+}
+.cl-depth-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.cl-depth-name .cl-depth-sub {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--cl-text-2, #8fa3c0);
+  overflow-wrap: anywhere;
+}
+.cl-depth-status {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.cl-depth-status[data-kind="starter"] {
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+  color: var(--cl-accent, #22c55e);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+}
+.cl-depth-status[data-kind="bench"] {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--cl-text-2, #8fa3c0);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+}
+.cl-depth-status[data-kind="unused"] {
+  background: transparent;
+  color: var(--cl-text-2, #8fa3c0);
+  border: 1px dashed var(--cl-border, rgba(255, 255, 255, 0.14));
+}
+.cl-depth-fit {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--cl-text-2, #8fa3c0);
+  white-space: nowrap;
+}
+
+/* ---- Nama di slot lapangan: bungkus 2 baris, jangan elipsis ---- */
+.cl-squad-page .b2-pitch-slot .b2-slot-name {
+  white-space: normal;
+  overflow: hidden;
+  text-overflow: clip;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.cl-squad-page .b2-pitch-slot .b2-slot-detail {
+  overflow-wrap: anywhere;
+}
+
+/* ============================================================
+   D6 — Database Pemain: perbaikan kartu meluber + nama terpotong.
+   Grid memakai kolom eksplisit minmax(0,1fr) di semua ukuran
+   (kelas Tailwind grid-cols-1/md:grid-cols-2/xl:grid-cols-3 di
+   JSX sudah begitu; aturan di bawah mengunci min-width:0 pada
+   tiap item supaya min-content tidak meregangkan kolom).
+   ============================================================ */
+.cl-players-grid {
+  min-width: 0;
+  width: 100%;
+}
+.cl-players-grid > * {
+  min-width: 0;
+}
+.cl-players-grid > article {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+/* Nama pemain: maksimal 2 baris, patah kata bila perlu — TIDAK
+   lagi satu baris + elipsis. Menimpa `.truncate` PlayerCard. */
+.cl-players-grid article h3 {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+/* Nama klub: sama — 2 baris, bukan elipsis satu baris. */
+.cl-players-grid article p.truncate {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* Baris "Sumber:" — teks panjang harus bisa patah; item flex
+   tidak boleh memaksa min-content selebar teks penuh. */
+.cl-players-grid article span.leading-snug {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl-players-grid article .flex {
+  min-width: 0;
+}
+
+/* ---- Responsif sempit: header & footer menumpuk rapi ---- */
+@media (max-width: 640px) {
+  .cl-squad-header {
+    padding: 14px;
+  }
+  .cl-squad-header .cl-squad-actions {
+    width: 100%;
+  }
+  .cl-squad-header .cl-squad-actions > * {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
+  }
+  .cl-squad-footerbar {
+    padding: 12px 14px;
+    gap: 10px 16px;
+  }
+  .cl-squad-footerbar .cl-squad-footer-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+  .cl-squad-footerbar .cl-squad-footer-actions > * {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
+  }
+  .cl-depth-fit {
+    display: none;
+  }
+}

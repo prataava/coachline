@@ -1,0 +1,90 @@
+/* ============================================================
+   COACHLINE — Taktik (Rombak Total, Agen TA)
+   Kaca + fit lapangan + motion. HANYA gaya taktik di sini.
+   Token + kelas bersama (.cl-glass, .cl-glass-card, .cl-tabstrip,
+   .cl-section-label) didefinisikan Agen G — file ini TIDAK membuat
+   token sendiri, hanya memakai var(--cl-*) yang sudah ada.
+   Motion fallback memakai nilai persis kontrak brief; bila
+   motion.css Agen A sudah mendarat, definisi itu yang berlaku
+   (nama keyframes di sini berbeda supaya tidak bentrok).
+   ============================================================ */
+
+/* ---- Lapangan: muat penuh tanpa zoom/overflow ----
+   Lebar dibatasi juga oleh tinggi viewport: di landscape pendek
+   (844×390) lebar kolom bisa 380px → tinggi lapangan 246px, padahal
+   ruang vertikal tersisa ~170px setelah header + tab + chip. Rumus
+   ini mengecilkan lebar supaya TINGGI lapangan ikut muat — rasio
+   105:68 tetap terjaga (bukan distorsi). Di 390×844 / 1280×800
+   batas ini tidak mengikat (kolom lebih sempit dari batas). */
+.cl-tactics-pitch-wrap {
+  width: min(100%, calc((100dvh - 216px) * 105 / 68));
+  margin-inline: auto;
+}
+
+/* ---- Token pemain: diameter mengecil di viewport sempit ---- */
+.cl-tactics-token {
+  width: clamp(24px, 4vw, 40px);
+  height: clamp(24px, 4vw, 40px);
+  font-size: 12px;
+}
+.cl-tactics-token-compact {
+  width: clamp(20px, 3.2vw, 28px);
+  height: clamp(20px, 3.2vw, 28px);
+  font-size: 11px;
+}
+
+/* ---- Label nama di lapangan: maks 2 baris, tidak terpotong ----
+   (bukan truncate 1 baris — nama panjang membungkus, bukan hilang). */
+.cl-tactics-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 76px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+/* ---- Daftar pemain kanan: scroll internal, bukan halaman ---- */
+.cl-tactics-roster {
+  max-height: min(52dvh, 430px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+}
+
+/* ---- Motion fallback (nilai persis kontrak brief) ---- */
+.cl-anim-enter {
+  animation: cl-tactics-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cl-press:active {
+  transform: scale(0.97);
+}
+@keyframes cl-tactics-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-anim-enter {
+    animation: none;
+  }
+}
+
+/* ---- Viewport pendek (landscape HP 844×390): rapatkan ---- */
+@media (max-height: 480px) {
+  .cl-tactics-page {
+    padding-top: 0.5rem;
+    padding-bottom: 0.75rem;
+  }
+}

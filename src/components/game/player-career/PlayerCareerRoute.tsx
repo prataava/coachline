@@ -160,7 +160,7 @@ export function GamePlayerCareerRoute() {
 
   if (!checked) {
     return (
-      <main className="cl-pc">
+      <main className="cl-pc cl-anim-enter">
         <div className="cl-pc-shell">
           <p className="cl-pc-muted">Memuat Player Career…</p>
         </div>
@@ -169,7 +169,7 @@ export function GamePlayerCareerRoute() {
   }
 
   return (
-    <main className="cl-pc">
+    <main className="cl-pc cl-anim-enter">
       {error && (
         <div className="cl-pc-shell">
           <div className="cl-pc-error" role="alert">{error}</div>

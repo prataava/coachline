@@ -1,0 +1,187 @@
+/* ROMBAK TOTAL (Agen TR) — gaya Pasar Transfer.
+   Hanya memakai token kaca kontrak (--cl-*) — tidak ada token baru.
+   Animasi hanya transform/opacity (kontrak motion). */
+
+.cl-transfer-grid {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .cl-transfer-grid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
+/* ---------- Toolbar: cari + pil posisi + filter + urutkan ---------- */
+.cl-transfer-toolbar {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--cl-border-soft);
+}
+
+.cl-transfer-search input {
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--cl-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--cl-text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.cl-transfer-search input::placeholder {
+  color: var(--cl-text-2);
+}
+.cl-transfer-search input:focus-visible {
+  outline: 2px solid var(--cl-accent);
+  outline-offset: 1px;
+}
+
+.cl-pos-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cl-pos-pills > button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--cl-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--cl-text-2);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cl-pos-pills > button:hover {
+  color: var(--cl-text);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+.cl-pos-pills > button[data-active="true"] {
+  background: var(--cl-accent);
+  border-color: var(--cl-accent);
+  color: #04140a;
+}
+
+.cl-transfer-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.cl-transfer-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--cl-text-2);
+}
+.cl-transfer-sort select,
+.cl-transfer-advanced select {
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--cl-border);
+  background: var(--cl-panel-solid);
+  color: var(--cl-text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.cl-transfer-advanced {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--cl-border-soft);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.cl-transfer-advanced label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--cl-text-2);
+}
+
+/* ---------- Tabel hasil ---------- */
+.cl-transfer-tablewrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.cl-transfer-tablewrap .cl-dense-table {
+  min-width: 640px;
+}
+
+.cl-pos-chip {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--cl-accent);
+  color: var(--cl-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cl-scout-stars {
+  display: inline-grid;
+  gap: 1px;
+}
+.cl-scout-stars-glyph {
+  color: var(--cl-accent);
+  font-size: 0.95rem;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.cl-scout-stars-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--cl-text-2);
+  white-space: nowrap;
+}
+
+.cl-transfer-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--cl-border-soft);
+  font-size: 0.8rem;
+  color: var(--cl-text-2);
+}
+
+/* ---------- Rail kanan: Daftar Pantau + Anggaran ---------- */
+.cl-watch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  border: 1px solid var(--cl-border-soft);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.cl-watch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cl-text-2);
+}
+.cl-watch-dot[data-priority="Tinggi"] {
+  background: var(--cl-accent);
+}
+.cl-watch-dot[data-priority="Sedang"] {
+  background: #f59e0b;
+}
+
+.cl-transfer-budget {
+  border-color: rgba(34, 197, 94, 0.45);
+}

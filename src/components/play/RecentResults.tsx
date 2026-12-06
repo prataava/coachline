@@ -10,6 +10,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import "@/components/coach/legacy-glass.css";
 import { loadMatchResults } from "@/lib/play/match-store";
 import {
   GAME_CAREER_PREFIX,
@@ -83,12 +84,12 @@ export default function RecentResults() {
 
   return (
     <section className="mt-8">
-      <h2 className="text-lg font-bold">Hasil Terakhir</h2>
+      <h2 className="cl-section-label">Hasil Terakhir</h2>
       <ul className="mt-3 space-y-2">
         {results.map((r) => (
           <li
             key={r.matchId}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-night-700 bg-night-800 px-4 py-3 text-sm"
+            className="cl-glass-card flex flex-wrap items-center justify-between gap-2 text-sm"
           >
             <span>
               <span className="font-bold">{r.homeName}</span> {r.score[0]} –{" "}

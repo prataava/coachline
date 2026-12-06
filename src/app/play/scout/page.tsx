@@ -5,6 +5,7 @@
 // TIDAK mengubah match store — murni analisis pra-pertandingan.
 "use client";
 import "@/components/game/b2/b2.css";
+import "@/components/coach/legacy-glass.css";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -85,9 +86,13 @@ export default function ScoutPage() {
   const canScout = homeId !== "" && awayId !== "" && homeId !== awayId;
 
   return (
-    <main className="b2-wrap">
-      <p className="b2-eyebrow">Play Center · Analisis Lawan</p>
-      <h1 className="b2-title mt-1">Scouting Lawan</h1>
+    <main className="cl-legacy-page b2-wrap">
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="b2-eyebrow">Play Center · Analisis Lawan</p>
+          <h1 className="b2-title mt-1">Scouting Lawan</h1>
+        </div>
+      </header>
       <p className="b2-sub max-w-2xl">
         Pelajari pola permainan lawan sebelum kick-off: filosofi, pemain kunci, kekuatan dan kelemahan dari data skuad asli, plus saran counter-taktik. Filosofi dan pola yang disimpulkan dilabel{" "}
         <span className="font-semibold text-amber-300">Estimasi game</span> — bukan fakta resmi klub.

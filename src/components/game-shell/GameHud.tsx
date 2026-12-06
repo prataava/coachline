@@ -43,6 +43,11 @@ export interface GameHudProps {
   goToMatchNote?: string | null;
   /** Judul layar saat mode brand (rute klasik), mis. "Skuad". */
   screenTitle?: string | null;
+  /** Buka/tutup menu samping (hamburger kiri). Bila tidak diisi,
+   *  tombol hamburger tidak tampil — bar atas tetap berfungsi. */
+  onMenuToggle?: () => void;
+  /** Info klub/layar (ikon "i"). Bila tidak diisi, tombol tidak tampil. */
+  onInfo?: () => void;
 }
 
 export default function GameHud({
@@ -63,10 +68,25 @@ export default function GameHud({
   goToMatchTitle,
   goToMatchNote,
   screenTitle,
+  onMenuToggle,
+  onInfo,
 }: GameHudProps) {
   const hasCareer = Boolean(clubName || managerName || dateLabel);
   return (
-    <div className="cl2-hud" data-testid="game-hud">
+    <div className="cl2-hud cl-topbar" data-testid="game-hud">
+      {/* Hamburger ala FM27: buka/tutup menu samping. */}
+      {onMenuToggle ? (
+        <button
+          type="button"
+          className="cl2-hud-menu"
+          onClick={onMenuToggle}
+          aria-label="Buka menu"
+          data-testid="hud-menu-toggle"
+        >
+          <span aria-hidden>☰</span>
+        </button>
+      ) : null}
+
       {/* Identitas klub */}
       <div className="cl2-hud-group cl2-hud-group--grow">
         {crest}
@@ -74,13 +94,28 @@ export default function GameHud({
           <p className="cl2-hud-value truncate" data-testid="hub-club-name">
             {clubName ?? (screenTitle ? "COACHLINE" : "Tanpa Klub")}
           </p>
-          <p className="cl2-hud-sub truncate" data-testid="hub-date">
+          <p
+            className="cl2-hud-sub cl2-hud-date-pill truncate"
+            data-testid="hub-date"
+          >
             {dateLabel ??
               (screenTitle
                 ? `Mode Klasik · ${screenTitle}`
                 : "Belum ada karier aktif")}
           </p>
         </div>
+        {/* Ikon info ala FM27, di kanan identitas klub. */}
+        {onInfo ? (
+          <button
+            type="button"
+            className="cl2-hud-info"
+            onClick={onInfo}
+            aria-label="Info"
+            data-testid="hud-info"
+          >
+            <span aria-hidden>i</span>
+          </button>
+        ) : null}
       </div>
 
       {/* Manajer */}

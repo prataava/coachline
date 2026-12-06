@@ -1,0 +1,301 @@
+/* ============================================================
+   COACHLINE — Legacy Glass (ROMBAK TOTAL, Agen 4: Rute Legacy)
+   Bahasa kaca FM27 + identitas hijau stadion COACHLINE.
+   Dipakai SEMUA rute legacy (/play, /career, /creator, /squad,
+   /players, /tactics, /training, /saves, /analysis, /legends,
+   /admin, /game/* alias) — satu suara, tanpa menyentuh file agen
+   lain (globals.css milik Agen 1, b2.css milik sistem B2).
+
+   ANTI-SLOP: tanpa gradien ungu/biru generik, tanpa glowing orb,
+   tanpa ikon emoji, tanpa kartu identik, tanpa koin/gem palsu.
+   Kaca = navy translusen + blur + border terang 1px + aksen hijau
+   stadion #22c55e. Semua warna lewat var(--cl-*) + fallback.
+   ============================================================ */
+
+:root {
+  /* Token kaca (nilai dari brief rombak total; --cl-bg/--cl-text/
+     --cl-text-2 sudah ada di globals.css dan TIDAK didefinisikan
+     ulang di sini supaya tidak bentrok dengan Agen 1). */
+  --cl-panel: rgba(14, 25, 48, 0.72);
+  --cl-panel-strong: rgba(14, 25, 48, 0.88);
+  --cl-border: rgba(255, 255, 255, 0.14);
+  --cl-accent: #22c55e;
+  --cl-accent-soft: rgba(34, 197, 94, 0.14);
+  --cl-glass-hi: rgba(255, 255, 255, 0.07);
+}
+
+/* ---- Cangkang halaman legacy: anti-overflow di semua viewport ----
+   .cl-glass-scope = varian shim tanpa latar halaman, untuk panel yang
+   hidup di dalam layar lain (mis. panel pelatih di layar match). */
+.cl-legacy-page {
+  min-width: 0;
+  overflow-x: clip;
+  /* Latar stadion samar di balik kaca (foto gelap, bukan gradien). */
+  background:
+    linear-gradient(180deg, rgba(5, 8, 15, 0.55), rgba(5, 8, 15, 0.88) 320px),
+    var(--cl-bg, #05080f);
+}
+.cl-legacy-page main,
+.cl-legacy-page .b2-wrap {
+  min-width: 0;
+}
+
+/* ---- Panel kaca dasar ---- */
+.cl-glass {
+  background: var(--cl-panel, rgba(14, 25, 48, 0.72));
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 var(--cl-glass-hi, rgba(255, 255, 255, 0.07)),
+    0 12px 32px -16px rgba(0, 0, 0, 0.7);
+}
+
+.cl-glass-card {
+  background: var(--cl-panel, rgba(14, 25, 48, 0.72));
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 var(--cl-glass-hi, rgba(255, 255, 255, 0.07)),
+    0 12px 32px -16px rgba(0, 0, 0, 0.7);
+  padding: 1rem 1.25rem;
+  min-width: 0;
+}
+
+/* Kartu kaca "aktif/terpilih": pil hijau di tepi atas, bukan glow. */
+.cl-glass-card-active {
+  border-color: rgba(34, 197, 94, 0.55);
+  box-shadow:
+    inset 0 1px 0 var(--cl-glass-hi, rgba(255, 255, 255, 0.07)),
+    inset 0 2px 0 var(--cl-accent, #22c55e),
+    0 12px 32px -16px rgba(0, 0, 0, 0.7);
+}
+
+/* Kartu "belum tersedia": garis putus-putus, redup, bukan kartu penuh. */
+.cl-glass-card-muted {
+  background: rgba(14, 25, 48, 0.4);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px dashed var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 16px;
+  padding: 1rem 1.25rem;
+  min-width: 0;
+}
+
+/* ---- Bar atas halaman (crest/judul kiri, aksi kanan) ---- */
+.cl-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  min-width: 0;
+}
+.cl-topbar h1 {
+  min-width: 0;
+}
+
+/* ---- Label seksi kecil caps ---- */
+.cl-section-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #8fa3c0);
+}
+
+/* ---- Strip tab (FM27: tab aktif = fill aksen) ---- */
+.cl-tabstrip {
+  display: flex;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  min-width: 0;
+}
+.cl-tabstrip::-webkit-scrollbar {
+  display: none;
+}
+.cl-tabstrip > a,
+.cl-tabstrip > button {
+  flex: 0 0 auto;
+  border-radius: 10px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: rgba(14, 25, 48, 0.55);
+  color: var(--cl-text-2, #8fa3c0);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.45rem 0.8rem;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+.cl-tabstrip > a:hover,
+.cl-tabstrip > button:hover {
+  color: var(--cl-text, #f1f5f9);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.cl-tabstrip > a[aria-current="true"],
+.cl-tabstrip > button[aria-pressed="true"],
+.cl-tabstrip > .cl-tabstrip-active {
+  background: var(--cl-accent, #22c55e);
+  border-color: var(--cl-accent, #22c55e);
+  color: #04120a;
+}
+
+/* ---- Tabel padat FM27: header kecil caps, baris zebra halus ---- */
+.cl-dense-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.cl-dense-table th {
+  text-align: left;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cl-text-2, #8fa3c0);
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  white-space: nowrap;
+}
+.cl-dense-table td {
+  padding: 0.6rem 0.7rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--cl-text, #f1f5f9);
+  vertical-align: middle;
+}
+.cl-dense-table tbody tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.02);
+}
+.cl-dense-table tbody tr:hover td {
+  background: rgba(34, 197, 94, 0.06);
+}
+.cl-dense-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Pembungkus scroll horizontal untuk tabel di layar sempit. */
+.cl-table-scroll {
+  overflow-x: auto;
+  min-width: 0;
+  border-radius: 12px;
+}
+
+/* ---- Pil rating / angka tabular ---- */
+.cl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: rgba(14, 25, 48, 0.6);
+  color: var(--cl-text-2, #8fa3c0);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 0.2rem 0.6rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cl-pill-accent {
+  border-color: rgba(34, 197, 94, 0.5);
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+  color: #4ade80;
+}
+
+/* ============================================================
+   SHIM — restyle kelas lama (night-*, b2-*) DI DALAM halaman
+   legacy saja, tanpa mengubah file asalnya. Spesifisitas
+   :is(.cl-legacy-page, .cl-glass-scope) .x mengalahkan .x, jadi menang atas b2.css
+   maupun utilitas Tailwind yang dimuat lebih dulu.
+   ============================================================ */
+
+/* Panel gelap lama -> panel kaca. */
+:is(.cl-legacy-page, .cl-glass-scope) .bg-night-800,
+:is(.cl-legacy-page, .cl-glass-scope) .b2-card {
+  background: var(--cl-panel, rgba(14, 25, 48, 0.72));
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1px 0 var(--cl-glass-hi, rgba(255, 255, 255, 0.07)),
+    0 12px 32px -16px rgba(0, 0, 0, 0.7);
+}
+:is(.cl-legacy-page, .cl-glass-scope) .bg-night-800\/50 {
+  background: rgba(14, 25, 48, 0.45);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+}
+/* Baris/tile dalam panel -> translusen lebih muda. */
+:is(.cl-legacy-page, .cl-glass-scope) .bg-night-700,
+:is(.cl-legacy-page, .cl-glass-scope) .bg-night-700\/50 {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+/* Border gelap lama -> border kaca. */
+:is(.cl-legacy-page, .cl-glass-scope) .border-night-600,
+:is(.cl-legacy-page, .cl-glass-scope) .border-night-700,
+:is(.cl-legacy-page, .cl-glass-scope) .border-zinc-800 {
+  border-color: var(--cl-border, rgba(255, 255, 255, 0.14));
+}
+/* Teks abu-abu Tailwind lama -> token teks (tetap terbaca di kaca). */
+:is(.cl-legacy-page, .cl-glass-scope) .text-zinc-400 {
+  color: var(--cl-text-2, #8fa3c0);
+}
+:is(.cl-legacy-page, .cl-glass-scope) .text-zinc-500 {
+  color: #7d8ea6;
+}
+/* Judul b2 di halaman legacy: pakai token teks terang. */
+:is(.cl-legacy-page, .cl-glass-scope) .b2-title {
+  color: var(--cl-text, #f1f5f9);
+}
+:is(.cl-legacy-page, .cl-glass-scope) .b2-eyebrow {
+  color: #4ade80;
+}
+:is(.cl-legacy-page, .cl-glass-scope) .b2-sub {
+  color: var(--cl-text-2, #8fa3c0);
+}
+/* Cangkang b2: lebar + padding konsisten, tanpa overflow. */
+:is(.cl-legacy-page, .cl-glass-scope) .b2-wrap {
+  max-width: 72rem;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+/* ---- Guard viewport sempit (portrait 390px) & pendek (390px) ---- */
+@media (max-width: 480px) {
+  .cl-glass-card,
+  .cl-glass-card-muted {
+    padding: 0.875rem 1rem;
+    border-radius: 14px;
+  }
+  .cl-legacy-page .b2-wrap {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
+
+@media (max-height: 420px) {
+  /* Landscape HP 844×390: rapatkan padding vertikal halaman. */
+  .cl-legacy-page main,
+  .cl-legacy-page .b2-wrap {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-tabstrip > a,
+  .cl-tabstrip > button {
+    transition: none;
+  }
+}

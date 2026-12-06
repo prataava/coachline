@@ -3,8 +3,14 @@
 // "Bisa dimainkan" + "Mainkan →"; yang belum siap berlabel
 // "Belum tersedia" atau "Segera Hadir — Butuh Server" dan TIDAK
 // berupa tautan — tidak ada klaim palsu soal mode yang belum ada.
+//
+// ROMBAK TOTAL (Agen 4): kartu TIDAK identik — tiap bentuk mode punya
+// bentuknya sendiri: Quick Match = hero lebar dengan langkah-langkah,
+// mode playable lain = kartu kaca, mode belum tersedia = baris daftar
+// garis putus-putus di seksi "Segera Hadir" (bukan kartu penuh).
 
 import Link from "next/link";
+import "@/components/coach/legacy-glass.css";
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
 import RecentResults from "@/components/play/RecentResults";
 
@@ -88,99 +94,142 @@ const MODES: ModeCard[] = [
   },
 ];
 
+/** Langkah Quick Match — ditampilkan sebagai strip di kartu hero. */
+const QUICK_STEPS = [
+  "Tim",
+  "Stadion",
+  "Cuaca",
+  "Durasi",
+  "Kesulitan",
+  "Mode",
+  "Line-up",
+  "Start",
+];
+
 export default function PlayCenterPage() {
   // INTEGRATE-A F3: dibungkus GameLegacyWrapper seperti rute legacy lain
   // (Skuad, Taktik, Pemain, ...) — tampil sidebar vertikal +
   // tombol Back to Title (GELOMBANG 2: Nav horizontal sudah dihapus).
+  const quick = MODES.find((m) => m.accent)!;
+  const playable = MODES.filter((m) => m.href && !m.accent);
+  const coming = MODES.filter((m) => !m.href);
   return (
     <GameLegacyWrapper title="Play Center">
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-black tracking-tight">Play Center</h1>
-      <p className="mt-2 max-w-2xl text-zinc-400">
-        Pintu masuk semua pertandingan COACHLINE. Pilih mode, atur tim, dan
-        mainkan — hasil pertandingan yang sudah dimainkan tercatat dan tidak
-        dihitung dua kali.
-      </p>
+    <main className="cl-legacy-page mx-auto max-w-6xl px-4 py-8">
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="cl-section-label">COACHLINE / Play Center</p>
+          <h1 className="cl-display mt-1 text-3xl sm:text-4xl">Play Center</h1>
+          <p className="mt-1 max-w-2xl text-sm text-[var(--cl-text-2)]">
+            Pintu masuk semua pertandingan COACHLINE. Pilih mode, atur tim, dan
+            mainkan — hasil pertandingan yang sudah dimainkan tercatat dan tidak
+            dihitung dua kali.
+          </p>
+        </div>
+        <span className="cl-pill cl-pill-accent">
+          {playable.length + 1} mode bisa dimainkan
+        </span>
+      </header>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {MODES.map((mode) => {
-          const inner = (
-            <>
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="text-lg font-bold">{mode.title}</h2>
-                {mode.badge ? (
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold text-white ${
-                      mode.badge.startsWith("Bisa dimainkan")
-                        ? "bg-pitch-600"
-                        : "bg-night-700 text-amber-300"
-                    }`}
-                  >
-                    {mode.badge}
-                  </span>
-                ) : (
-                  <span className="shrink-0 rounded-full bg-pitch-600 px-2.5 py-1 text-xs font-semibold text-white">
-                    Bisa dimainkan
-                  </span>
-                )}
-              </div>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+      {/* HERO — Quick Match: bentuknya beda dari kartu lain (lebar penuh,
+          bar hijau di kiri, strip langkah) supaya langsung kebaca sebagai
+          jalan tercepat untuk bermain. */}
+      <Link
+        href={quick.href!}
+        className="cl-glass-card cl-glass-card-active mt-6 block border-l-4 !border-l-[var(--cl-accent)]"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="cl-section-label">Main kilat · 9 langkah</p>
+            <h2 className="cl-display mt-1 text-2xl sm:text-3xl">{quick.title}</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--cl-text-2)]">
+              {quick.description}
+            </p>
+          </div>
+          <span className="cl-pill cl-pill-accent shrink-0">Bisa dimainkan</span>
+        </div>
+        <ol className="mt-4 flex flex-wrap gap-1.5" aria-label="Langkah Quick Match">
+          {QUICK_STEPS.map((s, i) => (
+            <li
+              key={s}
+              className="rounded-md border border-[var(--cl-border)] bg-[rgba(14,25,48,0.6)] px-2 py-1 text-xs font-bold text-[var(--cl-text-2)]"
+            >
+              <span className="text-[var(--cl-accent)]">{i + 1}.</span> {s}
+            </li>
+          ))}
+        </ol>
+        <span className="mt-4 inline-block text-sm font-bold text-[var(--cl-accent)]">
+          Mainkan →
+        </span>
+      </Link>
+
+      {/* Mode playable lain: kartu kaca standar (2 kolom). */}
+      <p className="cl-section-label mt-8">Mode Lain yang Bisa Dimainkan</p>
+      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        {playable.map((mode) => (
+          <Link key={mode.title} href={mode.href!} className="cl-glass-card block">
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="text-lg font-bold">{mode.title}</h2>
+              <span className="cl-pill cl-pill-accent shrink-0">
+                {mode.badge ?? "Bisa dimainkan"}
+              </span>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--cl-text-2)]">
+              {mode.description}
+            </p>
+            <span className="mt-4 inline-block text-sm font-semibold text-[var(--cl-accent)]">
+              Mainkan →
+            </span>
+          </Link>
+        ))}
+      </div>
+
+      {/* Belum tersedia: BUKAN kartu — baris daftar garis putus-putus,
+          supaya jelas ini rencana, bukan sesuatu yang bisa diklik. */}
+      <p className="cl-section-label mt-8">Segera Hadir — Belum Bisa Dimainkan</p>
+      <ul className="mt-3 space-y-2">
+        {coming.map((mode) => (
+          <li
+            key={mode.title}
+            className="cl-glass-card-muted flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+            aria-label={`${mode.title} — ${mode.badge}`}
+          >
+            <div className="min-w-0">
+              <h2 className="font-bold text-[var(--cl-text)]">{mode.title}</h2>
+              <p className="mt-0.5 text-sm text-[var(--cl-text-2)]">
                 {mode.description}
               </p>
-              {mode.href ? (
-                <span className="mt-4 inline-block text-sm font-semibold text-pitch-400">
-                  Mainkan →
-                </span>
-              ) : (
-                <span className="mt-4 inline-block text-sm text-zinc-500">
-                  {mode.closedNote ?? "Belum dibuka di menu ini."}
-                  {mode.altHref ? (
-                    <>
-                      {" "}
-                      <Link
-                        href={mode.altHref}
-                        className="font-semibold text-pitch-400 underline"
-                      >
-                        {mode.altLabel ?? "Coba lewat rute lain"}
-                      </Link>
-                    </>
-                  ) : null}
-                </span>
-              )}
-            </>
-          );
-          const cls = `rounded-2xl border p-5 text-left transition ${
-            mode.href
-              ? "border-night-600 bg-night-800 hover:border-pitch-500"
-              : "border-night-700 bg-night-800/50"
-          } ${mode.accent ? "ring-1 ring-pitch-600" : ""}`;
-          return mode.href ? (
-            <Link key={mode.title} href={mode.href} className={cls}>
-              {inner}
-            </Link>
-          ) : (
-            <div
-              key={mode.title}
-              className={cls}
-              aria-label={`${mode.title} — ${mode.badge}`}
-            >
-              {inner}
+              <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+                {mode.closedNote ?? "Belum dibuka di menu ini."}
+                {mode.altHref ? (
+                  <>
+                    {" "}
+                    <Link
+                      href={mode.altHref}
+                      className="font-semibold text-[var(--cl-accent)] underline"
+                    >
+                      {mode.altLabel ?? "Coba lewat rute lain"}
+                    </Link>
+                  </>
+                ) : null}
+              </p>
             </div>
-          );
-        })}
-      </div>
+            <span className="cl-pill shrink-0">{mode.badge}</span>
+          </li>
+        ))}
+      </ul>
 
       <RecentResults />
 
-      <p className="mt-8 text-xs text-zinc-500">
+      <p className="mt-8 text-xs leading-relaxed text-[var(--cl-text-2)]">
         Online Versus, turnamen online, dan Training Match masih dalam
         pengembangan. Draft Arena lokal sudah bisa dimainkan — buka lewat{" "}
-        <Link href="/game/online" className="font-semibold text-pitch-400 underline">
+        <Link href="/game/online" className="font-semibold text-[var(--cl-accent)] underline">
           layar Online di game
         </Link>
         . Adu penalti sudah ada di mesin game dan akan dibuka di menu setelah
         pengujian selesai; sementara itu bisa dimainkan lewat{" "}
-        <Link href="/play/quick" className="font-semibold text-pitch-400 underline">
+        <Link href="/play/quick" className="font-semibold text-[var(--cl-accent)] underline">
           Quick Play (mode adu penalti)
         </Link>
         .

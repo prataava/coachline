@@ -16,6 +16,10 @@ import type { LiveMatch, MatchConfig, MatchState } from "@/lib/engine/live";
 import { saveMatchResult } from "@/lib/play/match-store";
 import { formatPossession } from "@/lib/game/format";
 import { PitchLines } from "@/components/game/ui-kit/PitchLines";
+import {
+  CL_GLASS_CARD,
+  glassCardStyle,
+} from "@/components/matchday/glass";
 
 function formatClock(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
@@ -142,9 +146,9 @@ export default function ClassicMatchArena({
   }
 
   return (
-    <div className="rounded-2xl border border-night-600 bg-night-800 p-4 sm:p-5" data-testid="classic-arena">
-      {/* Papan skor */}
-      <div className="flex flex-wrap items-center justify-between gap-3" data-testid="arena-scoreboard">
+    <div className="cl-glass cl-anim-enter rounded-2xl border border-night-600 bg-night-800 p-4 sm:p-5" data-testid="classic-arena">
+      {/* Papan skor — kaca (Rombak Total) */}
+      <div className={`${CL_GLASS_CARD} flex flex-wrap items-center justify-between gap-3 p-4`} style={glassCardStyle} data-testid="arena-scoreboard">
         <div className="min-w-0">
           <p className="truncate text-lg font-black text-white" data-testid="arena-home-name">
             {config.home.name}
@@ -169,7 +173,7 @@ export default function ClassicMatchArena({
             data-testid={running ? "arena-pause" : "arena-start"}
             className="rounded-xl bg-pitch-600 px-5 py-2.5 text-sm font-black text-white hover:bg-pitch-500 disabled:opacity-40"
           >
-            {running ? "⏸ Jeda" : finished ? "Selesai" : "▶ Mulai"}
+            {running ? "Jeda" : finished ? "Selesai" : "Mulai"}
           </button>
           {[1, 2, 4].map((s) => (
             <button
@@ -192,10 +196,18 @@ export default function ClassicMatchArena({
         </div>
       </div>
 
-      {/* Lapangan 2D */}
+      {/* Lapangan 2D — dikunci rasio 105:68 + dibatasi tinggi viewport
+          (kontrak fit Rombak Total): lebar penuh, tinggi mengikuti rasio,
+          tidak pernah meluber — perbaikan bug "lapangan nge-zoom".
+          Token pemain diposisikan % terhadap kotak ini, jadi posisinya
+          tetap proporsional di 844x390 / 390x844 / 1280x800. */}
       <div
-        className="relative mt-4 h-[340px] overflow-hidden rounded-xl border border-night-600 sm:h-[420px]"
-        style={{ background: "repeating-linear-gradient(90deg, #14532d 0 52px, #166534 52px 104px)" }}
+        className="relative mx-auto mt-4 w-full overflow-hidden rounded-xl border border-night-600"
+        style={{
+          aspectRatio: "105 / 68",
+          maxWidth: "calc(min(62dvh, 420px) * 105 / 68)",
+          background: "repeating-linear-gradient(90deg, #14532d 0 52px, #166534 52px 104px)",
+        }}
         role="img"
         aria-label="Lapangan pertandingan Classic Match"
         data-testid="arena-pitch"
@@ -225,7 +237,7 @@ export default function ClassicMatchArena({
 
       {/* Statistik + kejadian */}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl bg-night-900 p-4">
+        <div className="cl-glass rounded-xl bg-night-900 p-4">
           <h3 className="text-sm font-bold text-white">Statistik</h3>
           <dl className="mt-2 space-y-1 text-sm text-zinc-300">
             <div className="flex justify-between"><dt>Penguasaan bola</dt><dd className="font-bold text-white">{formatPossession(state?.stats.possession, { clockSeconds: state?.clockSeconds ?? 0 })}</dd></div>
@@ -238,7 +250,7 @@ export default function ClassicMatchArena({
             Laga klasik dimainkan dengan engine live COACHLINE. Rating pemain adalah estimasi game.
           </p>
         </div>
-        <div className="rounded-xl bg-night-900 p-4">
+        <div className="cl-glass rounded-xl bg-night-900 p-4">
           <h3 className="text-sm font-bold text-white">Kejadian terakhir</h3>
           {events.length === 0 ? (
             <p className="mt-2 text-sm text-zinc-400">Belum ada kejadian — tekan Mulai untuk kickoff.</p>
@@ -259,7 +271,7 @@ export default function ClassicMatchArena({
               </p>
               <p className="mt-2 text-sm text-zinc-300" data-testid="arena-save-status">
                 {saved
-                  ? "Hasil tersimpan ✓ — bisa ditonton ulang di Watch Match."
+                  ? "Hasil tersimpan — bisa ditonton ulang di Watch Match."
                   : "Hasil belum tersimpan — tekan “Simpan Hasil” di bawah."}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -280,7 +292,7 @@ export default function ClassicMatchArena({
                     data-testid="arena-play-again"
                     className="rounded-xl bg-night-700 px-4 py-2 text-sm font-bold text-white hover:bg-night-600"
                   >
-                    ↻ Main Lagi
+                    Main Lagi
                   </button>
                 )}
               </div>

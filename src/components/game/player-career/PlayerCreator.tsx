@@ -118,7 +118,7 @@ export default function PlayerCreator({
   const selectedLeague = leagues.find((l) => l.id === draft.leagueId);
 
   return (
-    <div className="cl-pc-shell">
+    <div className="cl-pc-shell cl-anim-enter">
       <div className="cl-pc-topbar">
         <div>
           <h1 className="cl-pc-title">Player Career — Buat Pemain</h1>
@@ -131,7 +131,7 @@ export default function PlayerCreator({
       </div>
 
       {existingSlots.length > 0 && (
-        <section className="cl-pc-card">
+        <section className="cl-pc-card cl-glass">
           <h2>Lanjutkan Karier Tersimpan</h2>
           <p className="cl-pc-muted">
             Kamu sudah punya karier pemain tersimpan di perangkat ini.
@@ -178,7 +178,7 @@ export default function PlayerCreator({
       {error && <div className="cl-pc-error" role="alert">{error}</div>}
 
       {step === 0 && (
-        <section className="cl-pc-card">
+        <section className="cl-pc-card cl-glass">
           <h2>Siapa kamu di lapangan?</h2>
           <div className="cl-pc-grid">
             <div className="cl-pc-field">
@@ -271,7 +271,7 @@ export default function PlayerCreator({
       )}
 
       {step === 1 && (
-        <section className="cl-pc-card">
+        <section className="cl-pc-card cl-glass">
           <h2>Posisi & akademi awal</h2>
           <p className="cl-pc-muted">
             Posisi menentukan profil atribut awalmu (estimasi game). Akademi
@@ -339,7 +339,7 @@ export default function PlayerCreator({
       )}
 
       {step === 2 && (
-        <section className="cl-pc-card">
+        <section className="cl-pc-card cl-glass">
           <h2>Penampilan 3D</h2>
           <p className="cl-pc-muted">
             Karakter 3D prosedural (bukan foto asli, bukan kartun).
@@ -434,7 +434,7 @@ export default function PlayerCreator({
       )}
 
       {step === 3 && (
-        <section className="cl-pc-card">
+        <section className="cl-pc-card cl-glass">
           <h2>Klub, agen & kontrak awal</h2>
           <p className="cl-pc-muted">
             Pilih liga lalu klub dari database nyata musim 2026/27 (250 klub,
@@ -551,7 +551,7 @@ export default function PlayerCreator({
       )}
 
       {step === 4 && (
-        <section className="cl-pc-card">
+        <section className="cl-pc-card cl-glass">
           <h2>Ringkasan pemain</h2>
           <table className="cl-pc-table">
             <tbody>

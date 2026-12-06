@@ -7,6 +7,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import "@/components/coach/legacy-glass.css";
 import { useRouter } from "next/navigation";
 import { getClubs, getLeagues, getPlayersByClub } from "@/lib/data/loader";
 import { FORMATIONS } from "@/lib/engine/tactical-engine";
@@ -298,12 +299,17 @@ export default function QuickMatchPage() {
     homeSquad.find((p) => p.id === lineup[i]);
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-black tracking-tight">Quick Match</h1>
-      <p className="mt-1 text-sm text-zinc-400">
-        9 langkah cepat — pilih tim, atur line-up, dan mulai. Draf tersimpan
-        otomatis bila halaman di-refresh.
-      </p>
+    <main className="cl-legacy-page mx-auto max-w-6xl px-4 py-8">
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="cl-section-label">Play Center / Quick Match</p>
+          <h1 className="mt-1 text-3xl font-black tracking-tight">Quick Match</h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            9 langkah cepat — pilih tim, atur line-up, dan mulai. Draf tersimpan
+            otomatis bila halaman di-refresh.
+          </p>
+        </div>
+      </header>
 
       {/* Progress */}
       <ol className="mt-6 flex flex-wrap gap-1.5" aria-label="Kemajuan setup">
@@ -344,7 +350,7 @@ export default function QuickMatchPage() {
         </p>
       )}
 
-      <section className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-5">
+      <section className="mt-6 cl-glass-card">
         {step === 0 && (
           <ClubPicker
             title="Langkah 1 — Pilih tim kandang"
@@ -522,7 +528,7 @@ export default function QuickMatchPage() {
                   setBench(autoPickBench(homeSquad, auto));
                   const filled = filledSlots(auto, formation.slots);
                   setAutoFillNote(
-                    `XI terisi otomatis — ${filled}/11 pemain${filled === 11 ? " (lengkap ✓)" : " — masih ada slot kosong, pilih manual"}.`,
+                    `XI terisi otomatis — ${filled}/11 pemain${filled === 11 ? " (lengkap)" : " — masih ada slot kosong, pilih manual"}.`,
                   );
                 }}
                 className="ml-2 rounded-lg bg-night-700 px-3 py-1 text-sm font-semibold hover:bg-night-600"
@@ -537,7 +543,7 @@ export default function QuickMatchPage() {
             )}
             <p className="mt-2 text-sm font-semibold">
               Starting XI: {filledSlots(lineup, formation.slots)}/11
-              {lineupDone ? " ✓" : " — lengkapi semua slot untuk lanjut"}
+              {lineupDone ? " — lengkap" : " — lengkapi semua slot untuk lanjut"}
             </p>
             <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
               {/* Lapangan (konvensi skuad Phase 1: x% kiri, top 100-y%) */}

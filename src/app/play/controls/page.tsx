@@ -6,6 +6,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import "@/components/coach/legacy-glass.css";
 import Link from "next/link";
 import {
   CONTROL_ACTIONS,
@@ -85,13 +86,18 @@ export default function ControlsSettingsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      <h1 className="text-3xl font-black tracking-tight">Pengaturan Kontrol</h1>
-      <p className="mt-1 text-sm text-zinc-400">
-        Kontrol keyboard Direct Play — klik “Ubah”, lalu tekan tombol baru.
-        Mapping tersimpan di perangkat ini dan langsung dipakai di pertandingan
-        Direct Play. Tekan Esc saat mengubah untuk membatalkan.
-      </p>
+    <main className="cl-legacy-page mx-auto max-w-4xl px-4 py-8">
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="cl-section-label">Play Center / Kontrol</p>
+          <h1 className="mt-1 text-3xl font-black tracking-tight">Pengaturan Kontrol</h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            Kontrol keyboard Direct Play — klik “Ubah”, lalu tekan tombol baru.
+            Mapping tersimpan di perangkat ini dan langsung dipakai di pertandingan
+            Direct Play. Tekan Esc saat mengubah untuk membatalkan.
+          </p>
+        </div>
+      </header>
 
       {notice && (
         <p

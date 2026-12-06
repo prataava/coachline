@@ -356,7 +356,7 @@ export default function TrainingPanel({
       </section>
 
       <div className="cl-pc-two">
-        <section className="cl-pc-card">
+        <section className="cl-pc-card cl-glass">
           <h2>Latihan Individu</h2>
           <p className="cl-pc-muted">
             Fokus menentukan atribut yang naik; intensitas menentukan seberapa
@@ -436,7 +436,7 @@ export default function TrainingPanel({
           </p>
         </section>
 
-        <section className="cl-pc-card">
+        <section className="cl-pc-card cl-glass">
           <h2>Hasil Terakhir</h2>
           {lastTraining && (
             <div data-testid="pc-training-result">

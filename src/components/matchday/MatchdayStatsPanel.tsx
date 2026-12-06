@@ -21,6 +21,7 @@ import { GameSelect, StatBar } from "@/components/game/ui-kit";
 import { computePlayerRatings } from "@/lib/analysis/aggregate";
 import { formatAccuracyPair, formatPossession } from "@/lib/game/format";
 import { formatClock } from "@/app/play/types";
+import { CL_GLASS_CARD, glassCardStyle } from "./glass";
 
 type TileId =
   | "overview"
@@ -234,7 +235,8 @@ export default function MatchdayStatsPanel({
 
   return (
     <div
-      className="rounded-2xl border border-night-600 bg-night-800 p-4"
+      className={`${CL_GLASS_CARD} p-4`}
+      style={glassCardStyle}
       data-testid="matchday-stats-panel"
     >
       <div className="flex items-center justify-between gap-2">
@@ -253,7 +255,10 @@ export default function MatchdayStatsPanel({
         />
       </div>
 
-      <div className="mt-3">
+      {/* Transisi halus tiap ganti tile (kontrak motion Agen A):
+          key berubah -> .cl-anim-enter jalan ulang. */}
+      <div className="mt-3" key={tile}>
+        <div className="cl-anim-enter">
         {!state && (
           <p className="text-sm text-zinc-400">
             Menunggu match engine — statistik muncul begitu laga dimulai.
@@ -525,6 +530,7 @@ export default function MatchdayStatsPanel({
             needs="data klasemen liga yang diperbarui langsung"
           />
         )}
+        </div>
       </div>
     </div>
   );

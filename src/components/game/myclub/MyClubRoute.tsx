@@ -29,7 +29,7 @@ export function GameMyClubRoute() {
 
   if (!checked) {
     return (
-      <main className="cl-myclub">
+      <main className="cl-myclub cl-anim-enter">
         <div className="cl-myclub-shell">
           <p className="text-sm text-[var(--cl-text-2)]">Memuat My Club…</p>
         </div>
@@ -40,11 +40,11 @@ export function GameMyClubRoute() {
   if (active) {
     const hue = hashString(active.name) % 360;
     return (
-      <main className="cl-myclub">
+      <main className="cl-myclub cl-anim-enter">
         <div className="cl-myclub-shell">
           <p className="cl-eyebrow">My Club · Game</p>
           <h1 className="cl-display mt-2 text-4xl">Klub Aktif</h1>
-          <div className="cl-myclub-panel mt-6">
+          <div className="cl-myclub-panel cl-glass mt-6">
             <div className="flex flex-wrap items-center gap-4">
               <ClubCrest
                 name={active.name}

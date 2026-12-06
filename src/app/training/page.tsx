@@ -8,6 +8,7 @@
 // career store TIDAK berubah (logika runWeek/save sama seperti sebelumnya).
 "use client";
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+import "@/components/coach/legacy-glass.css";
 import "@/components/game/b2/b2.css";
 
 import { useEffect, useMemo, useState } from "react";
@@ -41,6 +42,12 @@ import type {
   WeekDay,
 } from "@/lib/data/types";
 import { GameButton, GameSelect, StatBar } from "@/components/game/ui-kit";
+import { RWarning } from "@/components/game/r-icons";
+import {
+  SCHEDULE_TEMPLATES,
+  buildScheduleFromTemplate,
+  getScheduleTemplate,
+} from "@/components/play/training-templates";
 
 const ATTRIBUTE_LABELS: Record<string, string> = {
   passing: "Passing",
@@ -196,6 +203,7 @@ function TrainingPageInner() {
   const [clipboardNote, setClipboardNote] = useState<string | null>(null);
   /** Batch 7: minggu latihan ke-N untuk klub ini (terpisah dari pekan karier). */
   const [trainingWeek, setTrainingWeek] = useState(1);
+  const [templateId, setTemplateId] = useState("umum");
 
   useEffect(() => {
     (async () => {
@@ -328,6 +336,21 @@ function TrainingPageInner() {
     } catch {
       setClipboardNote("Gagal menempel minggu — salinan tidak bisa dibaca.");
     }
+  };
+
+  /** Terapkan tipe jadwal (ala FM27 t-025) ke kalender minggu ini.
+      Memakai drill yang sudah ada + setSchedule yang sudah ada;
+      penyimpanan tetap lewat tombol "Simpan Jadwal". */
+  const applyTemplate = (id: string) => {
+    const tpl = getScheduleTemplate(id);
+    if (!tpl) return;
+    setTemplateId(id);
+    setSchedule(buildScheduleFromTemplate(tpl, newSessionId));
+    setSelected(null);
+    setReport(null);
+    setMessage(
+      `Tipe jadwal "${tpl.label}" diterapkan — periksa kalender, lalu klik "Simpan Jadwal" untuk menyimpan.`,
+    );
   };
 
   const applyMatchPrep = (focus: string) => {
@@ -475,7 +498,7 @@ function TrainingPageInner() {
 
   if (loading) {
     return (
-      <main className="b2-wrap">
+      <main className="cl-legacy-page b2-wrap">
         <div className="b2-card p-8 text-center">
           <p className="text-lg font-bold">Memuat data latihan…</p>
           <p className="mt-1 text-sm text-[var(--cl-text-2)]">Jadwal dan skuad klubmu sedang dimuat.</p>
@@ -486,7 +509,7 @@ function TrainingPageInner() {
 
   if (!career) {
     return (
-      <main className="b2-wrap">
+      <main className="cl-legacy-page b2-wrap">
         <p className="b2-eyebrow">Latihan Mingguan</p>
         <h1 className="b2-title">Latihan</h1>
         <p className="b2-sub">
@@ -503,8 +526,8 @@ function TrainingPageInner() {
   const loadTone = assessment.riskLevel === "Tinggi" ? "bad" : assessment.riskLevel === "Sedang" ? "warn" : "good";
 
   return (
-    <main className="b2-wrap">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <main className="cl-legacy-page b2-wrap">
+      <div className="cl-topbar">
         <div>
           <p className="b2-eyebrow">Latihan Mingguan · Minggu latihan ke-{trainingWeek} · Pekan karier {career.week}</p>
           <h1 className="b2-title">Latihan</h1>
@@ -578,7 +601,7 @@ function TrainingPageInner() {
         {assessment.warnings.length > 0 && (
           <ul className="mt-3 space-y-1 text-sm text-amber-200">
             {assessment.warnings.map((w) => (
-              <li key={w}>⚠ {w}</li>
+              <li key={w}><RWarning size={14} /> {w}</li>
             ))}
           </ul>
         )}
@@ -587,6 +610,68 @@ function TrainingPageInner() {
             Jadwal terlihat seimbang — beban dan recovery terjaga.
           </p>
         )}
+      </section>
+
+      {/* Tipe Jadwal ala FM27 (frame t-025): pilih tipe, lihat fokus per
+          lini (KIPER/BEK/PENYERANG), lalu terapkan ke kalender minggu ini. */}
+      <section className="cl-glass-card mt-5" aria-label="Tipe Jadwal">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold">Tipe Jadwal</h2>
+          <span className="cl-section-label">Rekomendasi Jadwal</span>
+        </div>
+        <div
+          className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-5"
+          role="group"
+          aria-label="Pilih tipe jadwal"
+        >
+          {SCHEDULE_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              onClick={() => applyTemplate(tpl.id)}
+              aria-pressed={templateId === tpl.id}
+              className={`rounded-xl border px-3 py-2.5 text-left text-sm font-bold transition ${
+                templateId === tpl.id
+                  ? "border-[var(--cl-accent)] bg-[var(--cl-accent-soft)] text-white"
+                  : "border-[var(--cl-border)] bg-[rgba(14,25,48,0.55)] text-[var(--cl-text-2)] hover:text-white"
+              }`}
+            >
+              {tpl.label}
+            </button>
+          ))}
+        </div>
+        {(() => {
+          const tpl = getScheduleTemplate(templateId);
+          if (!tpl) return null;
+          return (
+            <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <div className="min-w-0">
+                <p className="font-bold">{tpl.label}</p>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--cl-text-2)]">
+                  {tpl.description}
+                </p>
+                <p className="mt-2 text-xs text-[var(--cl-text-3)]">
+                  Sabtu = Matchday (tidak ada sesi). Menerapkan tipe jadwal
+                  mengisi ulang kalender minggu ini — jadwal lama diganti.
+                </p>
+              </div>
+              <dl className="space-y-2 text-sm">
+                <div className="flex gap-2">
+                  <dt className="w-24 shrink-0 font-bold text-[var(--cl-text-2)]">KIPER</dt>
+                  <dd className="min-w-0">{tpl.lineFocus.kiper}</dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="w-24 shrink-0 font-bold text-[var(--cl-text-2)]">BEK</dt>
+                  <dd className="min-w-0">{tpl.lineFocus.bek}</dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="w-24 shrink-0 font-bold text-[var(--cl-text-2)]">PENYERANG</dt>
+                  <dd className="min-w-0">{tpl.lineFocus.penyerang}</dd>
+                </div>
+              </dl>
+            </div>
+          );
+        })()}
       </section>
 
       {/* Kalender + panel samping */}
@@ -835,7 +920,7 @@ function TrainingPageInner() {
               {report.results
                 .flatMap((r) => r.warnings.map((w) => `${r.playerName}: ${w}`))
                 .map((w) => (
-                  <li key={w}>⚠ {w}</li>
+                  <li key={w}><RWarning size={14} /> {w}</li>
                 ))}
             </ul>
           )}

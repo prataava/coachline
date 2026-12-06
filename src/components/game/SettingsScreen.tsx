@@ -182,7 +182,7 @@ export default function SettingsScreen({
   };
 
   return (
-    <div className="cl-settings-root" data-testid="settings-screen">
+    <div className="cl-settings-root cl-anim-enter" data-testid="settings-screen">
       <div className="cl-settings-shell">
         <p className="cl-settings-eyebrow">COACHLINE</p>
         <h1 className="cl-settings-title">Pengaturan</h1>
@@ -194,7 +194,7 @@ export default function SettingsScreen({
         </p>
 
         <div className="cl-settings-layout">
-          <nav className="cl-settings-cats" aria-label="Kategori pengaturan">
+          <nav className="cl-settings-cats cl-tabstrip" aria-label="Kategori pengaturan">
             {CATEGORIES.map((c) => (
               <button
                 key={c.id}
@@ -210,7 +210,7 @@ export default function SettingsScreen({
             ))}
           </nav>
 
-          <div className="cl-settings-panel">
+          <div className="cl-settings-panel cl-glass">
             {category === "suara" && (
               <section aria-label="Suara">
                 <h2>Suara</h2>

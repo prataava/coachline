@@ -20,8 +20,10 @@ test("game shell: intro -> skip -> menu -> PLAY -> modes -> manager career -> ba
   await expect(page.getByTestId("intro")).toBeVisible();
   await expect(page.getByTestId("skip-intro")).toBeVisible();
 
-  // 2. Skip Intro -> main menu fullscreen.
+  // 2. Skip Intro -> layar judul kaca -> Enter -> main menu fullscreen.
   await page.getByTestId("skip-intro").click();
+  await expect(page.getByTestId("title-screen")).toBeVisible();
+  await page.getByTestId("title-enter").click();
   const menu = page.getByTestId("main-menu");
   await expect(menu).toBeVisible();
   await expect(page.getByTestId("menu-play")).toBeVisible();
@@ -116,6 +118,7 @@ test("game shell: keyboard navigasi mode selector", async ({ page }) => {
 
   await page.goto("/");
   await page.getByTestId("skip-intro").click();
+  await page.getByTestId("title-enter").click();
   await page.getByTestId("menu-play").click();
   await expect(page.getByTestId("mode-selector")).toBeVisible();
 

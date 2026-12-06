@@ -18,6 +18,7 @@ import { joinWithSpaces } from "@/lib/game/format";
 import { GameButton } from "@/components/game/ui-kit";
 import { gameSound } from "./sound-shim";
 import ModeArt from "./ModeArt";
+import "./mode-selector.css";
 
 export type GameModeId =
   | "manager-career"
@@ -198,7 +199,7 @@ export default function ModeSelector({
 
   return (
     <div
-      className="cl-modes"
+      className="cl-modes cl-anim-enter"
       role="region"
       aria-label="Pilih mode permainan"
       data-testid="mode-selector"
@@ -247,7 +248,7 @@ export default function ModeSelector({
 
       {/* Grid semua mode — 9 kartu sekaligus, tanpa carousel terpotong */}
       <div
-        className="cl-modes-grid"
+        className="cl-modes-grid cl-stagger"
         role="listbox"
         aria-label="Mode permainan"
         aria-activedescendant={`mode-${mode.id}`}
@@ -261,7 +262,8 @@ export default function ModeSelector({
             aria-selected={i === selected}
             data-testid={`mode-${m.id}`}
             data-available={m.available}
-            className={`cl-mode-card ${i === selected ? "cl-mode-card-active" : ""}`}
+            data-featured={m.id === "manager-career" || m.id === "quickplay" ? "true" : undefined}
+            className={`cl-mode-card cl-press ${i === selected ? "cl-mode-card-active" : ""}`}
             onClick={() => {
               setSelected(i);
               gameSound.playClick();
@@ -295,7 +297,7 @@ export default function ModeSelector({
 
       {/* Action Bar bawah (gaya FM): detail mode terpilih + tombol masuk */}
       <section
-        className="cl-modes-detail"
+        className="cl-modes-detail cl-glass"
         aria-live="polite"
         data-testid="mode-detail"
       >

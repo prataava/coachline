@@ -15,6 +15,7 @@
 
 import type { GameScreen } from "@/lib/game/screens";
 import { gameSound } from "./sound-shim";
+import "./main-menu.css";
 
 function MenuIcon({ kind }: { kind: string }) {
   const common = {
@@ -129,7 +130,7 @@ export default function MainMenu({
 
   return (
     <div
-      className="cl-menu"
+      className="cl-menu cl-menu-glass cl-anim-enter"
       role="region"
       aria-label="Main menu COACHLINE"
       data-testid="main-menu"
@@ -154,23 +155,31 @@ export default function MainMenu({
             <h1 className="cl-menu-logo">
               Coach<span>line</span>
             </h1>
-            <p className="cl-menu-season">Musim 2026/27 · 7.977 pemain · 250 klub · 13 liga</p>
+            <p className="cl-menu-season">Musim 2026/27 · 11.976 pemain · 382 klub · 21 liga</p>
 
             <button
               type="button"
-              className="cl-menu-play"
+              className="cl-menu-play cl-press"
               data-testid="menu-play"
               onClick={go("modes")}
             >
               <span className="cl-menu-play-icon" aria-hidden>
-                ▶
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z" />
+                </svg>
               </span>
               PLAY
             </button>
 
             <button
               type="button"
-              className="cl-menu-continue"
+              className="cl-menu-continue cl-press"
               data-testid="menu-continue"
               disabled={!hasSave}
               aria-disabled={!hasSave}
@@ -193,13 +202,15 @@ export default function MainMenu({
             ) : null}
           </div>
 
-          {/* Kolom kanan: tile menu berikon, label kata penuh */}
-          <nav aria-label="Menu utama" className="cl-menu-tiles">
+          {/* Kolom kanan: tile menu berikon, label kata penuh — tiap
+              tile punya tone sendiri (S4: bukan 6 kartu template
+              identik): chip ikon + aksen berbeda per tile. */}
+          <nav aria-label="Menu utama" className="cl-menu-tiles cl-stagger">
             {tiles.map((t) => (
               <button
                 key={t.id}
                 type="button"
-                className="cl-menu-tile"
+                className={`cl-menu-tile cl-menu-tile--${t.id} cl-press`}
                 data-testid={t.testId}
                 onClick={go(t.screen)}
               >
@@ -225,12 +236,12 @@ export default function MainMenu({
           <div className="cl-menu-banner-text">
             <p className="cl-menu-banner-title">Musim 2026/27 telah dimulai</p>
             <p className="cl-menu-banner-sub">
-              13 liga · 250 klub · 7.977 pemain — pilih klubmu dan bangun dinasti.
+              21 liga · 382 klub · 11.976 pemain — pilih klubmu dan bangun dinasti.
             </p>
           </div>
           <button
             type="button"
-            className="cl-menu-banner-cta"
+            className="cl-menu-banner-cta cl-press"
             data-testid="menu-banner-new-game"
             onClick={go("career-wizard")}
           >
@@ -242,7 +253,7 @@ export default function MainMenu({
         <div className="cl-menu-util">
           <button
             type="button"
-            className="cl-menu-util-btn"
+            className="cl-menu-util-btn cl-press"
             data-testid="menu-watch"
             onClick={go("watch")}
           >
@@ -251,7 +262,7 @@ export default function MainMenu({
           </button>
           <button
             type="button"
-            className="cl-menu-util-btn"
+            className="cl-menu-util-btn cl-press"
             data-testid="menu-legacy"
             onClick={go("legacy")}
           >
@@ -260,7 +271,7 @@ export default function MainMenu({
           </button>
           <button
             type="button"
-            className="cl-menu-util-btn cl-menu-btn-quiet"
+            className="cl-menu-util-btn cl-menu-btn-quiet cl-press"
             data-testid="menu-exit"
             onClick={() => {
               gameSound.playBack();

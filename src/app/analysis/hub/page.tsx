@@ -9,6 +9,8 @@
 // muncul di riwayat dengan skornya.
 "use client";
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+import "@/components/coach/legacy-glass.css";
+import "@/app/analysis/data-hub.css";
 
 
 import { useEffect, useMemo, useState } from "react";
@@ -176,10 +178,19 @@ function DataHubPageInner() {
   const avg = summary.homeAverages;
   const opp = summary.opponentAverages;
 
+  // Laporan terbaru yang punya detail lengkap — Shot Map / Heat Map /
+  // Action Zones HANYA tersedia di sana (per laga), bukan di agregat Hub.
+  const latestDetailed = results.find((r) => details.has(r.matchId));
+
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-black tracking-tight">Data Hub</h1>
-      <p className="mt-1 text-sm text-zinc-400">
+    <main className="cl-legacy-page cl-dh-page cl-anim-enter mx-auto max-w-6xl px-4 py-8">
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="cl-section-label">COACHLINE / Data Hub</p>
+          <h1 className="mt-1 text-3xl font-black tracking-tight">Data Hub</h1>
+        </div>
+      </header>
+      <p className="mt-3 text-sm text-zinc-400">
         Pusat analisis: riwayat pertandingan, perbandingan taktik &
         statistik, tren, dan rekomendasi laga berikutnya. Semua angka dari
         pertandingan yang benar-benar dimainkan.
@@ -188,7 +199,7 @@ function DataHubPageInner() {
       </p>
 
       {/* Ringkasan */}
-      <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="cl-stagger mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: "Pertandingan", value: String(summary.totalMatches) },
           {
@@ -206,7 +217,7 @@ function DataHubPageInner() {
         ].map((c) => (
           <div
             key={c.label}
-            className="rounded-2xl border border-night-600 bg-night-800 p-4"
+            className="cl-glass-card"
           >
             <p className="text-xs text-zinc-400">{c.label}</p>
             <p className="mt-1 text-2xl font-black tabular-nums">{c.value}</p>
@@ -217,7 +228,7 @@ function DataHubPageInner() {
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         <div>
       {/* Perbandingan tim sendiri vs lawan */}
-      <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+      <section className="cl-glass-card">
         <h2 className="text-lg font-bold">
           Perbandingan Statistik (rata-rata per pertandingan)
         </h2>
@@ -302,7 +313,7 @@ function DataHubPageInner() {
         </div>
         <div className="grid gap-6">
       {/* Rekomendasi laga berikutnya */}
-      <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+      <section className="cl-glass-card">
         <h2 className="text-lg font-bold">Rekomendasi Pertandingan Berikutnya</h2>
         {nextFixture ? (
           <p className="mt-1 text-sm text-zinc-400">
@@ -352,7 +363,7 @@ function DataHubPageInner() {
       </section>
 
       {/* Riwayat */}
-      <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+      <section className="cl-glass-card">
         <h2 className="text-lg font-bold">Riwayat Pertandingan</h2>
         {results.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-400">
@@ -384,7 +395,7 @@ function DataHubPageInner() {
                   </div>
                   <Link
                     href={`/analysis/match/${r.matchId}`}
-                    className="rounded-xl bg-pitch-600 px-4 py-2 text-sm font-semibold text-white"
+                    className="cl-btn-primary"
                   >
                     Laporan →
                   </Link>
@@ -398,10 +409,74 @@ function DataHubPageInner() {
         </div>
       </div>
 
+      {/* Peta & Zona (Data Hub FM27): shot map, heat map, dan action
+          zones tersedia PER LAGA di laporan pertandingan (dibangun dari
+          event berkoordinat + posisi akhir yang direkam engine).
+          Pass map tetap JUJUR belum tersedia — engine tidak merekam
+          event operan per pemain, jadi tidak ada grafik karangan. */}
+      <section className="mt-6" aria-label="Peta dan zona">
+        <h2 className="cl-section-label">Peta &amp; Zona</h2>
+        <div className="cl-stagger mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              title: "Shot Map",
+              desc: "Posisi tiap tembakan di lapangan — dari mana gol dan peluang tercipta.",
+              available: true,
+            },
+            {
+              title: "Heat Map",
+              desc: "Area lapangan yang paling sering ditempati tiap pemain dan tim.",
+              available: true,
+            },
+            {
+              title: "Pass Map",
+              desc: "Jaringan umpan: siapa mengumpan ke siapa, dan ke arah mana.",
+              available: false,
+            },
+            {
+              title: "Action Zones",
+              desc: "Zona aksi: seberapa sering permainan berlangsung di sepertiga bertahan, tengah, dan serang.",
+              available: true,
+            },
+          ].map((m) => (
+            <article
+              key={m.title}
+              className={m.available ? "cl-glass-card" : "cl-glass-card-muted"}
+            >
+              <h3 className="font-bold">{m.title}</h3>
+              <p className="mt-1 text-sm text-[var(--cl-text-2)]">{m.desc}</p>
+              {m.available ? (
+                latestDetailed ? (
+                  <p className="mt-2 text-sm font-semibold">
+                    Tersedia di laporan tiap laga —{" "}
+                    <Link
+                      href={`/analysis/match/${latestDetailed.matchId}`}
+                      className="text-[var(--cl-accent)] underline"
+                    >
+                      buka laporan terbaru →
+                    </Link>
+                  </p>
+                ) : (
+                  <p className="mt-2 text-sm font-semibold text-[var(--cl-text-2)]">
+                    Tersedia di laporan tiap laga — mainkan laga lalu buka
+                    laporannya.
+                  </p>
+                )
+              ) : (
+                <p className="mt-2 text-sm font-semibold text-[var(--cl-text-2)]">
+                  Belum tersedia — data operan per pemain belum direkam mesin
+                  pertandingan.
+                </p>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+
       <div className="mt-6">
         <Link
           href="/play"
-          className="rounded-xl bg-night-700 px-5 py-2.5 text-sm font-semibold"
+          className="cl-btn-ghost"
         >
           ← Play Center
         </Link>

@@ -36,6 +36,11 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+  /* Wave 2c (R5): flex column supaya .cl-screen-motion (anak flex) punya
+     tinggi DEFINIT — min-height:100% anak-anaknya tidak bisa resolve lewat
+     rantai height:auto (akar: intro 145px, foto ganda vertikal). */
+  display: flex;
+  flex-direction: column;
 }
 
 .cl-screen-motion {
@@ -53,6 +58,9 @@
 .cl-screen-motion {
   display: flex;
   flex-direction: column;
+  /* Wave 2c (R5): isi sisa tinggi .cl-game-screen (390px di HP landscape)
+     supaya tinggi wrapper DEFINIT dan min-height:100% layar dalam resolve. */
+  flex: 1 0 auto;
 }
 
 /* ---------------- INTRO ---------------- */
@@ -62,6 +70,9 @@
    backdrop + siluet pemain; pola titik / blob cahaya lama DIHAPUS. */
 .cl-intro {
   position: relative;
+  /* Wave 2c (R5): tumbuh mengisi .cl-screen-motion (390px) — terbukti lewat
+     eksperimen live (intro 145px -> 390px, foto tidak ganda lagi). */
+  flex: 1 0 auto;
   /* Gelombang 1: layar dalam — min-height: 100% (bukan 100dvh lagi)
      supaya tidak menumpuk tinggi shell (100dvh + padding safe-area)
      yang membuat scroll mati ~80px di HP ber-notch. */
@@ -172,7 +183,11 @@
   overflow: hidden;
   border-radius: 20px;
   background: var(--cl-pitch);
-  box-shadow: 0 0 60px rgba(34, 180, 92, 0.55);
+  /* ROMBAK TOTAL (S6): glow hijau 0 0 60px diganti bayangan dalam
+     yang halus — kedalaman kaca, bukan orb menyala. */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 8px 32px rgba(0, 0, 0, 0.5);
 }
 .cl-intro-mark-line {
   position: absolute;
@@ -223,13 +238,18 @@
   bottom: max(16px, env(safe-area-inset-bottom));
   padding: 10px 18px;
   border-radius: 999px;
-  border: 1px solid var(--cl-line-strong);
-  background: rgba(7, 11, 9, 0.72);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
   color: var(--cl-text);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(20px) saturate(1.2);
 }
 .cl-intro-skip:hover {
   border-color: var(--cl-pitch-bright);
@@ -334,7 +354,7 @@
     max(16px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   gap: 14px;
 }
 .cl-menu-main {
@@ -385,7 +405,11 @@
   padding: 18px 24px;
   border: none;
   border-radius: 999px;
-  background: linear-gradient(180deg, #2fd673, #16a34a);
+  /* S3 (ROMBAK TOTAL gelombang 2): gradasi neon + ring glow DIHAPUS
+     dari aturan kanonik ini — sebelumnya override kaca di main-menu.css
+     menutupi tampilannya, tapi gradasi tetap ada di file ini dan
+     terukur verifikasi V. Hijau datar + bayangan halus saja. */
+  background: var(--cl-accent);
   color: #04140a;
   font-family: var(--font-display);
   /* Gelombang 1: 4.5vh — di 390px ≈ 18px (lantai clamp), di 800px tetap 30px. */
@@ -394,8 +418,8 @@
   letter-spacing: 0.12em;
   cursor: pointer;
   box-shadow:
-    0 0 0 3px rgba(74, 222, 128, 0.35),
-    0 12px 40px rgba(34, 180, 92, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 8px 24px rgba(0, 0, 0, 0.45);
   transition: transform 160ms var(--cl-ease), box-shadow 160ms var(--cl-ease);
 }
 .cl-menu-play:hover {
@@ -411,19 +435,26 @@
   width: 100%;
   padding: 13px 16px;
   border-radius: 14px;
-  border: 1px solid var(--cl-line-strong);
-  background: rgba(10, 18, 13, 0.82);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
   color: var(--cl-text);
   font-size: 15px;
   font-weight: 700;
   text-align: left;
   cursor: pointer;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(20px) saturate(1.2);
   transition: border-color 160ms, background 160ms;
 }
 .cl-menu-continue:hover:not(:disabled) {
   border-color: var(--cl-pitch-bright);
-  background: rgba(20, 36, 26, 0.92);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
 }
 .cl-menu-continue:disabled {
   opacity: 0.55;
@@ -467,18 +498,22 @@
   align-items: center;
   gap: 14px;
   padding: 15px 16px;
-  border-radius: 16px;
-  border: 1px solid var(--cl-line-strong);
-  background: rgba(10, 18, 13, 0.78);
+  border-radius: 14px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
   color: var(--cl-text);
   text-align: left;
   cursor: pointer;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(20px) saturate(1.2);
   transition: border-color 160ms, background 160ms, transform 160ms var(--cl-ease);
 }
 .cl-menu-tile:hover {
   border-color: var(--cl-pitch-bright);
-  background: rgba(20, 36, 26, 0.9);
   transform: translateY(-2px);
 }
 .cl-menu-tile-icon {
@@ -521,12 +556,16 @@
   justify-content: space-between;
   gap: 16px;
   padding: 14px 20px;
-  border-radius: 16px;
+  border-radius: 14px;
   border: 1px solid rgba(212, 175, 55, 0.45);
+  border-top: 3px solid rgba(212, 175, 55, 0.65);
   background:
-    radial-gradient(80% 140% at 8% 0%, rgba(212, 175, 55, 0.28), transparent 55%),
-    linear-gradient(90deg, rgba(14, 42, 24, 0.92), rgba(10, 18, 13, 0.88));
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(20px) saturate(1.2);
 }
 .cl-menu-banner-title {
   font-family: var(--font-display);
@@ -567,13 +606,16 @@
   gap: 8px;
   padding: 9px 14px;
   border-radius: 999px;
-  border: 1px solid var(--cl-line-strong);
-  background: rgba(10, 18, 13, 0.72);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   color: var(--cl-text);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(20px) saturate(1.2);
 }
 .cl-menu-util-btn:hover {
   border-color: var(--cl-pitch-bright);
@@ -794,13 +836,22 @@
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  /* D8 (gelombang 2): "safe center" — bila konten lebih tinggi dari
+     viewport (844x390), pusatkan aman: jangan potong bagian atas
+     (centering biasa mendorong atas keluar jangkauan scroll). */
+  justify-content: safe center;
   gap: 14px;
   padding: max(16px, env(safe-area-inset-top)) 0
     max(16px, env(safe-area-inset-bottom));
-  background:
-    radial-gradient(100% 70% at 50% 0%, #0d2b18 0%, transparent 70%),
-    var(--cl-bg);
+  /* ROMBAK TOTAL (S6): glow radial hijau DIHAPUS. Latar kini scrim
+     linear SEMI-TRANSPARAN supaya foto stadion shell samar terlihat
+     di balik panel kaca layar mode (bukan latar gelap datar). */
+  background: linear-gradient(
+    180deg,
+    rgba(5, 8, 15, 0.62) 0%,
+    rgba(5, 8, 15, 0.5) 55%,
+    rgba(5, 8, 15, 0.72) 100%
+  );
 }
 .cl-modes-header {
   display: flex;
@@ -1008,9 +1059,9 @@
    karena stepper di header sudah cukup. */
 @media (max-height: 560px) {
   .cl-modes {
-    gap: 8px;
-    padding-top: 10px;
-    padding-bottom: 10px;
+    gap: 6px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
   .cl-modes-eyebrow {
     display: none;
@@ -1019,11 +1070,13 @@
     font-size: 24px;
   }
   .cl-modes-grid {
-    gap: 8px;
+    gap: 6px;
   }
   .cl-mode-card-art {
     aspect-ratio: auto;
-    height: 54px;
+    /* D8 (gelombang 2): 54px -> 40px supaya 3 baris grid muat penuh
+       di 844x390 (sebelumnya baris 3 di bawah lipatan). */
+    height: 40px;
   }
   .cl-mode-card-body {
     padding: 8px 10px 10px;
@@ -1041,8 +1094,8 @@
     font-size: 10px;
   }
   .cl-modes-detail {
-    padding: 8px 16px;
-    gap: 14px;
+    padding: 6px 14px;
+    gap: 10px;
   }
   .cl-modes-detail h3 {
     font-size: 18px;
@@ -1074,7 +1127,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 10px;
   max-width: 640px;
   margin: 0 auto;
@@ -1269,4 +1322,287 @@
 }
 .cl-density-expanded .cl-mode-card-body {
   padding: 20px;
+}
+
+/* ============================================================
+   ROMBAK TOTAL — LAYAR JUDUL KACA (Agen 1).
+   Layar pertama yang dilihat user: hero foto stadion VIVID milik
+   sendiri (public/stadium/signal-iduna-park.jpg, bukan stok) +
+   logo COACHLINE besar + 3 kartu kaca + tab bawah kaca + strip
+   info. Klik di mana saja / Enter / "Masuk ke Menu Utama" → menu.
+   Harus muat 844×390, 390×844, 1280×800 — tinggi diatur vh, bukan
+   px tetap; konten berlebih di-scroll .cl-game-screen (bukan
+   overflow hidden di sini).
+   ============================================================ */
+
+.cl-title {
+  position: relative;
+  flex: 1;
+  min-height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.cl-title-bg {
+  position: absolute;
+  inset: 0;
+}
+.cl-title-bg img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 38%;
+}
+.cl-title-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(5, 8, 15, 0.62) 0%, rgba(5, 8, 15, 0.34) 34%, rgba(5, 8, 15, 0.55) 68%, rgba(5, 8, 15, 0.88) 100%);
+  /* ROMBAK TOTAL (S6): vignette radial diganti inset box-shadow —
+     kedalaman tepi yang sama, tanpa glow radial. */
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.5);
+}
+.cl-title-inner {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  width: min(1080px, 96%);
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) 12px
+    max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  text-align: center;
+}
+.cl-title-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--cl-pitch-bright, #4ade80);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.cl-title-logo {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: clamp(44px, min(9vw, 12vh), 96px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  color: var(--cl-text);
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.85);
+}
+.cl-title-logo span {
+  color: var(--cl-pitch-bright, #4ade80);
+}
+.cl-title-tagline {
+  margin-top: -4px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--cl-text-2);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.cl-title-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin-top: 4px;
+}
+.cl-title-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  text-align: left;
+}
+.cl-title-card-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--cl-accent-soft);
+  color: var(--cl-pitch-bright, #4ade80);
+}
+.cl-title-card-icon svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.cl-title-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cl-title-card-label {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.cl-title-card-sub {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--cl-text-2);
+}
+.cl-title-card.is-primary {
+  border-color: rgba(34, 197, 94, 0.55);
+  background:
+    linear-gradient(180deg, rgba(34, 197, 94, 0.16), rgba(34, 197, 94, 0.05)),
+    var(--cl-panel);
+}
+.cl-title-enter {
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--cl-text);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(20px) saturate(1.2);
+}
+.cl-title-enter:hover {
+  border-color: var(--cl-pitch-bright, #4ade80);
+}
+.cl-title-hint {
+  font-size: 12px;
+  color: var(--cl-text-2);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+.cl-title-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.cl-title-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--cl-text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(20px) saturate(1.2);
+}
+.cl-title-tab:hover {
+  border-color: var(--cl-pitch-bright, #4ade80);
+}
+.cl-title-tab[data-active="true"] {
+  background: var(--cl-accent-soft);
+  border-color: rgba(34, 197, 94, 0.55);
+  color: var(--cl-pitch-bright, #4ade80);
+}
+.cl-title-tab svg {
+  width: 16px;
+  height: 16px;
+}
+.cl-title-panel {
+  width: 100%;
+  max-width: 720px;
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--cl-text-2);
+}
+.cl-title-panel strong {
+  color: var(--cl-text);
+}
+.cl-title-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  width: 100%;
+  padding: 9px 16px;
+  font-size: 12px;
+  color: var(--cl-text-2);
+}
+.cl-title-strip b {
+  color: var(--cl-text);
+  font-weight: 700;
+}
+
+/* Landscape pendek (844×390): padatkan — logo ikut vh, kartu ramping,
+   tab + strip tetap satu baris sebisa mungkin. */
+@media (max-height: 480px) {
+  .cl-title-inner {
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .cl-title-logo {
+    font-size: clamp(32px, 10vh, 48px);
+  }
+  .cl-title-tagline {
+    font-size: 12px;
+  }
+  .cl-title-cards {
+    gap: 8px;
+    margin-top: 0;
+  }
+  .cl-title-card {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .cl-title-card-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .cl-title-card-label {
+    font-size: 15px;
+  }
+  .cl-title-card-sub {
+    font-size: 11px;
+  }
+  .cl-title-enter {
+    padding: 8px 18px;
+    font-size: 13px;
+  }
+  .cl-title-hint {
+    display: none;
+  }
+  .cl-title-tab {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+  .cl-title-strip {
+    padding: 6px 12px;
+    font-size: 11px;
+  }
+}
+
+/* Portrait sempit (390×844, di balik OrientationGate): kartu menumpuk
+   vertikal, ikon di kiri, teks tetap 1–2 baris. */
+@media (max-width: 560px) {
+  .cl-title-inner {
+    justify-content: flex-start;
+    padding-top: 28px;
+  }
+  .cl-title-cards {
+    grid-template-columns: 1fr;
+  }
+  .cl-title-logo {
+    font-size: clamp(44px, 13vw, 64px);
+  }
 }

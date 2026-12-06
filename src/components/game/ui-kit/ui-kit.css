@@ -135,7 +135,7 @@
    di Gelombang 4 (lihat :root di atas). */
 .gk-dialog-backdrop, .gk-modal-backdrop {
   position: fixed; inset: 0; z-index: var(--gk-z-modal);
-  background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(8px);
   display: flex; align-items: stretch; justify-content: flex-end;
   animation: gk-dialog-in 300ms var(--cl-ease, cubic-bezier(0.2, 0.7, 0.3, 1)) both;
 }
@@ -149,21 +149,41 @@
 .gk-dialog-backdrop[data-closing="true"] {
   animation: gk-dialog-out 180ms ease both;
 }
+/* ROMBAK TOTAL — popup KACA: panel frosted + border terang 1px +
+   highlight tepi (bukan panel solid). Berlaku untuk SEMUA popup
+   yang memakai GameModal/ConfirmDialog — isi tidak diubah, hanya
+   chrome-nya. */
 .gk-dialog-panel, .gk-modal-panel {
   width: min(560px, 92vw); max-height: 100dvh; overflow-y: auto;
-  background: var(--gk-surface); border-left: 1px solid var(--gk-line);
-  padding: 20px; color: var(--gk-text); box-shadow: -16px 0 48px rgba(0, 0, 0, 0.55);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 14px;
+  padding: 20px; color: var(--gk-text); box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 24px 64px rgba(0, 0, 0, 0.65);
   animation: gk-dialog-side-in 300ms var(--cl-ease, cubic-bezier(0.2, 0.7, 0.3, 1)) both;
+}
+.gk-dialog-panel[data-variant="side"] {
+  border-radius: 0;
+  border-top: none; border-right: none; border-bottom: none;
 }
 .gk-dialog-panel[data-variant="center"],
 .gk-dialog-panel[data-variant="sheet"] {
-  margin: auto; border: 1px solid var(--gk-line); border-radius: 16px;
-  max-height: 88dvh; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  margin: auto; border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14)); border-radius: 14px;
+  max-height: 88dvh; box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 24px 64px rgba(0, 0, 0, 0.65);
   animation-name: gk-dialog-in;
 }
 .gk-dialog-panel[data-variant="confirm"] {
-  margin: auto; border: 1px solid var(--gk-line); border-radius: 16px;
-  max-height: 88dvh; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  margin: auto; border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14)); border-radius: 14px;
+  max-height: 88dvh; box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 24px 64px rgba(0, 0, 0, 0.65);
   animation-name: gk-dialog-in;
 }
 .gk-dialog-panel[data-size="sm"] { width: min(440px, 92vw); }
@@ -173,11 +193,15 @@
 }
 .gk-dialog-head, .gk-modal-head {
   /* Sticky: tombol ✕ selalu terlihat di layar pendek (panel side
-     full-height ikut ter-scroll sebelumnya). */
+     full-height ikut ter-scroll sebelumnya). Kaca: latar translusen
+     + blur supaya isi yang ter-scroll di bawahnya tetap samar. */
   position: sticky; top: 0; z-index: 2;
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
   margin: -20px -20px 0; padding: 20px 20px 12px;
-  background: var(--gk-surface);
+  background: rgba(14, 25, 48, 0.82);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border-bottom: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
 }
 .gk-dialog-close, .gk-modal-close {
   flex: none; width: 32px; height: 32px; border-radius: 50%;
@@ -189,6 +213,32 @@
 .gk-dialog-footer {
   display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
   margin-top: 16px;
+}
+/* Konfirmasi FM27: Batal (ghost) di KIRI, aksi konfirmasi (hijau/
+   danger) di KANAN — bukan keduanya menumpuk di kanan. */
+.gk-dialog-panel[data-variant="confirm"] .gk-dialog-footer {
+  justify-content: space-between;
+}
+/* Input di dalam popup: PUTIH (teks gelap) ala popup FM27 — bukan
+   input gelap. Hanya input native + .cl-input; kontrol custom
+   ui-kit (GameSelect dkk.) tidak disentuh. */
+.gk-dialog-panel input[type="text"],
+.gk-dialog-panel input[type="number"],
+.gk-dialog-panel input[type="email"],
+.gk-dialog-panel input[type="search"],
+.gk-dialog-panel input[type="date"],
+.gk-dialog-panel input:not([type]),
+.gk-dialog-panel select,
+.gk-dialog-panel textarea,
+.gk-dialog-panel .cl-input {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.25);
+}
+.gk-dialog-panel input::placeholder,
+.gk-dialog-panel textarea::placeholder,
+.gk-dialog-panel .cl-input::placeholder {
+  color: #64748b;
 }
 @keyframes gk-dialog-in {
   from { opacity: 0; transform: translateY(6px); }

@@ -48,6 +48,7 @@ import { GameCheckbox, GameGauge, GameSelect, GameToggle } from "@/components/ga
 import { ClubCrest, FlagChip } from "@/components/game/identity";
 import { countryCodeFor, crestColorsForClub, STADIUM_PHOTO_GENERIC, stadiumPhotoForClub } from "@/components/game/career/club-visual";
 import "@/components/game/career/career.css";
+import "@/components/game/career/career-wizard.css";
 
 const COUNTRIES = [
   "Indonesia", "Inggris", "Spanyol", "Jerman", "Italia", "Prancis",
@@ -142,14 +143,7 @@ function ClubStadiumPhotoImg({ clubName }: { clubName: string }) {
         loading="lazy"
         decoding="async"
         onError={() => setFailed(true)}
-        style={{
-          width: "100%",
-          height: 190,
-          objectFit: "cover",
-          display: "block",
-          borderRadius: 8,
-          border: "1px solid var(--cl-line)",
-        }}
+        className="cl-wizard-stadium-photo"
       />
       <p className="mt-1 text-center text-xs text-[var(--cl-text-2)]">
         {shown.stadiumName ?? (shown.actionPhoto ? "Foto aksi generik" : "Foto stadion generik")}
@@ -256,7 +250,7 @@ function SidePanel({
   art?: React.ReactNode;
 }) {
   return (
-    <aside className="cl-wizard-side" aria-label={title}>
+    <aside className="cl-wizard-side cl-glass" aria-label={title}>
       {art}
       <h3 className="cl-wizard-side-title">{title}</h3>
       <div className="cl-wizard-side-body">{children}</div>
@@ -310,6 +304,13 @@ export function GameCareerWizard({
   const [overwriteConfirmed, setOverwriteConfirmed] = useState<number | null>(null);
   /** Karier yang baru saja tersimpan — layar sukses pasca-wizard. */
   const [finished, setFinished] = useState<CareerGame | null>(null);
+  /** ROMBAK TOTAL (Agen C, UI saja — tidak mengubah draft/logika):
+      cari klub di langkah 5 (filter tampilan saja) + pilihan mode di
+      langkah 1 (Mulai Cepat vs Pengaturan Lanjutan, sekadar penanda
+      visual + gulir ke grid tipe). */
+  const [clubQuery, setClubQuery] = useState("");
+  const [modeChoice, setModeChoice] = useState<"quick" | "advanced" | null>(null);
+  const typeGridRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setActive(loadActiveGameCareer());
@@ -369,6 +370,21 @@ export function GameCareerWizard({
     () => clubs.find((c) => c.id === draft.clubId) ?? null,
     [clubs, draft.clubId],
   );
+  // ROMBAK TOTAL (Agen C): liga untuk Mulai Cepat — Premier League bila
+  // termuat, kalau tidak liga pertama. Sama seperti kartu Quick Start lama.
+  const quickLeague = useMemo(
+    () => leagues.find((l) => l.id === "premier-league") ?? leagues[0] ?? null,
+    [leagues],
+  );
+  // ROMBAK TOTAL (Agen C): filter tampilan daftar klub (langkah 5) —
+  // hanya menyaring yang dirender, draft/klub terpilih tidak berubah.
+  const visibleClubs = useMemo(() => {
+    const q = clubQuery.trim().toLowerCase();
+    if (!q) return filteredClubs;
+    return filteredClubs.filter((c) =>
+      `${c.name} ${c.stadium ?? ""} ${c.country}`.toLowerCase().includes(q),
+    );
+  }, [filteredClubs, clubQuery]);
   const selectedType = CAREER_TYPE_META.find((m) => m.id === draft.careerType);
   const selectedLeague = useMemo(
     () => leagues.find((l) => l.id === draft.leagueIds?.[0]) ?? null,
@@ -556,12 +572,12 @@ export function GameCareerWizard({
       ? crestColorsForClub(active.clubName)
       : null;
     return (
-      <main className="cl-career">
+      <main className="cl-career cl-wizard">
         <div className="cl-career-shell">
           <p className="cl-eyebrow">Manager Career · Game</p>
           <h1 className="cl-display mt-2 text-4xl">Karier Aktif</h1>
           <div className="cl-wizard-step mt-6">
-            <div className="cl-career-panel">
+            <div className="cl-career-panel cl-glass">
               <div className="flex items-center gap-4">
                 {activeCrest && (
                   <ClubCrest
@@ -676,7 +692,7 @@ export function GameCareerWizard({
       setSlot([1, 2, 3, 4, 5].find((n) => !slots.map((s) => s.slot).includes(n)) ?? 1);
     };
     return (
-      <main className="cl-career">
+      <main className="cl-career cl-wizard">
         <div className="cl-career-shell">
           <p className="cl-eyebrow">Manager Career · Game</p>
           <h1 className="cl-display mt-2 text-4xl">Kariermu Siap!</h1>
@@ -685,7 +701,7 @@ export function GameCareerWizard({
             untuk melihat jadwal, skuad, dan inbox awalmu.
           </p>
           <div className="cl-wizard-step mt-6">
-            <div className="cl-career-panel">
+            <div className="cl-career-panel cl-glass">
               <div className="flex items-center gap-4">
                 {finishCrest && (
                   <ClubCrest
@@ -761,10 +777,16 @@ export function GameCareerWizard({
   const labelCls = "mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--cl-text-2)]";
 
   return (
-    <main className="cl-career">
+    <main className="cl-career cl-wizard">
       <div className="cl-career-shell">
-        <p className="cl-eyebrow">Manager Career · Musim 2026/27</p>
-        <h1 className="cl-display mt-2 text-4xl">Buat Karier Manajer</h1>
+        {/* ROMBAK TOTAL (Agen C): bar atas kaca ala konsep career-glass. */}
+        <div className="cl-glass cl-wizard-topbar">
+          <div>
+            <p className="cl-eyebrow">Manager Career · Musim 2026/27</p>
+            <h1 className="cl-display mt-2 text-4xl">Buat Karier Manajer</h1>
+          </div>
+          <p className="cl-wizard-topbar-meta">Mode: Karier · Bahasa: Indonesia</p>
+        </div>
 
         <div className="mt-5">
           <WizardStepper step={step} onJump={goTo} visited={visited} />
@@ -792,11 +814,81 @@ export function GameCareerWizard({
           </p>
         )}
 
-        <section className="cl-career-panel mt-4" aria-label={`Langkah ${step + 1}: ${WIZARD_STEPS[step]}`}>
+        {/* key={step} + .cl-anim-enter: tiap pindah langkah panel masuk
+            dengan fade + geser halus (kontrak motion); konten tetap
+            dikontrol draft, jadi remount tidak mengubah data. */}
+        <section key={step} className="cl-career-panel cl-glass cl-anim-enter mt-4" aria-label={`Langkah ${step + 1}: ${WIZARD_STEPS[step]}`}>
           {/* 1 — Tipe Karier */}
           {step === 0 && (
             <div className="cl-wizard-step">
-              <div className="grid gap-3 sm:grid-cols-2">
+              {/* ROMBAK TOTAL (Agen C) — konsep career-glass, panel "Mulai
+                  Karir": dua pilihan eksplisit di awal (katalog FM27 #1).
+                  Mulai Cepat = preset valid lama (klub Inggris + Premier
+                  League bila termuat, lalu lompat ke langkah Klub);
+                  Pengaturan Lanjutan = lanjutkan 13 langkah satu per satu.
+                  UI saja — tidak mengubah draft/logika. */}
+              <div className="cl-wizard-mode-grid cl-stagger sm:col-span-2">
+                <div
+                  className="cl-glass-card cl-wizard-mode-card cl-wizard-mode-card--quick"
+                  data-active={modeChoice === "quick"}
+                >
+                  <p className="cl-section-label">Mulai Cepat</p>
+                  <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+                    {quickLeague
+                      ? `Langsung pilih klub di ${quickLeague.country} (${quickLeague.name}) dengan pengaturan bawaan — negara, liga, dan profil dasar sudah diisi, bisa diubah di langkah berikutnya.`
+                      : "Memuat database liga…"}
+                  </p>
+                  <button
+                    type="button"
+                    className="cl-btn-primary cl-press"
+                    data-testid="quick-start"
+                    disabled={!quickLeague}
+                    onClick={() => {
+                      if (!quickLeague) return;
+                      setModeChoice("quick");
+                      patch({
+                        careerType: "club",
+                        managerGender: "Pria",
+                        nations: [quickLeague.country],
+                        leagueIds: [quickLeague.id],
+                      });
+                      setStep(4);
+                      setVisited((v) => (v.includes(4) ? v : [...v, 4]));
+                    }}
+                  >
+                    Mulai Cepat — pilih klub →
+                  </button>
+                </div>
+                <div
+                  className="cl-glass-card cl-wizard-mode-card"
+                  data-active={modeChoice === "advanced"}
+                >
+                  <p className="cl-section-label">Pengaturan Lanjutan</p>
+                  <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+                    Atur sendiri satu per satu: tipe karier, negara, liga,
+                    klub, profil manajer, gaya melatih, kesulitan, keuangan,
+                    dan opsi lain sebelum memulai.
+                  </p>
+                  <button
+                    type="button"
+                    className="cl-btn-ghost cl-press"
+                    data-testid="advanced-setup"
+                    onClick={() => {
+                      setModeChoice("advanced");
+                      typeGridRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                      });
+                    }}
+                  >
+                    Pengaturan Lanjutan — atur sendiri ↓
+                  </button>
+                </div>
+              </div>
+              <div
+                ref={typeGridRef}
+                className={`grid gap-3 sm:grid-cols-2${modeChoice === "advanced" ? " cl-wizard-type-grid--active" : ""}`}
+              >
                 {CAREER_TYPE_META.map((t) => (
                   <button
                     key={t.id}
@@ -817,6 +909,9 @@ export function GameCareerWizard({
                   </button>
                 ))}
               </div>
+              {/* Kartu Mulai Cepat lama (Agen 3) dipindah ke dua pilihan di
+                  atas langkah ini — logika preset + lompat ke langkah Klub
+                  tidak berubah. */}
               <SidePanel
                 title="Rekomendasi Setup"
                 art={<ManagerBustArt manager={draft.manager} />
@@ -1059,9 +1154,42 @@ export function GameCareerWizard({
                   </div>
                 ) : (
                   <>
-                    <p className="text-sm text-[var(--cl-text-2)]">
+                    {/* ROMBAK TOTAL (Agen C) — konsep career-glass, panel
+                        "Pilih Klub": negara/liga terpilih + cari klub.
+                        Tombol Ubah memakai goTo yang sudah ada; pencarian
+                        hanya menyaring tampilan (draft tidak berubah). */}
+                    <div className="cl-glass-card cl-wizard-club-context">
+                      <span>
+                        Negara: <strong>{(draft.nations ?? []).join(", ") || "—"}</strong>
+                      </span>
+                      <span>
+                        Liga: <strong>{selectedLeague?.name ?? draft.leagueName ?? "—"}</strong>
+                      </span>
+                      <span className="cl-wizard-club-context-actions">
+                        <button type="button" className="cl-btn-ghost cl-press" onClick={() => goTo(2)}>
+                          Ubah negara
+                        </button>
+                        <button type="button" className="cl-btn-ghost cl-press" onClick={() => goTo(3)}>
+                          Ubah liga
+                        </button>
+                      </span>
+                    </div>
+                    <input
+                      type="search"
+                      className="cl-input cl-wizard-club-search w-full"
+                      placeholder="Cari klub…"
+                      value={clubQuery}
+                      onChange={(e) => setClubQuery(e.target.value)}
+                      data-testid="club-search"
+                      aria-label="Cari klub"
+                    />
+                    <p className="mt-3 text-sm text-[var(--cl-text-2)]">
                       Pilih klub dari {filteredClubs.length} klub di liga terpilih
-                      (data nyata musim 2026/27).
+                      (data nyata musim 2026/27)
+                      {clubQuery.trim()
+                        ? ` — menampilkan ${visibleClubs.length} klub yang cocok dengan “${clubQuery.trim()}”`
+                        : ""}
+                      .
                     </p>
                     {/* Foto stadion klub — selalu terlihat di atas daftar
                         (temuan audit live 3 Des: langkah ini tadinya hanya
@@ -1073,8 +1201,14 @@ export function GameCareerWizard({
                         clubName={selectedClub?.name ?? ""}
                       />
                     </div>
-                    <div className="mt-3 grid max-h-[420px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-                      {filteredClubs.map((c) => {
+                    {visibleClubs.length === 0 && (
+                      <p className="mt-3 text-sm text-[var(--cl-text-2)]">
+                        Tidak ada klub yang cocok dengan “{clubQuery.trim()}”.
+                        Hapus pencarian atau pilih liga lain.
+                      </p>
+                    )}
+                    <div className="cl-wizard-club-list mt-3 grid max-h-[420px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                      {visibleClubs.map((c) => {
                         const crest = crestColorsForClub(c.name);
                         return (
                           <button
@@ -1383,7 +1517,7 @@ export function GameCareerWizard({
                 </p>
                 {/* Foto Pelatih (opsional): unggah foto sendiri, disimpan
                     lokal di perangkat — tidak diunggah ke server. */}
-                <div className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] p-3">
+                <div className="cl-glass cl-wizard-photo-box rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface-2)] p-3">
                   <p className="text-sm font-bold">Pakai fotomu sendiri — paling mirip</p>
                   <input
                     ref={photoInputRef}
@@ -1787,7 +1921,53 @@ export function GameCareerWizard({
           {step === 12 && (
             <div className="cl-wizard-step">
               <div>
-                <p className="text-sm text-[var(--cl-text-2)]">
+                {/* ROMBAK TOTAL (Agen C) — konsep career-glass, panel "Mulai
+                    Karir": ringkasan Pengaturan Lanjutan dari data asli
+                    (target dewan, anggaran estimasi, filosofi, kesulitan).
+                    "Durasi kontrak" di konsep TIDAK ditampilkan — tidak ada
+                    di model draft, jangan dipalsukan. */}
+                <div className="cl-glass-card cl-wizard-mode-card">
+                  <p className="cl-section-label">Pengaturan Lanjutan</p>
+                  <div className="mt-2 w-full">
+                    <p className="cl-wizard-adv-row">
+                      <span>Target musim</span>
+                      <span className="flex items-center gap-2">
+                        <strong>{selectedClub?.boardTarget ?? (draft.careerType === "unemployed" ? "Tawaran via inbox" : "—")}</strong>
+                        <button type="button" className="cl-btn-ghost cl-press" onClick={() => goTo(4)}>
+                          Ubah
+                        </button>
+                      </span>
+                    </p>
+                    <p className="cl-wizard-adv-row">
+                      <span>Perkiraan anggaran transfer</span>
+                      <span className="flex items-center gap-2">
+                        <strong>{formatEur(estimatedBudget)}</strong>
+                        <button type="button" className="cl-btn-ghost cl-press" onClick={() => goTo(9)}>
+                          Ubah
+                        </button>
+                      </span>
+                    </p>
+                    <p className="cl-wizard-adv-row">
+                      <span>Filosofi</span>
+                      <span className="flex items-center gap-2">
+                        <strong>{philosophyLabel(draft.coachingStyle?.philosophy)}</strong>
+                        <button type="button" className="cl-btn-ghost cl-press" onClick={() => goTo(7)}>
+                          Ubah
+                        </button>
+                      </span>
+                    </p>
+                    <p className="cl-wizard-adv-row">
+                      <span>Kesulitan</span>
+                      <span className="flex items-center gap-2">
+                        <strong>{difficultyMeta.label}</strong>
+                        <button type="button" className="cl-btn-ghost cl-press" onClick={() => goTo(8)}>
+                          Ubah
+                        </button>
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-4 text-sm text-[var(--cl-text-2)]">
                   Pilih satu dari 5 slot penyimpanan. Karier tersimpan di
                   perangkat ini.
                 </p>
@@ -1899,7 +2079,7 @@ export function GameCareerWizard({
               type="button"
               onClick={() => goTo(step - 1)}
               disabled={step === 0}
-              className="cl-btn-ghost disabled:cursor-not-allowed disabled:opacity-40"
+              className="cl-btn-ghost cl-press disabled:cursor-not-allowed disabled:opacity-40"
               data-testid="wizard-back"
             >
               ← Kembali
@@ -1910,13 +2090,16 @@ export function GameCareerWizard({
               type="button"
               onClick={() => goTo(step + 1)}
               disabled={!canNext}
-              className="cl-btn-primary disabled:cursor-not-allowed"
+              className="cl-btn-primary cl-press disabled:cursor-not-allowed"
               data-testid="wizard-next"
             >
               Lanjut →
             </button>
           )}
         </div>
+        <p className="cl-wizard-foot">
+          Data pemain &amp; klub: 2026/27 · Musim 2026/27
+        </p>
       </div>
     </main>
   );

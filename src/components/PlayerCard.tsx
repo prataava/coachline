@@ -47,7 +47,7 @@ export default function PlayerCard({ player, club, condition, actions }: PlayerC
           <PlayerAvatar name={player.name} position={player.position} size={56} playerId={player.id} number={player.number ?? undefined} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="truncate text-base font-bold text-white">
+              <h3 className="line-clamp-2 text-base font-bold leading-snug text-white">
                 {player.number !== null ? `#${player.number} ` : ""}{player.name}
               </h3>
               <span
@@ -108,7 +108,7 @@ export default function PlayerCard({ player, club, condition, actions }: PlayerC
               SIMULASI — data belum terverifikasi
             </span>
           )}
-          <span className="text-[11px] leading-snug text-zinc-500" title={player.provenance.source}>
+          <span className="min-w-0 text-[11px] leading-snug text-zinc-500" style={{ overflowWrap: "anywhere" }} title={player.provenance.source}>
             Sumber: {player.provenance.source.length > 60
               ? `${player.provenance.source.slice(0, 60)}…`
               : player.provenance.source}{" "}

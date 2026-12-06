@@ -13,6 +13,7 @@
 "use client";
 
 import { useState } from "react";
+import "@/components/coach/legacy-glass.css";
 import type { Player } from "@/lib/data/types";
 import type { PlayerState } from "@/lib/engine/live/types";
 import { defaultRoleForSlot, getFormation, getRole } from "@/lib/engine/tactical-engine";
@@ -89,7 +90,7 @@ export default function LineupPanel({
   const subsLeft = maxSubs - subsUsed;
 
   return (
-    <div className="space-y-4" data-testid="lineup-panel">
+    <div className="cl-glass-scope space-y-4" data-testid="lineup-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold">
           Starting XI — {homeName} · {formation}

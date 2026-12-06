@@ -48,6 +48,7 @@ import type { ReplayProgress } from "@/lib/analysis/replay";
 import { ClubCrest } from "@/components/game/identity";
 import { clubColours, clubCrestStyle } from "@/lib/game/club-colours";
 import { PitchLines } from "@/components/game/ui-kit/PitchLines";
+import { RCheck } from "../r-icons";
 import "./watch.css";
 
 type TabId = "replay" | "highlights" | "tactical" | "stats" | "players";
@@ -312,7 +313,7 @@ export default function WatchScreen() {
   );
 
   return (
-    <div className="wt-wrap" data-testid="watch-screen">
+    <div className="wt-wrap cl-anim-enter" data-testid="watch-screen">
       <header className="wt-head">
         <p className="wt-eyebrow">COACHLINE · WATCH MATCH</p>
         <h1>Watch Match</h1>
@@ -325,7 +326,7 @@ export default function WatchScreen() {
 
       <div className="wt-layout">
         {/* Daftar laga tersimpan */}
-        <aside className="wt-list" aria-label="Daftar pertandingan">
+        <aside className="wt-list cl-glass" aria-label="Daftar pertandingan">
           <h2>Pertandingan Tersimpan ({results.length})</h2>
           {careerScoped && (
             <p className="wt-muted">
@@ -333,7 +334,7 @@ export default function WatchScreen() {
             </p>
           )}
           {results.length === 0 ? (
-            <div data-testid="watch-empty">
+            <div data-testid="watch-empty" className="wt-empty cl-glass">
               <div className="wt-empty-art" aria-hidden="true">
                 <PitchLines orientation="horizontal" />
                 <span className="wt-empty-ball" />
@@ -382,7 +383,7 @@ export default function WatchScreen() {
         </aside>
 
         {/* Detail laga terpilih */}
-        <section className="wt-detail" aria-label="Detail pertandingan">
+        <section className="wt-detail cl-glass" aria-label="Detail pertandingan">
           {!selectedId ? (
             <p className="wt-muted" data-testid="watch-no-selection">
               Pilih satu pertandingan dari daftar untuk menonton ulang.
@@ -452,7 +453,7 @@ export default function WatchScreen() {
                 {detail?.source === "stored"
                   ? "tersimpan saat laga selesai (paling tepercaya)"
                   : "replay deterministik — skor terverifikasi sama dengan skor tersimpan"}
-                {detail?.replayVerified ? " ✓ terverifikasi" : ""}
+                {detail?.replayVerified ? (<><RCheck size={13} /> terverifikasi</>) : ""}
                 {" · "}
                 {result.stadium} · {result.durationMinutes} menit
               </p>

@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import { generateRoomCode, isValidRoomCodeFormat } from "./room-code";
+import { RCheck } from "../r-icons";
 
 export default function PrivateRoom() {
   const [code, setCode] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export default function PrivateRoom() {
   }
 
   return (
-    <div className="cl-online-panel" data-testid="private-room">
+    <div className="cl-online-panel cl-glass cl-anim-enter" data-testid="private-room">
       <h2>Private Room</h2>
       <p className="cl-online-hint">
         Buat kode room untuk bermain dengan teman — begitu server lobby
@@ -92,7 +93,7 @@ export default function PrivateRoom() {
             className="cl-online-ghost"
             onClick={copyCode}
           >
-            {copied ? "Disalin ✓" : "Salin Kode"}
+            {copied ? (<><RCheck size={14} /> Disalin</>) : "Salin Kode"}
           </button>
         )}
       </div>

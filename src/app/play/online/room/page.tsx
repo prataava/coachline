@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import "@/components/coach/legacy-glass.css";
 import Link from "next/link";
 import { ServerNotice, SoonBadge, generateRoomCode } from "../_shared";
 
@@ -9,7 +10,7 @@ export default function OnlineRoomPage() {
   const [joinCode, setJoinCode] = useState("");
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10">
+    <main className="cl-legacy-page mx-auto max-w-6xl px-4 py-10">
       <header className="mb-6">
         <p className="text-sm font-semibold tracking-widest text-pitch-400">
           ONLINE — ROOM FRIENDLY
@@ -26,7 +27,7 @@ export default function OnlineRoomPage() {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         {/* Buat room — kode digenerate lokal, BUKAN room sungguhan */}
-        <section className="rounded-xl border border-zinc-800 bg-night-800 p-5">
+        <section className="cl-glass-card-muted">
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-lg font-bold">Buat Room</h2>
             <SoonBadge label="Kode lokal — belum terhubung" />
@@ -70,7 +71,7 @@ export default function OnlineRoomPage() {
         </section>
 
         {/* Masuk room */}
-        <section className="rounded-xl border border-zinc-800 bg-night-800 p-5">
+        <section className="cl-glass-card-muted">
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-lg font-bold">Masuk Room</h2>
             <SoonBadge label="Butuh server" />

@@ -1,10 +1,14 @@
 "use client";
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+import "@/components/coach/legacy-glass.css";
+import "./tactics.css";
 
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ConfirmDialog, GameGauge, GameSelect, GameTabs, GameToggle, StatBar } from "@/components/game/ui-kit";
+import { ConfirmDialog, GameGauge, GameModal, GameSelect, GameTabs, GameToggle, StatBar } from "@/components/game/ui-kit";
+import { PitchLines, pitchBaseCoord, pitchDisplayCoord, pitchLabelAbove } from "@/components/game/ui-kit/PitchLines";
+import { loadTrainingState, type GameTrainingSessionRecord } from "@/lib/game/training-store";
 import { formatLabelValue, joinWithSeparator, joinWithSpaces } from "@/lib/game/format";
 import type {
   CareerState,
@@ -21,7 +25,6 @@ import { getPlayersByClub } from "@/lib/data/loader";
 import { loadCareer, saveCareer } from "@/lib/store/career-store";
 import { loadActiveGameCareer, saveGameCareer } from "@/lib/game/career-store";
 import { gameCareerToLegacyCareer } from "@/lib/game/game-career-legacy";
-import { loadTrainingState } from "@/lib/game/training-store";
 import {
   FORMATIONS,
   INDIVIDUAL_INSTRUCTIONS,
@@ -387,6 +390,21 @@ function roleStyleFor(roleId: string | null, position: string): { code: string; 
   return { code: "MF", color: "#3b82f6" };
 }
 
+/** Filter posisi Daftar Pemain (konsep kaca) + label grup per lini. */
+const POSITION_FILTERS = [
+  { id: "Semua", label: "Semua" },
+  { id: "GK", label: "Penjaga Gawang" },
+  { id: "DF", label: "Bertahan" },
+  { id: "MF", label: "Gelandang" },
+  { id: "FW", label: "Penyerang" },
+] as const;
+const POSITION_GROUP_LABELS: Record<"GK" | "DF" | "MF" | "FW", string> = {
+  GK: "Penjaga Gawang",
+  DF: "Bertahan",
+  MF: "Gelandang",
+  FW: "Penyerang",
+};
+
 function TacticsPageInner() {
   const [loading, setLoading] = useState(true);
   const [career, setCareer] = useState<CareerState | null>(null);
@@ -405,6 +423,15 @@ function TacticsPageInner() {
   const [manualOverall, setManualOverall] = useState(70);
   /** Karier turunan karier game (FIX-4): tidak ada karier klasik. */
   const [derivedFromGame, setDerivedFromGame] = useState(false);
+  /** Tab konsep kaca: Formasi / Bentuk / Pertahanan / Serangan / Bola Mati. */
+  const [tab, setTab] = useState<"formasi" | "bentuk" | "pertahanan" | "serangan" | "bola-mati">("formasi");
+  /** Filter posisi di Daftar Pemain (konsep: Semua / Penjaga Gawang / Bertahan / Gelandang / Penyerang). */
+  const [rosterFilter, setRosterFilter] = useState<"Semua" | "GK" | "DF" | "MF" | "FW">("Semua");
+  /** Toggle "Tampilkan Instruksi" (konsep): chip instruksi di bawah lapangan. */
+  const [showInstructions, setShowInstructions] = useState(true);
+  /** Popup Simpan Taktik (GameModal). */
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveName, setSaveName] = useState("");
 
   // Muat karier + roster sekali saat halaman dibuka.
   useEffect(() => {
@@ -503,8 +530,8 @@ function TacticsPageInner() {
 
   if (loading) {
     return (
-      <main className="cl-fade-up mx-auto max-w-6xl px-4 py-10">
-        <div className="cl-card-static p-8 text-center">
+      <main className="cl-legacy-page cl-fade-up cl-anim-enter mx-auto max-w-6xl px-4 py-10">
+        <div className="cl-glass-card p-8 text-center">
           <p className="text-lg font-bold">Memuat karier…</p>
           <p className="mt-1 text-sm text-[var(--cl-text-2)]">Taktik dan skuad klubmu sedang dimuat.</p>
         </div>
@@ -515,10 +542,10 @@ function TacticsPageInner() {
   // --- Belum ada karier ------------------------------------------------------
   if (!career || !activeTactic) {
     return (
-      <main className="cl-fade-up mx-auto max-w-4xl px-4 py-10">
+      <main className="cl-legacy-page cl-fade-up cl-anim-enter mx-auto max-w-4xl px-4 py-10">
         <p className="cl-eyebrow">Editor Taktik</p>
         <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Taktik</h1>
-        <div className="cl-card-static mt-6 p-6">
+        <div className="cl-glass-card mt-6 p-6">
           <h2 className="text-lg font-bold">Belum ada karier</h2>
           <p className="mt-2 text-sm leading-relaxed text-[var(--cl-text-2)]">
             Tactical editor membutuhkan karier aktif: buat dulu identitas pelatihmu,
@@ -543,8 +570,20 @@ function TacticsPageInner() {
   const slots = tacticSlots(activeTactic);
   const ipSlots = shapeForPhase(slots, "inPossession");
   const oopSlots = shapeForPhase(slots, "outOfPossession");
-  const singleSlots =
-    phase === "inPossession" ? ipSlots : phase === "outOfPossession" ? oopSlots : slots;
+  // Fase lapangan mengikuti tab konsep: Pertahanan = kehilangan bola,
+  // Serangan = menguasai bola; tab lain memakai pilihan fase tab Bentuk.
+  const displayPhase: PitchPhase =
+    tab === "pertahanan"
+      ? "outOfPossession"
+      : tab === "serangan"
+        ? "inPossession"
+        : phase;
+  const displaySlots =
+    displayPhase === "inPossession"
+      ? ipSlots
+      : displayPhase === "outOfPossession"
+        ? oopSlots
+        : slots;
   const isCustom = !!activeTactic.customSlots;
   const validation = validateFormation(slots);
   const selectedSlotData = selectedSlot !== null ? slots[selectedSlot] : null;
@@ -594,14 +633,20 @@ function TacticsPageInner() {
   // (+2 per drill taktik, maks. +20, dari 50 sesi latihan terakhir klub
   // ini) — taktik yang dilatih benar-benar terasa di gauge ini.
   const assignedCount = lineupPlayers.filter((p) => p !== undefined).length;
-  let tacticalDrillCount = 0;
+  // Riwayat sesi latihan klub (data asli — strip "Sesi Latihan" di bawah
+  // lapangan memakai sesi terakhir; bila belum ada, tampil jujur).
+  let trainingSessions: GameTrainingSessionRecord[] = [];
   try {
-    tacticalDrillCount = (
-      loadTrainingState(career.contract.clubId)?.sessions ?? []
-    ).filter((s) => s.kind === "tactical").length;
+    trainingSessions =
+      loadTrainingState(career.contract.clubId)?.sessions ?? [];
   } catch {
-    tacticalDrillCount = 0;
+    trainingSessions = [];
   }
+  const tacticalDrillCount = trainingSessions.filter(
+    (s) => s.kind === "tactical",
+  ).length;
+  const lastTrainingSession =
+    trainingSessions[trainingSessions.length - 1] ?? null;
   const tacticalBonus = Math.min(20, tacticalDrillCount * 2);
   const effectiveness = {
     understanding:
@@ -720,12 +765,12 @@ function TacticsPageInner() {
     });
   };
 
-  const saveAsPreset = () => {
+  const saveAsPreset = (nameInput?: string) => {
     if (career!.tactics.length >= MAX_TACTICS) {
       setNotice(`Maksimal ${MAX_TACTICS} taktik tersimpan — hapus salah satu dulu.`);
       return;
     }
-    const name = presetName.trim() || `${activeTactic.name} Kustom`;
+    const name = (nameInput ?? presetName).trim() || `${activeTactic.name} Kustom`;
     const copy = duplicateTactic(activeTactic);
     copy.name = name;
     if (!copy.customSlots) copy.customSlots = slots.map((s) => ({ ...s }));
@@ -734,6 +779,23 @@ function TacticsPageInner() {
       `Preset "${name}" disimpan dan diaktifkan.`,
     );
     setPresetName("");
+  };
+
+  /** Reset ke formasi bawaan (dipakai tombol RESET di Daftar Pemain
+   *  dan tombol "Kembalikan ke Formasi Bawaan" di tab Formasi).
+   *  Batch 7: reset JUGA mereset role ke bawaan formasi — dulu role
+   *  lama tertinggal (CB bisa tetap ber-role Striker). */
+  const resetToBaseFormation = () => {
+    if (!career || !activeTactic) return;
+    const fresh = createTactic(activeTactic.name, activeTactic.formationId);
+    updateTactic(
+      {
+        ...activeTactic,
+        customSlots: undefined,
+        roles: fresh.roles,
+      },
+      `Kembali ke formasi bawaan ${getFormation(activeTactic.formationId)?.name ?? activeTactic.formationId} — posisi kustom dan role direset ke bawaan.`,
+    );
   };
 
   const addManualPlayer = () => {
@@ -792,8 +854,8 @@ function TacticsPageInner() {
   }
 
   return (
-    <main className="cl-fade-up mx-auto max-w-[1440px] px-3 py-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <main className="cl-legacy-page cl-tactics-page cl-fade-up cl-anim-enter mx-auto max-w-[1440px] px-3 py-4">
+      <div className="cl-topbar">
         <div>
           <p className="cl-eyebrow">
             {joinWithSeparator(" · ", "Editor Taktik", formatLabelValue("Musim", career.season))}
@@ -852,118 +914,337 @@ function TacticsPageInner() {
         </div>
       )}
 
+      {/* Tab konsep kaca — Formasi / Bentuk / Pertahanan / Serangan /
+          Bola Mati. Bola Mati tidak punya data di engine taktik, jadi
+          tabnya menampilkan empty state jujur (bukan panel palsu). */}
+      <nav className="cl-tabstrip mt-4" aria-label="Bagian taktik" role="tablist">
+        {(
+          [
+            ["formasi", "Formasi"],
+            ["bentuk", "Bentuk"],
+            ["pertahanan", "Pertahanan"],
+            ["serangan", "Serangan"],
+            ["bola-mati", "Bola Mati"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-pressed={tab === id}
+            onClick={() => setTab(id)}
+            className="cl-press"
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       {/* Landscape-first: dua kolom bertahan sejak 760px (844×390 ikut dua kolom),
           bukan baru di lg — lapangan kiri, panel kanan (pola FM26/27). */}
       <div className="mt-4 grid gap-4 min-[760px]:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
         {/* ------------------------------ Kiri: lapangan ------------------------------ */}
         <section className="min-w-0">
-          <GameTabs
-            tabs={[
-              { id: "combined", label: "Gabungan" },
-              { id: "inPossession", label: "Menguasai Bola" },
-              { id: "outOfPossession", label: "Kehilangan Bola" },
-              { id: "both", label: "Keduanya" },
-            ]}
-            active={phase}
-            onChange={(id) => setPhase(id as PitchPhase)}
-            testId="tactics-phase-tabs"
-          />
-          <p className="mt-2 text-xs text-[var(--cl-text-3)]">
-            {phase === "combined"
-              ? "Bentuk dasar: susunan XI tanpa pergeseran fase."
-              : phase === "inPossession"
-                ? "Bentuk menyerang: tim naik dan melebar."
-                : phase === "outOfPossession"
-                  ? "Bentuk bertahan: tim turun dan merapat."
-                  : "Dua bentuk berdampingan ala FM26: kiri saat menguasai bola, kanan saat kehilangan bola."}
-          </p>
+          {/* Kartu kaca lapangan (konsep: lapangan kiri + chip instruksi
+              + strip sesi latihan + toggle instruksi). */}
+          <div className="cl-glass cl-anim-enter p-3 sm:p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="cl-section-label">
+                {tab === "pertahanan"
+                  ? "Bentuk Bertahan — Saat Kehilangan Bola"
+                  : tab === "serangan"
+                    ? "Bentuk Menyerang — Saat Menguasai Bola"
+                    : tab === "bola-mati"
+                      ? "Bola Mati"
+                      : tab === "bentuk"
+                        ? "Bentuk Tim"
+                        : `Formasi — ${getFormation(activeTactic.formationId)?.name ?? activeTactic.formationId}`}
+              </h2>
+              <span className="text-xs font-bold text-[var(--cl-text-2)]">
+                {formatLabelValue("XI terisi", `${assignedCount} dari 11`)}
+              </span>
+            </div>
 
-          {phase === "both" ? (
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <TacticsPitch
-                label="Saat Menguasai Bola"
-                phase="inPossession"
-                slots={ipSlots}
-                lineupPlayers={lineupPlayers}
-                roleIds={roleIds}
-                selectedSlot={selectedSlot}
-                onSelect={setSelectedSlot}
-                onMove={handleSlotMove}
-                compact
-              />
-              <TacticsPitch
-                label="Saat Kehilangan Bola"
-                phase="outOfPossession"
-                slots={oopSlots}
-                lineupPlayers={lineupPlayers}
-                roleIds={roleIds}
-                selectedSlot={selectedSlot}
-                onSelect={setSelectedSlot}
-                onMove={handleSlotMove}
-                compact
+            {tab === "bentuk" && (
+              <>
+                <div className="mt-3">
+                  <GameTabs
+                    tabs={[
+                      { id: "combined", label: "Gabungan" },
+                      { id: "inPossession", label: "Menguasai Bola" },
+                      { id: "outOfPossession", label: "Kehilangan Bola" },
+                      { id: "both", label: "Keduanya" },
+                    ]}
+                    active={phase}
+                    onChange={(id) => setPhase(id as PitchPhase)}
+                    testId="tactics-phase-tabs"
+                  />
+                </div>
+                <p className="mt-2 text-xs text-[var(--cl-text-3)]">
+                  {phase === "combined"
+                    ? "Bentuk dasar: susunan XI tanpa pergeseran fase."
+                    : phase === "inPossession"
+                      ? "Bentuk menyerang: tim naik dan melebar."
+                      : phase === "outOfPossession"
+                        ? "Bentuk bertahan: tim turun dan merapat."
+                        : "Dua bentuk berdampingan ala FM26: kiri saat menguasai bola, kanan saat kehilangan bola."}
+                </p>
+              </>
+            )}
+            {tab !== "bentuk" && tab !== "bola-mati" && (
+              <p className="mt-2 text-xs text-[var(--cl-text-3)]">
+                {tab === "pertahanan"
+                  ? "Bentuk bertahan: tim turun dan merapat."
+                  : tab === "serangan"
+                    ? "Bentuk menyerang: tim naik dan melebar."
+                    : "Bentuk dasar: susunan XI tanpa pergeseran fase."}
+              </p>
+            )}
+
+            {tab !== "bola-mati" && (
+              displayPhase === "both" ? (
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <TacticsPitch
+                    label="Saat Menguasai Bola"
+                    phase="inPossession"
+                    slots={ipSlots}
+                    lineupPlayers={lineupPlayers}
+                    roleIds={roleIds}
+                    selectedSlot={selectedSlot}
+                    onSelect={setSelectedSlot}
+                    onMove={handleSlotMove}
+                    compact
+                  />
+                  <TacticsPitch
+                    label="Saat Kehilangan Bola"
+                    phase="outOfPossession"
+                    slots={oopSlots}
+                    lineupPlayers={lineupPlayers}
+                    roleIds={roleIds}
+                    selectedSlot={selectedSlot}
+                    onSelect={setSelectedSlot}
+                    onMove={handleSlotMove}
+                    compact
+                  />
+                </div>
+              ) : (
+                <TacticsPitch
+                  label={
+                    displayPhase === "inPossession"
+                      ? "Saat Menguasai Bola"
+                      : displayPhase === "outOfPossession"
+                        ? "Saat Kehilangan Bola"
+                        : "Bentuk Tim"
+                  }
+                  phase={displayPhase === "combined" ? "combined" : displayPhase}
+                  slots={displaySlots}
+                  lineupPlayers={lineupPlayers}
+                  roleIds={roleIds}
+                  selectedSlot={selectedSlot}
+                  onSelect={setSelectedSlot}
+                  onMove={handleSlotMove}
+                />
+              )
+            )}
+            {tab === "bola-mati" && (
+              <div className="cl-glass-card-muted mt-3 p-4">
+                <p className="text-sm font-bold">Bola mati belum tersedia</p>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--cl-text-2)]">
+                  Editor ini belum menyimpan pengambil tendangan bebas, penalti,
+                  atau sepak pojok — data bola mati belum ada di engine taktik.
+                  Yang tersedia: formasi, role, dan instruksi tim.
+                </p>
+              </div>
+            )}
+            {tab !== "bola-mati" && (
+              <p className="mt-2 text-center text-xs text-[var(--cl-text-3)]">
+                Klik slot untuk memilih pemain &amp; role. Seret slot untuk memindahkan posisi secara bebas —
+                formasi berubah menjadi kustom.
+              </p>
+            )}
+
+            {/* Chip instruksi (konsep) — nilai dari state taktik yang ada. */}
+            {showInstructions && tab !== "bola-mati" && (
+              <div className="mt-3 flex flex-wrap gap-2" aria-label="Instruksi aktif">
+                <span className="rounded-full border border-[var(--cl-border)] bg-[var(--cl-panel-2,#16233d)] px-3 py-1.5 text-xs font-semibold">
+                  {formatLabelValue("Mentalitas", PHILOSOPHY_LABELS[career.manager.philosophy])}
+                </span>
+                <span className="rounded-full border border-[var(--cl-border)] bg-[var(--cl-panel-2,#16233d)] px-3 py-1.5 text-xs font-semibold">
+                  {formatLabelValue("Tekanan", activeTactic.teamInstructions.outOfPossession.pressingIntensity)}
+                </span>
+                <span className="rounded-full border border-[var(--cl-border)] bg-[var(--cl-panel-2,#16233d)] px-3 py-1.5 text-xs font-semibold">
+                  {formatLabelValue("Lebar", activeTactic.teamInstructions.inPossession.width)}
+                </span>
+              </div>
+            )}
+
+            {/* Strip sesi latihan (konsep) — data asli sesi terakhir; bila
+                belum ada, jujur "belum ada". Toggle instruksi (konsep). */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cl-line)] pt-3">
+              <p className="text-xs text-[var(--cl-text-2)]">
+                {lastTrainingSession
+                  ? joinWithSeparator(
+                      " · ",
+                      `Sesi Latihan: ${lastTrainingSession.drillName}`,
+                      `Durasi ${lastTrainingSession.durationMin} menit`,
+                    )
+                  : "Sesi Latihan: belum ada sesi latihan tercatat — jalankan sesi dari layar Latihan."}
+              </p>
+              <GameToggle
+                label="Tampilkan Instruksi"
+                checked={showInstructions}
+                onChange={setShowInstructions}
               />
             </div>
-          ) : (
-            <TacticsPitch
-              label={
-                phase === "inPossession"
-                  ? "Saat Menguasai Bola"
-                  : phase === "outOfPossession"
-                    ? "Saat Kehilangan Bola"
-                    : "Bentuk Tim"
-              }
-              phase={phase === "combined" ? "combined" : phase}
-              slots={singleSlots}
-              lineupPlayers={lineupPlayers}
-              roleIds={roleIds}
-              selectedSlot={selectedSlot}
-              onSelect={setSelectedSlot}
-              onMove={handleSlotMove}
-            />
-          )}
-          <p className="mt-2 text-center text-xs text-[var(--cl-text-3)]">
-            Klik slot untuk memilih pemain &amp; role. Seret slot untuk memindahkan posisi secara bebas —
-            formasi berubah menjadi kustom.
-          </p>
+          </div>
 
-          {/* Cadangan (S1–S15 ala FM26) — klik untuk menugaskan ke slot terpilih */}
-          <h2 className="mt-5 text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
-            {formatLabelValue("Cadangan", benchPlayers.length > 0 ? `S1–S${benchPlayers.length}` : null)}
-          </h2>
-          {benchPlayers.length > 0 ? (
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {benchPlayers.map((p, i) => (
-                <li key={`${p?.id ?? "kosong"}-${i}`}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!p) return;
-                      if (selectedSlot === null) {
-                        setNotice("Pilih slot di lapangan dulu, lalu klik cadangan untuk menugaskannya.");
-                        return;
-                      }
-                      assignPlayer(selectedSlot, p.id);
-                    }}
-                    className="rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:border-pitch-500/60"
-                    title={p ? joinWithSeparator(" · ", p.name, p.detail, formatLabelValue("OVR", p.overall)) : "Slot cadangan kosong"}
-                  >
-                    {p
-                      ? joinWithSeparator(
-                          " · ",
-                          `S${i + 1}`,
-                          p.number ? `No. ${p.number}` : null,
-                          shortName(p.name),
-                          p.detail,
-                        )
-                      : `S${i + 1} — Kosong`}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-xs text-[var(--cl-text-3)]">
-              Belum ada pemain cadangan — atur skuad dan bangku cadangan dari layar Skuad.
-            </p>
+          {/* --- Konten tab Bentuk: cadangan + transisi --- */}
+          {tab === "bentuk" && (
+            <div className="cl-anim-enter">
+              <h2 className="mt-5 text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
+                {formatLabelValue("Cadangan", benchPlayers.length > 0 ? `S1–S${benchPlayers.length}` : null)}
+              </h2>
+              {benchPlayers.length > 0 ? (
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {benchPlayers.map((p, i) => (
+                    <li key={`${p?.id ?? "kosong"}-${i}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!p) return;
+                          if (selectedSlot === null) {
+                            setNotice("Pilih slot di lapangan dulu, lalu klik cadangan untuk menugaskannya.");
+                            return;
+                          }
+                          assignPlayer(selectedSlot, p.id);
+                        }}
+                        className="cl-press rounded-xl border border-[var(--cl-line)] bg-[var(--cl-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:border-pitch-500/60"
+                        title={p ? joinWithSeparator(" · ", p.name, p.detail, formatLabelValue("OVR", p.overall)) : "Slot cadangan kosong"}
+                      >
+                        {p
+                          ? joinWithSeparator(
+                              " · ",
+                              `S${i + 1}`,
+                              p.number ? `No. ${p.number}` : null,
+                              shortName(p.name),
+                              p.detail,
+                            )
+                          : `S${i + 1} — Kosong`}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-xs text-[var(--cl-text-3)]">
+                  Belum ada pemain cadangan — atur skuad dan bangku cadangan dari layar Skuad.
+                </p>
+              )}
+              <div className="cl-glass-card mt-4 p-4">
+                <InstructionGroup title="Transisi (In Transition)">
+                  <InstructionToggle
+                    label="Counter-press (rebut seketika)"
+                    checked={activeTactic.teamInstructions.inTransition.counterPress}
+                    onChange={(v) => setInstruction("inTransition", "counterPress", v)}
+                  />
+                  <InstructionToggle
+                    label="Serangan balik cepat"
+                    checked={activeTactic.teamInstructions.inTransition.counterAttack}
+                    onChange={(v) => setInstruction("inTransition", "counterAttack", v)}
+                  />
+                  <InstructionToggle
+                    label="Regroup (kembali ke bentuk)"
+                    checked={activeTactic.teamInstructions.inTransition.regroup}
+                    onChange={(v) => setInstruction("inTransition", "regroup", v)}
+                  />
+                  <InstructionSelect
+                    label="Distribusi kiper"
+                    value={activeTactic.teamInstructions.inTransition.gkDistribution}
+                    options={["Pendek", "Campuran", "Panjang"]}
+                    onChange={(v) => setInstruction("inTransition", "gkDistribution", v)}
+                  />
+                </InstructionGroup>
+              </div>
+            </div>
+          )}
+
+          {/* --- Konten tab Pertahanan: instruksi saat kehilangan bola --- */}
+          {tab === "pertahanan" && (
+            <div className="cl-glass-card cl-anim-enter mt-4 p-4">
+              <InstructionGroup title="Saat Kehilangan Bola (Out of Possession)">
+                <InstructionSelect
+                  label="Garis pertahanan"
+                  value={activeTactic.teamInstructions.outOfPossession.defensiveLine}
+                  options={["Rendah", "Sedang", "Tinggi", "Sangat Tinggi"]}
+                  onChange={(v) => setInstruction("outOfPossession", "defensiveLine", v)}
+                />
+                <InstructionSelect
+                  label="Garis pressing"
+                  value={activeTactic.teamInstructions.outOfPossession.lineOfEngagement}
+                  options={["Rendah", "Sedang", "Tinggi"]}
+                  onChange={(v) => setInstruction("outOfPossession", "lineOfEngagement", v)}
+                />
+                <InstructionSelect
+                  label="Pressing"
+                  value={activeTactic.teamInstructions.outOfPossession.pressingIntensity}
+                  options={["Rendah", "Sedang", "Tinggi", "Ekstrem"]}
+                  onChange={(v) => setInstruction("outOfPossession", "pressingIntensity", v)}
+                />
+                <InstructionSelect
+                  label="Tekel"
+                  value={activeTactic.teamInstructions.outOfPossession.tackling}
+                  options={["Hati-hati", "Normal", "Agresif"]}
+                  onChange={(v) => setInstruction("outOfPossession", "tackling", v)}
+                />
+                <InstructionToggle
+                  label="Jebakan offside"
+                  checked={activeTactic.teamInstructions.outOfPossession.offsideTrap}
+                  onChange={(v) => setInstruction("outOfPossession", "offsideTrap", v)}
+                />
+              </InstructionGroup>
+            </div>
+          )}
+
+          {/* --- Konten tab Serangan: instruksi saat menguasai bola --- */}
+          {tab === "serangan" && (
+            <div className="cl-glass-card cl-anim-enter mt-4 p-4">
+              <InstructionGroup title="Saat Menguasai Bola (In Possession)">
+                <InstructionSelect
+                  label="Lebar permainan"
+                  value={activeTactic.teamInstructions.inPossession.width}
+                  options={["Sempit", "Sedang", "Lebar"]}
+                  onChange={(v) => setInstruction("inPossession", "width", v)}
+                />
+                <InstructionSelect
+                  label="Tempo"
+                  value={activeTactic.teamInstructions.inPossession.tempo}
+                  options={["Lambat", "Sedang", "Cepat", "Sangat Cepat"]}
+                  onChange={(v) => setInstruction("inPossession", "tempo", v)}
+                />
+                <InstructionSelect
+                  label="Directness umpan"
+                  value={activeTactic.teamInstructions.inPossession.passingDirectness}
+                  options={["Pendek", "Campuran", "Langsung"]}
+                  onChange={(v) => setInstruction("inPossession", "passingDirectness", v)}
+                />
+                <InstructionSelect
+                  label="Build-up"
+                  value={activeTactic.teamInstructions.inPossession.buildUp}
+                  options={["Dari Belakang", "Campuran", "Panjang"]}
+                  onChange={(v) => setInstruction("inPossession", "buildUp", v)}
+                />
+                <InstructionToggle
+                  label="Work ball into box"
+                  checked={activeTactic.teamInstructions.inPossession.workBallIntoBox}
+                  onChange={(v) => setInstruction("inPossession", "workBallIntoBox", v)}
+                />
+                <InstructionToggle
+                  label="Early crosses"
+                  checked={activeTactic.teamInstructions.inPossession.earlyCrosses}
+                  onChange={(v) => setInstruction("inPossession", "earlyCrosses", v)}
+                />
+              </InstructionGroup>
+            </div>
           )}
           {placeholderCount > 0 && (
             <p className="mt-3 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-xs leading-relaxed text-amber-200" role="note">
@@ -974,90 +1255,206 @@ function TacticsPageInner() {
             </p>
           )}
 
-          {/* Pilih formasi — grid visual: mini lapangan + titik slot (bukan dropdown) */}
-          <h2 className="mt-5 text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
-            Formasi Bawaan
-          </h2>
-          <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {FORMATIONS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => applyFormation(f.id)}
-                aria-pressed={activeTactic.formationId === f.id && !isCustom}
-                className={`rounded-xl border p-2 text-center transition ${
-                  activeTactic.formationId === f.id && !isCustom
-                    ? "border-pitch-400 bg-pitch-500/20"
-                    : "border-[var(--cl-line)] bg-[var(--cl-surface)] hover:border-pitch-500/60"
-                }`}
-              >
-                <FormationMiniPitch formation={f} />
-                <span
-                  className={`mt-1.5 block text-xs font-bold ${
-                    activeTactic.formationId === f.id && !isCustom
-                      ? "text-[var(--cl-pitch-bright)]"
-                      : "text-[var(--cl-text)]"
-                  }`}
-                >
-                  {f.name}
-                </span>
-              </button>
-            ))}
-          </div>
+          {/* --- Konten tab Formasi: pilih formasi + simpan preset --- */}
+          {tab === "formasi" && (
+            <div className="cl-anim-enter">
+              <h2 className="mt-5 text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
+                Formasi Bawaan
+              </h2>
+              <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {FORMATIONS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => applyFormation(f.id)}
+                    aria-pressed={activeTactic.formationId === f.id && !isCustom}
+                    className={`cl-press rounded-xl border p-2 text-center transition ${
+                      activeTactic.formationId === f.id && !isCustom
+                        ? "border-pitch-400 bg-pitch-500/20"
+                        : "border-[var(--cl-line)] bg-[var(--cl-surface)] hover:border-pitch-500/60"
+                    }`}
+                  >
+                    <FormationMiniPitch formation={f} />
+                    <span
+                      className={`mt-1.5 block text-xs font-bold ${
+                        activeTactic.formationId === f.id && !isCustom
+                          ? "text-[var(--cl-pitch-bright)]"
+                          : "text-[var(--cl-text)]"
+                      }`}
+                    >
+                      {f.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
 
-          {/* Simpan sebagai preset */}
-          <div className="cl-card-static mt-4 flex flex-wrap items-center gap-2 p-3">
-            <input
-              value={presetName}
-              onChange={(e) => setPresetName(e.target.value)}
-              placeholder={`Nama preset, mis. "${activeTactic.name} Kustom"`}
-              className="cl-input min-w-0 flex-1"
-            />
-            <button
-              type="button"
-              onClick={saveAsPreset}
-              disabled={career.tactics.length >= MAX_TACTICS}
-              className="cl-btn-primary disabled:opacity-40"
-            >
-              Simpan sebagai Preset
-            </button>
-            {isCustom && (
-              <button
-                type="button"
-                onClick={() => {
-                  // Batch 7: reset ke formasi bawaan JUGA mereset role ke
-                  // bawaan formasi — dulu role lama tertinggal (CB bisa
-                  // tetap ber-role Striker).
-                  const fresh = createTactic(
-                    activeTactic.name,
-                    activeTactic.formationId,
-                  );
-                  updateTactic(
-                    {
-                      ...activeTactic,
-                      customSlots: undefined,
-                      roles: fresh.roles,
-                    },
-                    `Kembali ke formasi bawaan ${getFormation(activeTactic.formationId)?.name ?? activeTactic.formationId} — posisi kustom dan role direset ke bawaan.`,
-                  );
-                }}
-                className="cl-btn-ghost"
-              >
-                Kembalikan ke Formasi Bawaan
-              </button>
-            )}
-            {career.tactics.length >= MAX_TACTICS && (
-              <p className="w-full text-xs text-amber-300">
-                Maksimal {MAX_TACTICS} taktik tersimpan — hapus salah satu dulu untuk menyimpan preset baru.
-              </p>
-            )}
-          </div>
+              <div className="cl-glass-card mt-4 flex flex-wrap items-center gap-2 p-3">
+                <input
+                  value={presetName}
+                  onChange={(e) => setPresetName(e.target.value)}
+                  placeholder={`Nama preset, mis. "${activeTactic.name} Kustom"`}
+                  className="cl-input min-w-0 flex-1"
+                />
+                <button
+                  type="button"
+                  onClick={() => saveAsPreset()}
+                  disabled={career.tactics.length >= MAX_TACTICS}
+                  className="cl-btn-primary disabled:opacity-40"
+                >
+                  Simpan sebagai Preset
+                </button>
+                {isCustom && (
+                  <button
+                    type="button"
+                    onClick={resetToBaseFormation}
+                    className="cl-btn-ghost"
+                  >
+                    Kembalikan ke Formasi Bawaan
+                  </button>
+                )}
+                {career.tactics.length >= MAX_TACTICS && (
+                  <p className="w-full text-xs text-amber-300">
+                    Maksimal {MAX_TACTICS} taktik tersimpan — hapus salah satu dulu untuk menyimpan preset baru.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* --------------------------- Kanan: panel-panel --------------------------- */}
         <aside className="min-w-0 space-y-5">
+          {/* Daftar Pemain (konsep kaca): filter posisi, nomor + nama +
+              bar stamina, grup per lini; klik baris = pilih slot.
+              RESET / SIMPAN TAKTIK di bawah daftar. */}
+          <section className="cl-glass-card cl-anim-enter p-4" aria-label="Daftar Pemain">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
+                Daftar Pemain
+              </h2>
+              <span className="rounded-full bg-[var(--cl-accent-soft)] px-2.5 py-1 text-xs font-bold text-[var(--cl-accent)]">
+                {assignedCount} Pemain
+              </span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter posisi">
+              {POSITION_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={rosterFilter === f.id}
+                  onClick={() => setRosterFilter(f.id)}
+                  className={`cl-press rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                    rosterFilter === f.id
+                      ? "border-pitch-400 bg-pitch-500 text-white"
+                      : "border-[var(--cl-line)] bg-[var(--cl-surface-2)] text-[var(--cl-text-2)] hover:border-pitch-500/60"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="cl-tactics-roster mt-1">
+              {(
+                (["GK", "DF", "MF", "FW"] as const).filter(
+                  (pos) => rosterFilter === "Semua" || rosterFilter === pos,
+                )
+              ).map((pos) => {
+                const rows = slots
+                  .map((slot, i) => ({ slot, i, player: lineupPlayers[i] }))
+                  .filter((r) => r.slot.position === pos);
+                if (rows.length === 0) return null;
+                return (
+                  <div key={pos} className="mt-3">
+                    {rosterFilter === "Semua" && (
+                      <p className="cl-section-label">{POSITION_GROUP_LABELS[pos]}</p>
+                    )}
+                    <ul className="mt-1.5 space-y-1.5">
+                      {rows.map(({ slot, i, player }) => (
+                        <li key={i}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedSlot(i)}
+                            aria-pressed={selectedSlot === i}
+                            className={`cl-press flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition ${
+                              selectedSlot === i
+                                ? "border-pitch-400 bg-pitch-500/15"
+                                : "border-[var(--cl-line)] bg-[var(--cl-surface-2)] hover:border-pitch-500/60"
+                            }`}
+                          >
+                            <span
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black text-white"
+                              style={{
+                                backgroundColor: roleStyleFor(roleIds[i] ?? null, slot.position).color,
+                              }}
+                            >
+                              {player?.number ?? i + 1}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm font-bold leading-tight">
+                                {player ? player.name : `Slot ${i + 1} — Kosong`}
+                              </span>
+                              <span className="block text-xs text-[var(--cl-text-2)]">
+                                {player
+                                  ? joinWithSeparator(
+                                      " · ",
+                                      slot.detail,
+                                      `Stamina ${player.attributes.stamina}%`,
+                                    )
+                                  : slot.detail}
+                              </span>
+                              {player && (
+                                <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/10">
+                                  <span
+                                    className="block h-full rounded-full"
+                                    style={{
+                                      width: `${clamp(player.attributes.stamina, 0, 100)}%`,
+                                      backgroundColor:
+                                        player.attributes.stamina >= 80
+                                          ? "#22c55e"
+                                          : player.attributes.stamina >= 60
+                                            ? "#f59e0b"
+                                            : "#ef4444",
+                                    }}
+                                  />
+                                </span>
+                              )}
+                            </span>
+                            {player && (
+                              <span className="shrink-0 text-xs font-bold text-[var(--cl-text-2)]">
+                                OVR {player.overall}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={resetToBaseFormation}
+                className="cl-btn-ghost flex-1 justify-center"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSaveName(`${activeTactic.name} Kustom`);
+                  setSaveOpen(true);
+                }}
+                className="cl-btn-primary flex-1 justify-center"
+              >
+                Simpan Taktik
+              </button>
+            </div>
+          </section>
+
           {/* Efektivitas taktik — 4 gauge ala FM27 (V01 2:40–2:51) */}
-          <section className="cl-card-static p-4">
+          <section className="cl-glass-card p-4" id="taktik-efektivitas">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
                 Efektivitas Taktik
@@ -1082,7 +1479,7 @@ function TacticsPageInner() {
           </section>
 
           {/* Daftar preset */}
-          <section className="cl-card-static p-4">
+          <section className="cl-glass-card p-4" id="taktik-preset">
             <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
               {joinWithSeparator(" ", "Preset Taktik", `(${career.tactics.length}/${MAX_TACTICS})`)}
             </h2>
@@ -1166,7 +1563,7 @@ function TacticsPageInner() {
           </section>
 
           {/* Panel slot terpilih: pemain + role */}
-          <section className="cl-card-static p-4">
+          <section className="cl-glass-card p-4" id="taktik-slot">
             <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
               Slot Terpilih
             </h2>
@@ -1327,10 +1724,11 @@ function TacticsPageInner() {
             )}
           </section>
 
-          {/* Instruksi tim */}
-          <section className="cl-card-static p-4">
+          {/* Filosofi — preset instruksi (grup instruksi per fase kini
+              tinggal di tab Pertahanan / Serangan / Bentuk, kiri). */}
+          <section className="cl-glass-card p-4">
             <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
-              Instruksi Tim
+              Filosofi (Preset Instruksi)
             </h2>
             <div className="mt-3">
               <p className="text-xs font-semibold text-[var(--cl-text-2)]">Filosofi (preset instruksi)</p>
@@ -1351,104 +1749,14 @@ function TacticsPageInner() {
                   </button>
                 ))}
               </div>
+              <p className="mt-2 text-xs text-[var(--cl-text-3)]">
+                Instruksi per fase diatur di tab Pertahanan, Serangan, dan Bentuk.
+              </p>
             </div>
-
-            <InstructionGroup title="Saat Menguasai Bola (In Possession)">
-              <InstructionSelect
-                label="Lebar permainan"
-                value={activeTactic.teamInstructions.inPossession.width}
-                options={["Sempit", "Sedang", "Lebar"]}
-                onChange={(v) => setInstruction("inPossession", "width", v)}
-              />
-              <InstructionSelect
-                label="Tempo"
-                value={activeTactic.teamInstructions.inPossession.tempo}
-                options={["Lambat", "Sedang", "Cepat", "Sangat Cepat"]}
-                onChange={(v) => setInstruction("inPossession", "tempo", v)}
-              />
-              <InstructionSelect
-                label="Directness umpan"
-                value={activeTactic.teamInstructions.inPossession.passingDirectness}
-                options={["Pendek", "Campuran", "Langsung"]}
-                onChange={(v) => setInstruction("inPossession", "passingDirectness", v)}
-              />
-              <InstructionSelect
-                label="Build-up"
-                value={activeTactic.teamInstructions.inPossession.buildUp}
-                options={["Dari Belakang", "Campuran", "Panjang"]}
-                onChange={(v) => setInstruction("inPossession", "buildUp", v)}
-              />
-              <InstructionToggle
-                label="Work ball into box"
-                checked={activeTactic.teamInstructions.inPossession.workBallIntoBox}
-                onChange={(v) => setInstruction("inPossession", "workBallIntoBox", v)}
-              />
-              <InstructionToggle
-                label="Early crosses"
-                checked={activeTactic.teamInstructions.inPossession.earlyCrosses}
-                onChange={(v) => setInstruction("inPossession", "earlyCrosses", v)}
-              />
-            </InstructionGroup>
-
-            <InstructionGroup title="Transisi (In Transition)">
-              <InstructionToggle
-                label="Counter-press (rebut seketika)"
-                checked={activeTactic.teamInstructions.inTransition.counterPress}
-                onChange={(v) => setInstruction("inTransition", "counterPress", v)}
-              />
-              <InstructionToggle
-                label="Serangan balik cepat"
-                checked={activeTactic.teamInstructions.inTransition.counterAttack}
-                onChange={(v) => setInstruction("inTransition", "counterAttack", v)}
-              />
-              <InstructionToggle
-                label="Regroup (kembali ke bentuk)"
-                checked={activeTactic.teamInstructions.inTransition.regroup}
-                onChange={(v) => setInstruction("inTransition", "regroup", v)}
-              />
-              <InstructionSelect
-                label="Distribusi kiper"
-                value={activeTactic.teamInstructions.inTransition.gkDistribution}
-                options={["Pendek", "Campuran", "Panjang"]}
-                onChange={(v) => setInstruction("inTransition", "gkDistribution", v)}
-              />
-            </InstructionGroup>
-
-            <InstructionGroup title="Saat Kehilangan Bola (Out of Possession)">
-              <InstructionSelect
-                label="Garis pertahanan"
-                value={activeTactic.teamInstructions.outOfPossession.defensiveLine}
-                options={["Rendah", "Sedang", "Tinggi", "Sangat Tinggi"]}
-                onChange={(v) => setInstruction("outOfPossession", "defensiveLine", v)}
-              />
-              <InstructionSelect
-                label="Garis pressing"
-                value={activeTactic.teamInstructions.outOfPossession.lineOfEngagement}
-                options={["Rendah", "Sedang", "Tinggi"]}
-                onChange={(v) => setInstruction("outOfPossession", "lineOfEngagement", v)}
-              />
-              <InstructionSelect
-                label="Pressing"
-                value={activeTactic.teamInstructions.outOfPossession.pressingIntensity}
-                options={["Rendah", "Sedang", "Tinggi", "Ekstrem"]}
-                onChange={(v) => setInstruction("outOfPossession", "pressingIntensity", v)}
-              />
-              <InstructionSelect
-                label="Tekel"
-                value={activeTactic.teamInstructions.outOfPossession.tackling}
-                options={["Hati-hati", "Normal", "Agresif"]}
-                onChange={(v) => setInstruction("outOfPossession", "tackling", v)}
-              />
-              <InstructionToggle
-                label="Jebakan offside"
-                checked={activeTactic.teamInstructions.outOfPossession.offsideTrap}
-                onChange={(v) => setInstruction("outOfPossession", "offsideTrap", v)}
-              />
-            </InstructionGroup>
           </section>
 
           {/* Tambah pemain manual */}
-          <section className="cl-card-static p-4">
+          <section className="cl-glass-card p-4">
             <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--cl-text-2)]">
               Pemain Manual (SIMULASI)
             </h2>
@@ -1515,6 +1823,70 @@ function TacticsPageInner() {
         </aside>
       </div>
 
+      {/* Popup Simpan Taktik (GameModal — API tidak diubah; kaca +
+          animasi di dalam GameModal milik Agen A). Perubahan formasi,
+          role, dan instruksi sendiri sudah tersimpan otomatis ke karier
+          saat diubah; popup ini menyimpan salinan bernama sebagai preset. */}
+      <GameModal
+        open={saveOpen}
+        onClose={() => setSaveOpen(false)}
+        title="Simpan Taktik"
+        variant="center"
+        size="sm"
+        testId="save-tactic-modal"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setSaveOpen(false)}
+              className="cl-btn-ghost"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                saveAsPreset(saveName);
+                setSaveOpen(false);
+              }}
+              disabled={career.tactics.length >= MAX_TACTICS}
+              className="cl-btn-primary disabled:opacity-40"
+              data-autofocus
+            >
+              Simpan Preset
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm leading-relaxed text-[var(--cl-text-2)]">
+          Perubahan formasi, role, dan instruksi sudah tersimpan otomatis ke
+          karier dan dipakai di laga. Simpan salinan bernama sebagai preset
+          agar bisa kembali ke taktik ini nanti.
+        </p>
+        <p className="mt-2 text-sm">
+          {joinWithSeparator(
+            " · ",
+            getFormation(activeTactic.formationId)?.name ?? activeTactic.formationId,
+            `${assignedCount} dari 11 slot terisi`,
+            formatLabelValue("Preset", `${career.tactics.length}/${MAX_TACTICS}`),
+          )}
+        </p>
+        <label className="mt-3 block text-xs font-semibold text-[var(--cl-text-2)]">
+          Nama preset
+          <input
+            value={saveName}
+            onChange={(e) => setSaveName(e.target.value)}
+            placeholder={`${activeTactic.name} Kustom`}
+            className="cl-input mt-1.5 w-full"
+          />
+        </label>
+        {career.tactics.length >= MAX_TACTICS && (
+          <p className="mt-2 text-xs text-amber-300">
+            Maksimal {MAX_TACTICS} taktik tersimpan — hapus salah satu dulu untuk menyimpan preset baru.
+          </p>
+        )}
+      </GameModal>
+
       {/* Konfirmasi hapus taktik */}
       <ConfirmDialog
         open={deleteTarget !== null}
@@ -1551,10 +1923,13 @@ function TacticsPageInner() {
 
 /**
  * Lapangan taktik HORIZONTAL (menyerang ke kanan) — muat di landscape pendek
- * (844×390): aspek 105/68 membuat tinggi lapangan ≈ 65% lebar kolom, bukan
- * 154% seperti lapangan vertikal lama. Garis lengkap: touchline, garis tengah,
- * lingkaran tengah, kotak penalti + kotak gawang, titik penalti, busur sudut,
- * gawang. Token pemain bernomor + kode role berkode warna (V17) + nama.
+ * (844×390): aspek 105/68 + lebar dibatasi tinggi viewport
+ * (.cl-tactics-pitch-wrap) supaya SELURUH lapangan terlihat tanpa scroll
+ * vertikal di halaman. Garis lengkap dari komponen bersama PitchLines.
+ * Token pemain bernomor + kode role berkode warna (V17) + nama.
+ * Fit: posisi tampilan dipetakan ke inset aman 10–90%
+ * (pitchDisplayCoord) supaya token + label tidak pernah terpotong tepi;
+ * label nama di ATAS token untuk paruh bawah lapangan.
  * Drag & drop slot tinggal di komponen ini (pointer-based, per pitch — mode
  * "Keduanya" punya dua pitch yang masing-masing bisa di-drag).
  * Koordinat slot dasar: x 0–100 (kiri→kanan), y 0–100 (belakang→depan).
@@ -1631,7 +2006,9 @@ function TacticsPitch({
         if (!d.moved) {
           onSelect(d.slot);
         } else {
-          const base = toBaseCoords(d.left, d.top);
+          // Drag menyimpan koordinat TAMPILAN (dengan inset aman) —
+          // kembalikan dulu ke koordinat dasar 0–100 sebelum invers fase.
+          const base = toBaseCoords(pitchBaseCoord(d.left), pitchBaseCoord(d.top));
           onMove(d.slot, base.x, base.y);
         }
         return null;
@@ -1653,37 +2030,15 @@ function TacticsPitch({
       </p>
       <div
         ref={pitchRef}
-        className="relative mt-1.5 aspect-[105/68] w-full touch-none select-none overflow-hidden rounded-2xl border border-[var(--cl-line)]"
+        className="cl-tactics-pitch-wrap relative mt-1.5 aspect-[105/68] w-full touch-none select-none overflow-hidden rounded-2xl border border-[var(--cl-line)]"
         style={{
           background:
             "repeating-linear-gradient(90deg, #15803d 0 10%, #166534 10% 20%), linear-gradient(180deg, #15803d, #14532d)",
         }}
         aria-label={label}
       >
-        {/* Garis lapangan — touchline */}
-        <div className="pointer-events-none absolute inset-2 rounded-[4px] border-2 border-white/80" />
-        {/* Garis tengah */}
-        <div className="pointer-events-none absolute bottom-2 left-1/2 top-2 w-0.5 -translate-x-1/2 bg-white/80" />
-        {/* Lingkaran tengah + titik tengah */}
-        <div className="pointer-events-none absolute left-1/2 top-1/2 aspect-square h-[36%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/80" />
-        <div className="pointer-events-none absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/80" />
-        {/* Kotak penalti kiri/kanan */}
-        <div className="pointer-events-none absolute left-2 top-1/2 h-[58%] w-[14%] -translate-y-1/2 border-2 border-l-0 border-white/80" />
-        <div className="pointer-events-none absolute right-2 top-1/2 h-[58%] w-[14%] -translate-y-1/2 border-2 border-r-0 border-white/80" />
-        {/* Kotak gawang kiri/kanan */}
-        <div className="pointer-events-none absolute left-2 top-1/2 h-[30%] w-[6%] -translate-y-1/2 border-2 border-l-0 border-white/80" />
-        <div className="pointer-events-none absolute right-2 top-1/2 h-[30%] w-[6%] -translate-y-1/2 border-2 border-r-0 border-white/80" />
-        {/* Titik penalti */}
-        <div className="pointer-events-none absolute left-[10%] top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white/80" />
-        <div className="pointer-events-none absolute right-[10%] top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white/80" />
-        {/* Busur sudut */}
-        <div className="pointer-events-none absolute left-2 top-2 h-[18px] w-[18px] rounded-br-full border-b-2 border-r-2 border-white/80" />
-        <div className="pointer-events-none absolute right-2 top-2 h-[18px] w-[18px] rounded-bl-full border-b-2 border-l-2 border-white/80" />
-        <div className="pointer-events-none absolute bottom-2 left-2 h-[18px] w-[18px] rounded-tr-full border-r-2 border-t-2 border-white/80" />
-        <div className="pointer-events-none absolute bottom-2 right-2 h-[18px] w-[18px] rounded-tl-full border-l-2 border-t-2 border-white/80" />
-        {/* Gawang kiri/kanan */}
-        <div className="pointer-events-none absolute left-2 top-1/2 h-[12%] w-[6px] -translate-y-1/2 border-2 border-white/80 bg-white/20" />
-        <div className="pointer-events-none absolute right-2 top-1/2 h-[12%] w-[6px] -translate-y-1/2 border-2 border-white/80 bg-white/20" />
+        {/* Garis lapangan lengkap (SVG bersama, bukan div per garis). */}
+        <PitchLines orientation="horizontal" />
         <span className="pointer-events-none absolute right-3 top-3 text-[10px] font-bold uppercase tracking-widest text-white/60">
           Menyerang ke kanan →
         </span>
@@ -1692,14 +2047,21 @@ function TacticsPitch({
           const player = lineupPlayers[i];
           const style = roleStyleFor(roleIds[i] ?? null, slot.position);
           const isDragging = drag?.slot === i;
-          const left = isDragging ? drag.left : slot.y;
-          const top = isDragging ? drag.top : slot.x;
+          // Posisi tampilan memakai inset aman (PitchLines): token di
+          // tepi formasi (GK 5%, ST 86%) tidak pernah keluar lapangan.
+          const left = isDragging ? drag.left : pitchDisplayCoord(slot.y);
+          const top = isDragging ? drag.top : pitchDisplayCoord(slot.x);
           const isSelected = selectedSlot === i;
           const number = player?.number ?? i + 1;
+          // Label nama di ATAS token untuk paruh bawah lapangan, supaya
+          // tidak keluar dari tepi bawah; paruh atas di bawah token.
+          const labelAbove = pitchLabelAbove(top);
           return (
             <div
               key={i}
-              className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
+              className={`absolute z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center ${
+                labelAbove ? "flex-col-reverse" : ""
+              }`}
               style={{ left: `${left}%`, top: `${top}%` }}
             >
               <button
@@ -1708,17 +2070,15 @@ function TacticsPitch({
                   e.preventDefault();
                   setDrag({
                     slot: i,
-                    left: slot.y,
-                    top: slot.x,
+                    left: pitchDisplayCoord(slot.y),
+                    top: pitchDisplayCoord(slot.x),
                     startClientX: e.clientX,
                     startClientY: e.clientY,
                     moved: false,
                   });
                 }}
-                className={`flex cursor-grab flex-col items-center justify-center rounded-full border-2 shadow-lg transition-colors active:cursor-grabbing ${
-                  compact
-                    ? "h-[clamp(22px,3.4vw,30px)] w-[clamp(22px,3.4vw,30px)] text-[11px]"
-                    : "h-[clamp(30px,4.6vw,44px)] w-[clamp(30px,4.6vw,44px)] text-xs"
+                className={`cl-tactics-token flex cursor-grab flex-col items-center justify-center rounded-full border-2 shadow-lg transition-colors active:cursor-grabbing ${
+                  compact ? "cl-tactics-token-compact" : ""
                 } font-black leading-none text-white ${
                   isSelected ? "border-white ring-4 ring-white/50" : "border-white/70 hover:border-white"
                 }`}
@@ -1740,10 +2100,7 @@ function TacticsPitch({
                 {!compact && <span className="mt-0.5 text-[8px] font-bold">{style.code}</span>}
               </button>
               {!compact && (
-                <span
-                  className="pointer-events-none mt-0.5 block max-w-[64px] truncate text-center text-[10px] font-bold text-white"
-                  style={{ textShadow: "0 1px 3px rgba(0,0,0,0.9)" }}
-                >
+                <span className={`cl-tactics-label ${labelAbove ? "mb-0.5" : "mt-0.5"}`}>
                   {player ? shortName(player.name) : "—"}
                 </span>
               )}

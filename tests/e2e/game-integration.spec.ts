@@ -81,6 +81,10 @@ async function skipIntro(page: import("@playwright/test").Page) {
   // Boot: splash (700 ms) + loading (fetch liga nyata) → intro.
   await expect(page.getByTestId("intro")).toBeVisible({ timeout: 20000 });
   await page.getByTestId("skip-intro").click();
+  // R2 (ROMBAK TOTAL gelombang 2): intro selesai -> layar JUDUL kaca
+  // (bukan langsung menu); Enter di judul -> main menu.
+  await expect(page.getByTestId("title-screen")).toBeVisible();
+  await page.getByTestId("title-enter").click();
   await expect(page.getByTestId("main-menu")).toBeVisible();
 }
 

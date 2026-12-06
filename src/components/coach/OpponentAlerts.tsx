@@ -6,6 +6,7 @@
 "use client";
 
 import type { OpponentAlert } from "@/lib/coach/opponent-watch";
+import "@/components/coach/legacy-glass.css";
 import { formatClock } from "@/app/play/types";
 
 interface OpponentAlertsProps {
@@ -21,7 +22,7 @@ export default function OpponentAlerts({
 }: OpponentAlertsProps) {
   if (alerts.length === 0) return null;
   return (
-    <div className="space-y-2" data-testid="opponent-alerts">
+    <div className="cl-glass-scope space-y-2" data-testid="opponent-alerts">
       {alerts.map((a) => (
         <div
           key={a.kind}

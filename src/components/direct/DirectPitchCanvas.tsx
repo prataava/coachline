@@ -13,6 +13,7 @@ import {
   type CameraSettings,
 } from "@/lib/direct/camera";
 import { offsideLine } from "@/lib/direct/input";
+import { usePitchFit } from "./pitchFit";
 
 const HOME_COLOR = "#38bdf8";
 const AWAY_COLOR = "#f87171";
@@ -113,6 +114,10 @@ export default function DirectPitchCanvas({
   attackDir,
   homeName,
   awayName,
+  /** Batas tinggi area lapangan (CSS). Default muat di viewport: kanvas
+      1050x680 tidak boleh lebih tinggi dari layar — ini perbaikan bug
+      "lapangan nge-zoom" (844x390: dulu 546px, kini dibatasi tinggi). */
+  fitHeight = "min(72dvh, 680px)",
 }: {
   state: MatchState | null;
   controlledId: string | null;
@@ -123,8 +128,13 @@ export default function DirectPitchCanvas({
   attackDir: 1 | -1;
   homeName: string;
   awayName: string;
+  fitHeight?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Fit muat-penuh: kanvas dibatasi lebar DAN tinggi wrapper (bukan
+  // hanya lebar) — seluruh lapangan + semua token + label selalu
+  // terlihat utuh, tanpa zoom/overflow.
+  const { wrapRef, size: fitSize } = usePitchFit(W, H);
   // Kamera dihaluskan (lerp) agar tidak melompat tiap frame; kecepatan
   // lerp mengikuti sensitivitas kamera.
   const smoothRef = useRef<{ x: number; y: number } | null>(null);
@@ -365,22 +375,47 @@ export default function DirectPitchCanvas({
     ctx.stroke();
   }, [state, controlledId, numbers, camera, attackDir, focus]);
 
+  // Wrapper fit: tinggi dibatasi (fitHeight) + kanvas diukur agar muat
+  // penuh di dalamnya — lebar saja tidak cukup (penyebab zoom lama).
+  // Sebelum pengukuran pertama, kanvas memakai batas CSS murni
+  // (maxWidth/maxHeight 100% + aspect-ratio) — BUKAN `width: 100%`
+  // yang sempat menampilkan kanvas selebar wadah (812px di viewport
+  // 390) sebelum ResizeObserver jalan (cacat D2/D3).
+  const fitted = fitSize && fitSize.width > 0 && fitSize.height > 0;
   return (
     <div>
-      <canvas
-        ref={canvasRef}
-        width={W}
-        height={H}
-        className="h-auto w-full rounded-xl"
-        role="img"
-        aria-label={`Lapangan Direct Play ${homeName} melawan ${awayName}`}
-        data-testid="direct-pitch-canvas"
-      />
-      <p className="mt-2 flex justify-between text-xs text-zinc-400">
-        <span>
+      <div
+        ref={wrapRef}
+        data-testid="pitch-fit-wrap"
+        className="flex w-full items-center justify-center overflow-hidden rounded-xl"
+        style={{ height: fitHeight, background: "#052e16" }}
+      >
+        <canvas
+          ref={canvasRef}
+          width={W}
+          height={H}
+          style={
+            fitted
+              ? { width: fitSize.width, height: fitSize.height }
+              : {
+                  width: "auto",
+                  height: "auto",
+                  maxWidth: "100%",
+                  maxHeight: "100%",
+                  aspectRatio: "1050 / 680",
+                }
+          }
+          className="block shrink-0 rounded-xl"
+          role="img"
+          aria-label={`Lapangan Direct Play ${homeName} melawan ${awayName}`}
+          data-testid="direct-pitch-canvas"
+        />
+      </div>
+      <p className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs text-zinc-400">
+        <span className="min-w-0 break-words">
           <span className="text-sky-400">●</span> {homeName} (kamu)
         </span>
-        <span>
+        <span className="min-w-0 break-words text-right">
           <span className="text-red-400">●</span> {awayName}
         </span>
       </p>

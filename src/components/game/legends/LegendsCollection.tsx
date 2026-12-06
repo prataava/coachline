@@ -31,6 +31,7 @@ import { ClubCrest } from "@/components/game/identity";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import { clubColours, clubCrestStyle } from "@/lib/game/club-colours";
 import { GameSelect, GameTabs } from "@/components/game/ui-kit";
+import { RPlay } from "../r-icons";
 import "./legends.css";
 
 type Tab = "legends" | "squads" | "classic";
@@ -137,7 +138,7 @@ export default function LegendsCollection({
   }
 
   return (
-    <div className="min-h-screen bg-[var(--cl-bg)] text-[var(--cl-text)]" data-testid="legends-page">
+    <div className="min-h-screen bg-[var(--cl-bg)] text-[var(--cl-text)] cl-anim-enter" data-testid="legends-page">
       <header className="border-b border-[var(--cl-line-strong)] bg-[var(--cl-surface)] px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div>
@@ -214,7 +215,7 @@ export default function LegendsCollection({
               <p className="mt-3 text-sm text-[var(--cl-text-2)]" data-testid="legend-count">
                 {filtered.length} legenda ditemukan
               </p>
-              <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 cl-stagger">
                 {filtered.map((l) => (
                   <li key={l.id}>
                     <LegendGoldCard
@@ -232,7 +233,7 @@ export default function LegendsCollection({
             </section>
 
             {/* Detail legenda */}
-            <aside className="rounded-2xl border border-[var(--cl-line-strong)] bg-[var(--cl-surface)] p-5 lg:sticky lg:top-4 lg:self-start" data-testid="legend-detail">
+            <aside className="cl-glass rounded-2xl border border-[var(--cl-line-strong)] bg-[var(--cl-surface)] p-5 lg:sticky lg:top-4 lg:self-start" data-testid="legend-detail">
               {selected ? (
                 <>
                   <div className="flex gap-4">
@@ -328,7 +329,7 @@ export default function LegendsCollection({
                         type="button"
                         onClick={() => setSelectedSquadId(s.id)}
                         data-testid={`squad-card-${s.id}`}
-                        className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left ${selectedSquadId === s.id ? "border-[var(--cl-pitch)] bg-[rgba(34,180,92,0.13)]" : "border-[var(--cl-line-strong)] bg-[var(--cl-surface)] hover:border-[rgba(255,255,255,0.24)]"}`}
+                        className={`cl-press flex w-full items-center gap-3 rounded-2xl border p-4 text-left ${selectedSquadId === s.id ? "border-[var(--cl-pitch)] bg-[rgba(34,180,92,0.13)]" : "border-[var(--cl-line-strong)] bg-[var(--cl-surface)] hover:border-[rgba(255,255,255,0.24)]"}`}
                       >
                         <ClubCrest
                           name={s.team}
@@ -352,7 +353,7 @@ export default function LegendsCollection({
                 })}
               </ul>
             </section>
-            <section className="rounded-2xl border border-[var(--cl-line-strong)] bg-[var(--cl-surface)] p-5" data-testid="squad-detail">
+            <section className="cl-glass rounded-2xl border border-[var(--cl-line-strong)] bg-[var(--cl-surface)] p-5" data-testid="squad-detail">
               {selectedSquad ? (
                 <>
                   <h2 className="text-xl font-black text-[var(--cl-text)]">{selectedSquad.name}</h2>
@@ -416,7 +417,7 @@ export default function LegendsCollection({
         {tab === "classic" && (
           <div>
             {!arenaConfig ? (
-              <section className="rounded-2xl border border-[var(--cl-line-strong)] bg-[var(--cl-surface)] p-5" data-testid="classic-setup">
+              <section className="cl-glass rounded-2xl border border-[var(--cl-line-strong)] bg-[var(--cl-surface)] p-5" data-testid="classic-setup">
                 <h2 className="text-xl font-black text-[var(--cl-text)]">Classic Match</h2>
                 <p className="mt-1 text-sm text-[var(--cl-text-2)]">
                   Pertandingan skuad historis vs skuad historis dengan match engine live COACHLINE.
@@ -508,7 +509,7 @@ export default function LegendsCollection({
                   data-testid="start-classic"
                   className="mt-5 w-full rounded-xl bg-[var(--cl-pitch)] px-6 py-4 text-lg font-black text-[var(--cl-text)] hover:bg-[#28c465] disabled:opacity-40"
                 >
-                  ▶ MULAI CLASSIC MATCH
+                  <RPlay size={18} /> MULAI CLASSIC MATCH
                 </button>
                 <button
                   type="button"

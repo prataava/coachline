@@ -6,6 +6,7 @@
 "use client";
 
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+import "@/components/coach/legacy-glass.css";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -125,10 +126,14 @@ export default function CareerPage() {
       existing.contract.clubId;
     return (
       <GameLegacyWrapper title="Karier">
-        <main className="cl-fade-up mx-auto max-w-4xl px-4 py-8">
-          <p className="cl-eyebrow">Karier Aktif</p>
-        <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Karier Saya</h1>
-        <div className="mt-6 rounded-2xl border border-pitch-500/40 bg-pitch-500/10 p-5">
+        <main className="cl-legacy-page cl-fade-up mx-auto max-w-4xl px-4 py-8">
+          <header className="cl-topbar">
+            <div className="min-w-0">
+              <p className="cl-eyebrow">Karier Aktif</p>
+              <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Karier Saya</h1>
+            </div>
+          </header>
+        <div className="cl-glass-card cl-glass-card-active mt-6">
           <p className="text-sm text-[var(--cl-text-2)]">Pelatih</p>
           <p className="text-xl font-black">{existing.manager.name}</p>
           <p className="mt-1 text-sm text-[var(--cl-text-2)]">
@@ -183,12 +188,16 @@ export default function CareerPage() {
 
   return (
     <GameLegacyWrapper title="Karier">
-      <main className="cl-fade-up mx-auto max-w-6xl px-4 py-8">
-      <p className="cl-eyebrow">Karier · Pilih Klub</p>
-      <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Pilih Karier</h1>
-      <p className="mt-1 text-sm text-[var(--cl-text-2)]">
-        Pilih liga dan klub, pelajari target dewan, lalu tandatangani kontrakmu.
-      </p>
+      <main className="cl-legacy-page cl-fade-up mx-auto max-w-6xl px-4 py-8">
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="cl-eyebrow">Karier · Pilih Klub</p>
+          <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Pilih Karier</h1>
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+            Pilih liga dan klub, pelajari target dewan, lalu tandatangani kontrakmu.
+          </p>
+        </div>
+      </header>
 
       {!manager && (
         <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-5">
@@ -207,7 +216,7 @@ export default function CareerPage() {
       )}
 
       {manager && (
-        <div className="mt-6 cl-card-static p-4">
+        <div className="mt-6 cl-glass-card p-4">
           <p className="text-sm text-[var(--cl-text-2)]">
             Melatih sebagai{" "}
             <span className="font-bold text-white">{manager.name}</span> ·{" "}
@@ -246,7 +255,7 @@ export default function CareerPage() {
       )}
 
       {!loadError && leagues.length === 0 && (
-        <div className="mt-6 cl-card-static p-5">
+        <div className="mt-6 cl-glass-card p-5">
           <p className="font-bold">Memuat database liga…</p>
           <p className="mt-1 text-sm text-[var(--cl-text-2)]">
             Daftar liga dan klub dunia (musim 2026/27) sedang dimuat. Setelah
@@ -327,12 +336,12 @@ export default function CareerPage() {
           {/* Detail klub + kontrak */}
           <section>
             {!selectedClub && (
-              <div className="cl-card-static p-5 text-sm text-[var(--cl-text-2)]">
+              <div className="cl-glass-card p-5 text-sm text-[var(--cl-text-2)]">
                 Pilih sebuah klub untuk melihat detail dan kontrak yang ditawarkan.
               </div>
             )}
             {selectedClub && contract && (
-              <div className="cl-card-static p-5">
+              <div className="cl-glass-card p-5">
                 <h2 className="text-xl font-black">{selectedClub.name}</h2>
                 <p className="mt-1 text-sm text-[var(--cl-text-2)]">
                   {selectedClub.stadium} · {selectedClub.country}

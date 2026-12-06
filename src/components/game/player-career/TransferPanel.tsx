@@ -85,7 +85,7 @@ export default function TransferPanel({
 
   return (
     <div className="cl-pc-two">
-      <section className="cl-pc-card">
+      <section className="cl-pc-card cl-glass">
         <h2>Tawaran Masuk (Minggu {career.week})</h2>
         <p className="cl-pc-muted">
           Tawaran dihitung dari overall, umur, dan reputasi klub peminat
@@ -150,7 +150,7 @@ export default function TransferPanel({
         {notice && <div className="cl-pc-ok" style={{ marginTop: 12 }}>{notice}</div>}
       </section>
 
-      <section className="cl-pc-card">
+      <section className="cl-pc-card cl-glass">
         <h2>Negosiasi Kontrak — {career.clubName ?? "Tanpa Klub"}</h2>
         {career.contract.expired && (
           <div className="cl-pc-error" role="alert">

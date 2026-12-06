@@ -12,6 +12,7 @@ import { loadActivePlayerCareer } from "@/lib/game/player-career-store";
 import { loadActiveMyClub } from "@/lib/game/myclub-store";
 import { loadMatchResults } from "@/lib/play/match-store";
 import { ClubCrest } from "@/components/game/identity";
+import { RCheck } from "./r-icons";
 import "./settings.css";
 
 function hashString(s: string): number {
@@ -77,7 +78,7 @@ export default function ProfileScreen() {
   const colors = crestColors(clubName ?? "COACHLINE");
 
   return (
-    <div className="cl-settings-root" data-testid="profile-screen">
+    <div className="cl-settings-root cl-anim-enter" data-testid="profile-screen">
       <div className="cl-settings-shell">
         <p className="cl-settings-eyebrow">COACHLINE</p>
         <h1 className="cl-settings-title">Profil</h1>
@@ -86,7 +87,7 @@ export default function ProfileScreen() {
         </p>
 
         <div className="cl-profile-grid">
-          <section className="cl-settings-panel" aria-label="Identitas manajer">
+          <section className="cl-settings-panel cl-glass" aria-label="Identitas manajer">
             <div className="cl-profile-identity">
               {clubName ? (
                 <ClubCrest
@@ -169,14 +170,14 @@ export default function ProfileScreen() {
           </section>
 
           <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
-            <section className="cl-settings-panel" aria-label="Trofi">
+            <section className="cl-settings-panel cl-glass" aria-label="Trofi">
               <h2>Trofi &amp; Pencapaian</h2>
               {career && objectivesDone > 0 ? (
                 <ul className="cl-profile-list">
                   {career.objectives
                     .filter((o) => o.done)
                     .map((o) => (
-                      <li key={o.id}>✓ {o.text}</li>
+                      <li key={o.id}><RCheck size={14} /> {o.text}</li>
                     ))}
                 </ul>
               ) : (
@@ -197,7 +198,7 @@ export default function ProfileScreen() {
               )}
             </section>
 
-            <section className="cl-settings-panel" aria-label="Karier lain">
+            <section className="cl-settings-panel cl-glass" aria-label="Karier lain">
               <h2>Karier Lain di Perangkat Ini</h2>
               <ul className="cl-profile-list">
                 <li>

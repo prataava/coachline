@@ -6,10 +6,13 @@
 //
 // Perilaku: render via portal ke document.body; focus trap (Tab berputar
 // di dalam panel, fokus kembali ke elemen pemicu saat tutup); scroll lock
-// (dihitung bila modal bertumpuk); animasi masuk 300ms var(--cl-ease) +
-// animasi keluar 180ms sebelum unmount; hormat prefers-reduced-motion.
+// (dihitung bila modal bertumpuk); animasi masuk 300ms fade+scale
+// (.cl-overlay-panel di src/app/motion.css) + animasi keluar 180ms
+// sebelum unmount; hormat prefers-reduced-motion. Kaca frosted:
+// panel memakai .cl-overlay-panel + .gk-dialog-panel (ui-kit.css).
 // Escape / klik backdrop / tombol ✕ menutup bila dismissible. Bila
 // beberapa modal terbuka, hanya yang paling atas menangani Escape/Tab.
+// Panel: max-height 90dvh + scroll internal, max-width min(560px, 92vw).
 //
 // Props lama `side="right" | "center"` dipertahankan sebagai alias
 // deprecated (dipetakan ke variant) supaya konsumen lama tidak pecah.
@@ -80,7 +83,9 @@ export type ConfirmDialogProps = {
   confirmTestId?: string;
 };
 
-/** Durasi animasi keluar (ms) — harus sama dengan gk-dialog-out di ui-kit.css. */
+/** Durasi animasi keluar (ms) — harus sama dengan --cl-motion-exit di
+ *  src/app/motion.css (.cl-overlay-panel[data-closing="true"]) dan
+ *  gk-dialog-out di ui-kit.css. */
 const EXIT_MS = 180;
 
 /** Tumpukan modal yang sedang terbuka (id paling atas = paling akhir). */
@@ -155,7 +160,7 @@ export function GameModal({
       // Fokus kembali ke elemen pemicu (bila masih ada di dokumen).
       const trigger = triggerRef.current;
       triggerRef.current = null;
-      if (trigger && document.contains(trigger)) trigger.focus();
+      if (trigger && document.contains(trigger)) trigger.focus({ preventScroll: true });
     }, EXIT_MS);
     return () => {
       if (closeTimer.current !== null) {
@@ -212,7 +217,7 @@ export function GameModal({
       target = panel.querySelector<HTMLElement>(".gk-dialog-close");
     }
     if (!target) target = getFocusable(panel)[0] ?? null;
-    target?.focus();
+    target?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rendered]);
 
@@ -251,11 +256,11 @@ export function GameModal({
       if (e.shiftKey) {
         if (active === first || !panel.contains(active)) {
           e.preventDefault();
-          last.focus();
+          last.focus({ preventScroll: true });
         }
       } else if (active === last || !panel.contains(active)) {
         e.preventDefault();
-        first.focus();
+        first.focus({ preventScroll: true });
       }
     };
     document.addEventListener("keydown", onKey);
@@ -266,7 +271,7 @@ export function GameModal({
 
   return createPortal(
     <div
-      className="gk-dialog-backdrop gk-modal-backdrop"
+      className="gk-dialog-backdrop gk-modal-backdrop cl-overlay-backdrop"
       data-testid={testId}
       data-variant={variant}
       data-closing={closing || undefined}
@@ -276,7 +281,7 @@ export function GameModal({
     >
       <div
         ref={panelRef}
-        className="gk-dialog-panel gk-modal-panel"
+        className="gk-dialog-panel gk-modal-panel cl-overlay-panel"
         data-variant={variant}
         data-size={size}
         data-closing={closing || undefined}

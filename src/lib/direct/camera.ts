@@ -59,6 +59,24 @@ export interface CameraSettings {
 }
 
 export const DEFAULT_CAMERA_SETTINGS: CameraSettings = {
+  // Rombak Total (Agen M): default Direct Play = "tactical" — seluruh
+  // lapangan muat penuh, perbaikan bug "lapangan nge-zoom". Mode lain
+  // tetap bisa dipilih pengguna; zoom di sini hanya dipakai mode
+  // Custom (dan sebagai batas atas Dynamic).
+  mode: "tactical",
+  zoom: 1.6,
+  sensitivity: 0.5,
+};
+
+/**
+ * Nilai default LAMA (sebelum Rombak Total): mode "broadcast" + zoom 1.6
+ * + sensitivitas 0.5. Pengaturan tersimpan yang PERSIS sama dengan
+ * triple ini diperlakukan sebagai "belum pernah dipilih pengguna" —
+ * kamera lama tersimpan di localStorage tidak boleh mengunci pengguna
+ * di default lama. Pilihan eksplisit apa pun (mode lain, atau zoom /
+ * sensitivitas yang diubah) dihormati apa adanya.
+ */
+const LEGACY_DEFAULT: CameraSettings = {
   mode: "broadcast",
   zoom: 1.6,
   sensitivity: 0.5,
@@ -72,7 +90,7 @@ export function loadCameraSettings(): CameraSettings {
     const raw = window.localStorage.getItem(CAMERA_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_CAMERA_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<CameraSettings>;
-    return {
+    const loaded: CameraSettings = {
       mode:
         CAMERA_MODES.some((m) => m.id === parsed.mode) && parsed.mode
           ? parsed.mode
@@ -86,6 +104,16 @@ export function loadCameraSettings(): CameraSettings {
           ? Math.min(1, Math.max(0, parsed.sensitivity))
           : DEFAULT_CAMERA_SETTINGS.sensitivity,
     };
+    // Migrasi default lama: tersimpan persis = default lama -> default
+    // baru ("tactical") berlaku. Pilihan eksplisit pengguna dipertahankan.
+    if (
+      loaded.mode === LEGACY_DEFAULT.mode &&
+      loaded.zoom === LEGACY_DEFAULT.zoom &&
+      loaded.sensitivity === LEGACY_DEFAULT.sensitivity
+    ) {
+      return { ...DEFAULT_CAMERA_SETTINGS };
+    }
+    return loaded;
   } catch {
     return { ...DEFAULT_CAMERA_SETTINGS };
   }

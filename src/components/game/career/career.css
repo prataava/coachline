@@ -392,3 +392,326 @@
   .cl-portal-identity { grid-template-columns: minmax(0, 1fr); }
 }
 
+
+/* ============================================================
+   ROMBAK TOTAL — Beranda Klub kaca (Agen H, 6 Des 2026).
+   Layout ala konsep home-glass: kolom kiri = Pertandingan
+   Selanjutnya + Klasemen + Target Musim; kolom kanan =
+   Dashboard + Performa Tim + Jadwal + Pesan Masuk.
+   Token kaca + .cl-glass/.cl-dense-table/.cl-section-label
+   dari kontrak brief (game-shell.css) — TIDAK didefinisikan
+   ulang di sini. Kelas motion .cl-anim-enter / .cl-stagger
+   di bawah ini adalah FALLBACK dengan nilai persis kontrak
+   brief — src/app/motion.css milik Agen A belum ada di disk
+   saat file ini dibuat; bila Agen A sudah membuat motion.css,
+   definisi di sana yang berlaku dan duplikat identik ini
+   boleh dihapus koordinator.
+   ANTI-SLOP: angka tabular, label caps kecil, tanpa gradien
+   ungu/biru generik, tanpa orb glowing, tanpa ikon emoji,
+   tanpa glyph teks sebagai ikon (titik CSS, bukan ✓/●/○).
+   ============================================================ */
+.cl-anim-enter {
+  animation: cl-hub-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cl-stagger > * {
+  animation: cl-hub-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cl-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.cl-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.cl-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.cl-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.cl-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.cl-stagger > *:nth-child(6) { animation-delay: 200ms; }
+@keyframes cl-hub-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-anim-enter,
+  .cl-stagger > * {
+    animation: none;
+  }
+}
+
+.cl-hub-home { min-width: 0; }
+.cl-hub-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.cl-hub-col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.cl-hub-panel { padding: 14px 16px; min-width: 0; }
+.cl-hub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cl-hub-title {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--cl-text);
+}
+.cl-hub-meta {
+  font-size: 0.8rem;
+  color: var(--cl-text-2);
+  line-height: 1.45;
+}
+.cl-hub-meta-center {
+  font-size: 0.85rem;
+  color: var(--cl-text-2);
+  text-align: center;
+  line-height: 1.45;
+}
+
+/* Pertandingan Selanjutnya — tepi hijau kiri ala konsep. */
+.cl-glass.cl-hub-next {
+  box-shadow:
+    inset 3px 0 0 var(--cl-accent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.cl-hub-vs-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+.cl-hub-vs-side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.cl-hub-vs-name {
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+.cl-hub-vs-pill {
+  flex: none;
+  align-self: center;
+  border-radius: 8px;
+  background: var(--cl-accent);
+  color: #04140a;
+  font-size: 0.8rem;
+  font-weight: 900;
+  padding: 4px 10px;
+  letter-spacing: 0.04em;
+}
+.cl-hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.cl-hub-hint {
+  font-size: 0.82rem;
+  color: var(--cl-text-2);
+  text-align: center;
+}
+
+/* Klasemen — tabel padat, baris klub sendiri tint hijau. */
+.cl-hub-table-scroll { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.cl-hub-panel .cl-dense-table th.num,
+.cl-hub-panel .cl-dense-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cl-hub-panel .cl-dense-table th,
+.cl-hub-panel .cl-dense-table td {
+  padding: 0.45rem 0.5rem;
+}
+.cl-hub-own-row {
+  background: var(--cl-accent-soft);
+  box-shadow: inset 3px 0 0 var(--cl-accent);
+}
+.cl-hub-club-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cl-hub-club-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dashboard — identitas klub + pelatih + anggaran. */
+.cl-hub-dash-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.cl-hub-club {
+  margin-top: 2px;
+  font-size: 1.25rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+.cl-hub-coach {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cl-border-soft);
+}
+.cl-hub-kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--cl-border-soft);
+  font-size: 0.88rem;
+}
+.cl-hub-kv:last-child { border-bottom: none; }
+.cl-hub-kv dt { color: var(--cl-text-2); }
+.cl-hub-kv dd {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Performa Tim — 3 stat besar + kepercayaan. */
+.cl-hub-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cl-hub-stat { padding: 2px 12px; min-width: 0; text-align: center; }
+.cl-hub-stat:first-child { padding-left: 0; }
+.cl-hub-stat:last-child { padding-right: 0; }
+.cl-hub-stat + .cl-hub-stat { border-left: 1px solid var(--cl-border-soft); }
+.cl-hub-stat-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cl-text-2);
+}
+.cl-hub-stat-num {
+  margin-top: 4px;
+  font-size: 1.9rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.cl-hub-stat-unit { font-size: 0.85rem; font-weight: 700; color: var(--cl-text-2); }
+.cl-hub-stat-sub {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--cl-text-2);
+}
+
+/* Jadwal + Pesan Masuk. */
+.cl-hub-fixture {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--cl-border-soft);
+}
+.cl-hub-fixture:last-child { border-bottom: none; }
+.cl-hub-pill-soft {
+  flex: none;
+  border: 1px solid rgba(34, 197, 94, 0.55);
+  color: var(--cl-accent);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.cl-hub-badge {
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--cl-accent);
+  color: #04140a;
+  font-size: 0.78rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.cl-hub-unread-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--cl-accent);
+}
+
+/* Target Musim — titik CSS, bukan glyph ✓/○. */
+.cl-hub-obj {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.cl-hub-obj-dot {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-top: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--cl-text-2);
+}
+.cl-hub-obj-dot[data-done="true"] {
+  border-color: var(--cl-accent);
+  background: var(--cl-accent);
+}
+.cl-hub-check {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-top: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--cl-accent);
+  background: var(--cl-accent);
+  /* Centang digambar dengan clip-path, bukan glyph teks. */
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+
+/* Empty state tanpa save (D14) — kaca + rapi, tetap jujur. */
+.cl-hub-empty { min-width: 0; }
+.cl-hub-empty .cl-wizard-side {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border-color: var(--cl-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.cl-hub-empty-feat {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+
+/* ---- Beranda Klub: landscape-first, tanpa overflow ---- */
+@media (max-width: 760px) {
+  .cl-hub-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .cl-hub-stat-num { font-size: 1.5rem; }
+  .cl-hub-panel { padding: 12px; }
+}

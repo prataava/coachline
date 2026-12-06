@@ -18,6 +18,10 @@ import type { Tactics } from "@/lib/engine/live/types";
 import { MENTALITIES } from "@/lib/coach/tweaks";
 import { GameSelect, GameTabs, StatBar } from "@/components/game/ui-kit";
 import { formatLabelValue, joinWithSeparator } from "@/lib/game/format";
+import {
+  CL_GLASS,
+  CL_SECTION_LABEL,
+} from "@/components/matchday/glass";
 
 interface TacticsPanelProps {
   tactics: Tactics;
@@ -29,6 +33,8 @@ interface TacticsPanelProps {
   onDirectness: (value: number) => void;
   onDefensiveLine: (value: number) => void;
   onFormation: (formation: string) => void;
+  /** Kelas tambahan dari induk (mis. saat dipasang di layar kaca). */
+  className?: string;
 }
 
 /** 5 langkah tersegmen untuk nilai 0–1 (pengganti slider datar). */
@@ -77,11 +83,16 @@ function SegmentedRow({
             disabled={disabled}
             aria-pressed={i === active}
             data-testid={`${testId}-step-${i}`}
-            className={`min-h-8 flex-1 rounded-lg px-1 py-1.5 text-[11px] font-bold leading-tight transition disabled:opacity-40 ${
+            className={`cl-press min-h-8 flex-1 rounded-lg border px-1 py-1.5 text-[11px] font-bold leading-tight transition disabled:opacity-40 ${
               i === active
-                ? "bg-pitch-600 text-white"
-                : "bg-night-700 text-zinc-300 hover:bg-night-600"
+                ? "border-transparent text-[#052e16]"
+                : "border-[var(--cl-border)] bg-[var(--cl-panel-2,#16233d)] text-[var(--cl-text-2)] hover:border-[var(--cl-accent)]"
             }`}
+            style={
+              i === active
+                ? { background: "var(--cl-accent, #22c55e)" }
+                : undefined
+            }
           >
             {stepLabels[i]}
           </button>
@@ -94,7 +105,7 @@ function SegmentedRow({
           display={joinWithSeparator(" · ", stepLabels[active], `${Math.round(value * 100)}%`)}
         />
       </div>
-      <p className="mt-1 text-xs text-zinc-500">{hint}</p>
+      <p className="mt-1 text-xs text-[var(--cl-text-2)]">{hint}</p>
     </div>
   );
 }
@@ -109,6 +120,7 @@ export default function TacticsPanel({
   onDirectness,
   onDefensiveLine,
   onFormation,
+  className,
 }: TacticsPanelProps) {
   const mentalityLabel =
     MENTALITIES.find((m) => m.value === tactics.mentality)?.label ?? tactics.mentality;
@@ -117,11 +129,15 @@ export default function TacticsPanel({
   const levelLabel = (value: number, labels: [string, string, string, string, string]) =>
     labels[nearestStepIndex(value)];
 
+  // Fit wrapper: panel mengisi 100% lebar induknya, tidak pernah
+  // memaksa lebar sendiri (kontrak Rombak Total dengan agen layar).
+  // Kaca + motion dari kontrak brief (.cl-glass, .cl-anim-enter);
+  // gaya inline lama dihapus — definisi kaca milik Agen G.
   return (
-    <div className="space-y-4" data-testid="tactics-panel">
+    <div className={`cl-anim-enter min-w-0 w-full space-y-4 ${className ?? ""}`} data-testid="tactics-panel">
       {/* Ringkasan instruksi aktif — daftar berlabel bernilai ala FM */}
-      <div className="rounded-xl border border-night-600 bg-night-700/60 p-3">
-        <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">
+      <div className={`${CL_GLASS} p-3`}>
+        <p className={CL_SECTION_LABEL}>
           Instruksi Aktif
         </p>
         <ul className="mt-2 space-y-1 text-sm">
@@ -181,7 +197,7 @@ export default function TacticsPanel({
           testId="formation-select"
           options={FORMATIONS.map((f) => ({ value: f.id, label: f.name }))}
         />
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs text-[var(--cl-text-2)]">
           Mengubah formasi menghitung ulang posisi dasar pemain di lapangan.
         </p>
       </div>

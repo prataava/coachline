@@ -1,0 +1,249 @@
+/* COACHLINE — ROMBAK TOTAL (Agen C): gaya kaca wizard karier.
+   File ini MILIK Agen C. JANGAN edit career.css (milik Agen H).
+   Semua override di sini diawali .cl-wizard agar tidak bocor ke hub.
+   Token kaca dipakai dari kontrak brief (definisi kanonik di
+   game-shell.css oleh Agen G) — TIDAK ada token baru di file ini.
+   Kelas motion (.cl-anim-enter, .cl-stagger, .cl-press, .cl-slide-*)
+   didefinisikan di sini sebagai FALLBACK kontrak sampai motion.css
+   Agen A ada di disk (saat ini belum ada); nilainya sama persis dengan
+   kontrak brief, jadi bila motion.css dimuat tidak ada perubahan visual.
+   UI Indonesia, landscape-first. Tidak ada logika di sini. */
+
+/* ---------- Fallback kelas motion kontrak ---------- */
+@keyframes cl-anim-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes cl-anim-enter-scale {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes cl-slide-forward {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes cl-slide-back {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.cl-anim-enter { animation: cl-anim-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cl-anim-enter-scale { animation: cl-anim-enter-scale 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cl-slide-forward { animation: cl-slide-forward 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cl-slide-back { animation: cl-slide-back 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cl-stagger > * { animation: cl-anim-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cl-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.cl-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.cl-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.cl-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.cl-stagger > *:nth-child(6) { animation-delay: 200ms; }
+.cl-press:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  .cl-anim-enter,
+  .cl-anim-enter-scale,
+  .cl-stagger > *,
+  .cl-slide-forward,
+  .cl-slide-back { animation: none !important; }
+  .cl-press:active { transform: none; }
+}
+
+/* ---------- Kaca: panel langkah, panel samping, opsi, nav ---------- */
+.cl-wizard .cl-career-panel {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border-color: var(--cl-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.cl-wizard .cl-wizard-side {
+  background:
+    linear-gradient(180deg, rgba(34, 197, 94, 0.1), rgba(255, 255, 255, 0.02) 55%),
+    var(--cl-panel);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border-color: var(--cl-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.cl-wizard .cl-wizard-side-row strong { overflow-wrap: anywhere; }
+.cl-wizard .cl-wizard-side-row span { min-width: 0; }
+.cl-wizard .cl-career-opt {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--cl-border);
+}
+.cl-wizard .cl-career-opt:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.26); }
+.cl-wizard .cl-career-opt:active:not(:disabled) { transform: scale(0.97); }
+.cl-wizard .cl-career-opt[data-selected="true"] {
+  border-color: var(--cl-accent);
+  background: var(--cl-accent-soft);
+  box-shadow: 0 0 0 1px var(--cl-accent) inset;
+}
+.cl-wizard .cl-toggle-card {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--cl-border);
+}
+.cl-wizard .cl-wizard-photo-box {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border-color: var(--cl-border);
+}
+.cl-wizard .cl-career-nav {
+  flex-wrap: wrap;
+  background: linear-gradient(180deg, transparent, var(--cl-panel) 30%);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border-top: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius) var(--cl-radius) 0 0;
+}
+.cl-wizard .cl-career-nav .cl-btn-primary,
+.cl-wizard .cl-career-nav .cl-btn-ghost { min-width: 0; }
+
+/* Anak grid tidak boleh memaksa lebar (pemicu overflow horizontal). */
+.cl-wizard .cl-wizard-step > * { min-width: 0; }
+
+/* ---------- Bar atas kaca (konsep: COACHLINE + judul) ---------- */
+.cl-wizard-topbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+}
+.cl-wizard-topbar .cl-display { margin-top: 2px; }
+.cl-wizard-topbar-meta {
+  font-size: 12px;
+  color: var(--cl-text-2);
+  white-space: nowrap;
+}
+.cl-wizard-foot {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--cl-text-2);
+}
+
+/* ---------- Pita 3 seksi konsep (Kreator Manajer / Pilih Klub / Mulai Karir) ---------- */
+.cl-wizard-stepper-wrap { padding: 12px 14px; }
+.cl-wizard-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cl-wizard-section-chip {
+  flex: 1 1 140px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cl-border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--cl-text-2);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.cl-wizard-section-chip[data-active="true"] {
+  border-color: var(--cl-accent);
+  background: var(--cl-accent-soft);
+  color: var(--cl-text);
+}
+.cl-wizard-section-chip:disabled { cursor: default; opacity: 0.55; }
+.cl-wizard-section-chip:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; }
+.cl-wizard-section-label { font-size: 13px; font-weight: 800; }
+.cl-wizard-section-steps { font-size: 11px; color: var(--cl-text-2); }
+
+/* ---------- Langkah 1: dua pilihan eksplisit (Mulai Cepat vs Pengaturan Lanjutan) ---------- */
+.cl-wizard-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.cl-wizard-mode-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.cl-wizard-mode-card--quick {
+  border-color: rgba(34, 197, 94, 0.55);
+  background:
+    linear-gradient(180deg, rgba(34, 197, 94, 0.16), rgba(34, 197, 94, 0.05)),
+    var(--cl-panel);
+}
+.cl-wizard-mode-card .cl-btn-primary,
+.cl-wizard-mode-card .cl-btn-ghost { margin-top: 12px; }
+.cl-wizard-type-grid--active {
+  outline: 1px solid var(--cl-accent);
+  outline-offset: 4px;
+  border-radius: var(--cl-radius);
+}
+
+/* ---------- Langkah 5: konteks negara/liga + cari klub ---------- */
+.cl-wizard-club-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--cl-text-2);
+}
+.cl-wizard-club-context strong { color: var(--cl-text); }
+.cl-wizard-club-context-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cl-wizard-club-search { margin-top: 12px; }
+.cl-wizard-stadium-photo {
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+  display: block;
+  border-radius: 8px;
+  border: 1px solid var(--cl-border);
+}
+.cl-wizard-club-list { max-height: 420px; }
+
+/* ---------- Langkah 13: ringkasan Pengaturan Lanjutan ---------- */
+.cl-wizard-adv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--cl-border);
+  font-size: 13px;
+  color: var(--cl-text-2);
+}
+.cl-wizard-adv-row:last-child { border-bottom: none; }
+.cl-wizard-adv-row strong { color: var(--cl-text); text-align: right; overflow-wrap: anywhere; }
+.cl-wizard-adv-row .cl-btn-ghost { padding: 4px 10px; font-size: 12px; flex: none; }
+
+/* ---------- Anti-overflow di 3 ukuran ---------- */
+@media (max-width: 640px) {
+  .cl-wizard-mode-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .cl-wizard .cl-display { font-size: 1.6rem; line-height: 1.15; }
+  .cl-wizard-topbar-meta { white-space: normal; }
+}
+/* Layar pendek (844×390): daftar klub + foto stadion mengecil agar
+   tombol Lanjut/Kembali tetap terjangkau tanpa scroll panjang. */
+@media (max-height: 520px) {
+  .cl-wizard-club-list { max-height: 240px; }
+  .cl-wizard-stadium-photo { height: 120px; }
+}

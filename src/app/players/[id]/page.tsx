@@ -9,6 +9,7 @@
 import "@/components/game/b2/b2.css";
 
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+import "@/components/coach/legacy-glass.css";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -289,7 +290,7 @@ function PlayerDetailPageInner() {
 
   if (loading) {
     return (
-      <main className="b2-wrap">
+      <main className="cl-legacy-page b2-wrap">
         <p className="b2-eyebrow">Profil Pemain</p>
         <h1 className="b2-title mt-2">Memuat Profil Pemain…</h1>
         <p className="b2-sub">Data pemain sedang dimuat dari database musim 2026/27.</p>
@@ -299,7 +300,7 @@ function PlayerDetailPageInner() {
 
   if (loadError) {
     return (
-      <main className="b2-wrap">
+      <main className="cl-legacy-page b2-wrap">
         <p className="b2-eyebrow">Profil Pemain</p>
         <h1 className="b2-title mt-2">Profil Gagal Dimuat</h1>
         <p className="b2-sub">{loadError}</p>
@@ -319,7 +320,7 @@ function PlayerDetailPageInner() {
 
   if (!player) {
     return (
-      <main className="b2-wrap">
+      <main className="cl-legacy-page b2-wrap">
         <p className="b2-eyebrow">Profil Pemain</p>
         <h1 className="b2-title mt-2">Pemain Tidak Ditemukan</h1>
         <p className="b2-sub">
@@ -413,7 +414,7 @@ function PlayerDetailPageInner() {
   const fatigue = dev?.fatigue ?? Math.max(0, 100 - player.fitness);
 
   return (
-    <main className="b2-wrap">
+    <main className="cl-legacy-page b2-wrap">
       <div className="flex flex-wrap items-center gap-3">
         {inShell && (
           <Link href="/game/career/hub?shell=1" className="cl-btn-primary">

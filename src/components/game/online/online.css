@@ -664,3 +664,35 @@ body:has(.cl-online-root) > header {
 @media (min-width: 900px) {
   .cl-online-draft-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 }
+
+/* ---- ROMBAK TOTAL (Agen R): kaca + hierarki + padat ---- */
+/* Panel/kartu/split jadi kaca (token kontrak, tanpa token baru). */
+.cl-online-mode,
+.cl-online-panel,
+.cl-online-split-side,
+.cl-online-notice {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+/* Hierarki: satu-satunya mode yang bisa dimainkan (Draft Arena lokal)
+   menonjol dengan aksen hijau; mode "Segera Hadir" tetap redup. */
+.cl-online-mode--local { border-color: var(--cl-accent, #22c55e); }
+.cl-online-mode:not(.cl-online-mode--local):not(.cl-online-mode--preview) {
+  opacity: 0.92;
+}
+@media (max-height: 560px) {
+  .cl-online-title { font-size: 24px; }
+  .cl-online-mode, .cl-online-panel, .cl-online-split-side { padding: 12px 14px; }
+}
+
+/* Pertahankan tint hijau mode lokal (aturan kaca di atas tidak boleh
+   menimpa state lokal). */
+.cl-online-mode--local {
+  background: linear-gradient(180deg, rgba(22, 163, 74, 0.14), rgba(24, 24, 27, 0.85) 55%);
+}

@@ -20,7 +20,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { GameScreen } from "@/lib/game/screens";
 import { clearPersistedScreen } from "@/lib/game/screens";
 
@@ -336,6 +336,31 @@ export const LEGACY_SIDEBAR_SECTIONS: readonly LegacySidebarSection[] = [
 
 /* ------------------------- state collapse ------------------------- */
 
+/** Mode rel: sidebar hanya selebar ikon (64px). True bila prop
+ *  collapsed ATAU media query CSS yang memaksa rel cocok
+ *  (≤1023px ATAU landscape pendek ≤480px — ambang yang sama dengan
+ *  game-shell.css). Di jsdom (tanpa matchMedia) hanya prop yang
+ *  berlaku. Dipakai pemicu seksi + panel slide-over ala FM27. */
+function useRailMode(collapsed: boolean): boolean {
+  const [mqRail, setMqRail] = useState(false);
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return;
+    }
+    const mq = window.matchMedia(
+      "(max-width: 1023px), (max-height: 480px)",
+    );
+    const update = () => setMqRail(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return collapsed || mqRail;
+}
+
 export const SIDEBAR_COLLAPSED_KEY = "coachline:game:sidebar-collapsed";
 
 /** State ciut/bentang sidebar, dipersist di localStorage. Inisialisasi
@@ -394,13 +419,89 @@ export default function AppSidebar({
   onToggleCollapse,
 }: AppSidebarProps) {
   const active = variant === "game" ? sidebarActiveScreen(current) : null;
+  const rail = useRailMode(collapsed);
+  const isGameRail = variant === "game" && rail;
+  // Panel slide-over seksi (mode rel): seksi yang sedang dibuka.
+  const [openSection, setOpenSection] = useState<string | null>(null);
+  // Mode terbentang: seksi yang diciutkan (default semua terbentang).
+  const [collapsedSections, setCollapsedSections] = useState<
+    ReadonlySet<string>
+  >(new Set());
+  const asideRef = useRef<HTMLElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+  // D9 (ROMBAK TOTAL): nav men-scroll tanpa indikator saat 16 item
+  // tak muat (1280×800 terbentang). Ukur overflow nav dan tampilkan
+  // strip "Gulir untuk lebih" bila masih ada item di bawah.
+  const [canScrollDown, setCanScrollDown] = useState(false);
+  const updateScrollHint = useCallback(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    setCanScrollDown(
+      nav.scrollHeight - nav.scrollTop - nav.clientHeight > 8,
+    );
+  }, []);
+  // Ukur ulang saat isi nav berubah (seksi diciut/dibentang, flyout,
+  // ganti variant) dan saat viewport berubah ukuran.
+  useEffect(() => {
+    updateScrollHint();
+  }, [updateScrollHint, collapsedSections, openSection, isGameRail, variant]);
+  useEffect(() => {
+    window.addEventListener("resize", updateScrollHint);
+    return () => window.removeEventListener("resize", updateScrollHint);
+  }, [updateScrollHint]);
+
+  // Tutup flyout saat Escape, atau klik di luar sidebar.
+  useEffect(() => {
+    if (!openSection) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenSection(null);
+    };
+    const onDown = (e: MouseEvent) => {
+      const aside = asideRef.current;
+      if (aside && !aside.contains(e.target as Node)) setOpenSection(null);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+    };
+  }, [openSection]);
+
+  const toggleSection = useCallback(
+    (title: string) => {
+      if (isGameRail) {
+        // Mode rel: pemicu membuka panel slide-over berisi item seksi.
+        setOpenSection((prev) => (prev === title ? null : title));
+        return;
+      }
+      // Mode terbentang: pemicu menciut/membentang seksi.
+      setCollapsedSections((prev) => {
+        const next = new Set(prev);
+        if (next.has(title)) next.delete(title);
+        else next.add(title);
+        return next;
+      });
+    },
+    [isGameRail],
+  );
+
+  const goToSectionItem = useCallback(
+    (screen: GameScreen) => {
+      setOpenSection(null);
+      onNavigate?.(screen);
+    },
+    [onNavigate],
+  );
 
   return (
     <aside
+      ref={asideRef}
       className="cl-app-sidebar"
       data-testid="app-sidebar"
       data-variant={variant}
       data-collapsed={collapsed ? "true" : "false"}
+      data-rail={isGameRail ? "true" : "false"}
       aria-label="Navigasi utama"
     >
       <div className="cl-app-sidebar-brand">
@@ -434,42 +535,86 @@ export default function AppSidebar({
       ) : null}
 
       <nav
+        ref={navRef}
         className="cl-app-sidebar-nav"
+        data-testid="app-sidebar-nav"
+        onScroll={updateScrollHint}
         aria-label={
           variant === "legacy" ? "Navigasi mode klasik" : "Navigasi utama"
         }
       >
         {variant === "game"
-          ? GAME_SIDEBAR_SECTIONS.map((section) => (
-              <div key={section.title} className="cl-app-sidebar-section">
-                <p className="cl-app-sidebar-section-title" aria-hidden>
-                  {section.title}
-                </p>
-                {section.items.map((item) => {
-                  const isActive = item.screen === active;
-                  return (
-                    <button
-                      key={item.screen}
-                      type="button"
-                      className="cl-app-sidebar-item"
-                      data-testid={item.testId}
-                      data-active={isActive ? "true" : undefined}
-                      aria-current={isActive ? "page" : undefined}
-                      aria-label={item.label}
-                      title={item.label}
-                      onClick={() => onNavigate?.(item.screen)}
+          ? GAME_SIDEBAR_SECTIONS.map((section) => {
+              const sectionOpen = openSection === section.title;
+              const sectionCollapsed = collapsedSections.has(section.title);
+              return (
+                <div key={section.title} className="cl-app-sidebar-section">
+                  {/* Pemicu seksi ala FM27: mode terbentang = judul +
+                      chevron (klik = ciut/bentang seksi); mode rel =
+                      ikon seksi (klik = panel slide-over berisi item
+                      seksi). Judul <p> lama dipertahankan untuk mode
+                      terbentang (aria-hidden, visual saja). */}
+                  <button
+                    type="button"
+                    className="cl-app-sidebar-section-trigger"
+                    data-testid={`sidebar-section-${section.title.toLowerCase()}`}
+                    data-open={isGameRail && sectionOpen ? "true" : undefined}
+                    aria-expanded={
+                      isGameRail ? sectionOpen : !sectionCollapsed
+                    }
+                    aria-label={
+                      isGameRail
+                        ? `Buka menu ${section.title}`
+                        : `${sectionCollapsed ? "Bentangkan" : "Ciutkan"} seksi ${section.title}`
+                    }
+                    title={section.title}
+                    onClick={() => toggleSection(section.title)}
+                  >
+                    <span className="cl-app-sidebar-item-icon" aria-hidden>
+                      <SidebarIcon kind={section.items[0].icon} />
+                    </span>
+                    <span className="cl-app-sidebar-item-label">
+                      {section.title}
+                    </span>
+                    <span
+                      className="cl-app-sidebar-section-chevron"
+                      aria-hidden
                     >
-                      <span className="cl-app-sidebar-item-icon" aria-hidden>
-                        <SidebarIcon kind={item.icon} />
-                      </span>
-                      <span className="cl-app-sidebar-item-label">
-                        {item.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))
+                      {isGameRail
+                        ? "›"
+                        : sectionCollapsed
+                          ? "▸"
+                          : "▾"}
+                    </span>
+                  </button>
+                  {sectionCollapsed && !isGameRail ? null : (
+                    section.items.map((item) => {
+                      const isActive = item.screen === active;
+                      return (
+                        <button
+                          key={item.screen}
+                          type="button"
+                          className="cl-app-sidebar-item"
+                          data-testid={item.testId}
+                          data-active={isActive ? "true" : undefined}
+                          aria-current={isActive ? "page" : undefined}
+                          aria-label={item.label}
+                          title={item.label}
+                          onClick={() => onNavigate?.(item.screen)}
+                        >
+                          <span className="cl-app-sidebar-item-icon" aria-hidden>
+                            <SidebarIcon kind={item.icon} />
+                          </span>
+                          <span className="cl-app-sidebar-item-label">
+                            {item.label}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              );
+            })
           : LEGACY_SIDEBAR_SECTIONS.map((section) => (
               <div key={section.title} className="cl-app-sidebar-section">
                 <p className="cl-app-sidebar-section-title" aria-hidden>
@@ -502,6 +647,63 @@ export default function AppSidebar({
               </div>
             ))}
       </nav>
+
+      {/* Panel slide-over seksi (mode rel saja): berisi item seksi yang
+          pemicunya diklik. Item di sini memakai testid sendiri
+          (sidebar-flyout-*) supaya testid nav utama tetap unik. */}
+      {isGameRail && openSection
+        ? (() => {
+            const section = GAME_SIDEBAR_SECTIONS.find(
+              (s) => s.title === openSection,
+            );
+            if (!section) return null;
+            return (
+              <div
+                className="cl-app-sidebar-flyout cl-glass"
+                role="menu"
+                aria-label={`Menu ${section.title}`}
+                data-testid="sidebar-flyout"
+              >
+                <p className="cl-app-sidebar-flyout-head">{section.title}</p>
+                {section.items.map((item) => {
+                  const isActive = item.screen === active;
+                  return (
+                    <button
+                      key={item.screen}
+                      type="button"
+                      role="menuitem"
+                      className="cl-app-sidebar-item"
+                      data-testid={`sidebar-flyout-${item.screen}`}
+                      data-active={isActive ? "true" : undefined}
+                      aria-current={isActive ? "page" : undefined}
+                      aria-label={item.label}
+                      title={item.label}
+                      onClick={() => goToSectionItem(item.screen)}
+                    >
+                      <span className="cl-app-sidebar-item-icon" aria-hidden>
+                        <SidebarIcon kind={item.icon} />
+                      </span>
+                      <span className="cl-app-sidebar-item-label">
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()
+        : null}
+
+      {/* Indikator scroll D9: hanya bila masih ada item di bawah. */}
+      {canScrollDown ? (
+        <div
+          className="cl-app-sidebar-scroll-hint"
+          aria-hidden
+          data-testid="sidebar-scroll-hint"
+        >
+          <span aria-hidden>↓</span> Gulir untuk lebih
+        </div>
+      ) : null}
 
       <button
         type="button"

@@ -1,0 +1,118 @@
+/* COACHLINE — Main menu kaca (ROMBAK TOTAL, Agen T).
+   Gaya dasar tile/brand/banner tetap di game.css (milik Agen G);
+   file ini hanya berisi perbaikan rombak total:
+   - D1 (P0): menu portrait 390×844 — "Mode Klasik" & "Back to
+     Title" di bawah lipatan dan tak terjangkau. Akar: .cl-menu
+     overflow:hidden memotong konten yang lebih tinggi dari
+     viewport, padahal scroll container-nya adalah .cl-game-screen
+     (induk). overflow:visible membuat konten tinggi masuk ke area
+     scroll induk; inner di portrait rata atas (bukan center) supaya
+     atas tidak terpotong saat flex-centering; banner promo
+     disembunyikan di portrait (tetap ada di layar lebar) untuk
+     menghemat ~90px.
+   - D16: baris bawah tanpa ruang napas di 844×390 — padding bawah
+     ditambah di landscape pendek.
+   - S3: tombol PLAY hijau jenuh (gradasi neon + ring glow) —
+     diganti hijau datar yang kalem, tanpa glow.
+   - S4: 6 kartu menu identik (template) — tiap tile kini punya
+     tone sendiri: chip ikon + aksen berbeda per tile; New Game
+     ditandai sebagai aksi utama.
+   Kelas motion (.cl-anim-enter, .cl-stagger, .cl-press) dari
+   motion.css (milik Agen A) — dipakai lewat nama kelas saja. */
+
+/* D1: jangan potong konten — biarkan induk (.cl-game-screen) yang
+   men-scroll. Latar .cl-menu-bg (absolute inset:0) ikut memanjang
+   menutupi seluruh tinggi menu. */
+.cl-menu.cl-menu-glass {
+  overflow: visible;
+}
+
+/* S3: PLAY kalem — hijau datar, tanpa gradasi neon & ring glow. */
+.cl-menu.cl-menu-glass .cl-menu-play {
+  background: var(--cl-accent);
+  color: #04140a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.cl-menu.cl-menu-glass .cl-menu-play:hover {
+  background: #2bd465;
+}
+
+/* S4: tone per tile — hanya chip ikon + aksen, badan tile tetap kaca. */
+.cl-menu.cl-menu-glass .cl-menu-tile--new {
+  border-color: rgba(34, 197, 94, 0.5);
+}
+.cl-menu.cl-menu-glass .cl-menu-tile--new .cl-menu-tile-icon {
+  background: var(--cl-accent-soft);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: var(--cl-accent);
+}
+.cl-menu.cl-menu-glass .cl-menu-tile--load .cl-menu-tile-icon {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+.cl-menu.cl-menu-glass .cl-menu-tile--quick .cl-menu-tile-icon {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fbbf24;
+}
+.cl-menu.cl-menu-glass .cl-menu-tile--online .cl-menu-tile-icon {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+.cl-menu.cl-menu-glass .cl-menu-tile--settings .cl-menu-tile-icon {
+  background: rgba(148, 163, 184, 0.1);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #94a3b8;
+}
+.cl-menu.cl-menu-glass .cl-menu-tile--profile .cl-menu-tile-icon {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #f1f5f9;
+}
+
+/* D16: ruang napas di bawah baris util pada landscape pendek. */
+@media (max-height: 420px) {
+  .cl-menu.cl-menu-glass .cl-menu-inner {
+    padding-bottom: 20px;
+  }
+  .cl-menu.cl-menu-glass .cl-menu-util {
+    padding-bottom: 4px;
+  }
+}
+
+/* D1 (portrait 390×844): rata atas + padatkan + sembunyikan banner
+   promo supaya SEMUA tombol (termasuk Mode Klasik & Back to Title)
+   terjangkau lewat scroll induk. */
+@media (max-width: 860px) and (min-height: 561px) {
+  .cl-menu.cl-menu-glass .cl-menu-inner {
+    justify-content: flex-start;
+    gap: 12px;
+    padding-bottom: 24px;
+  }
+  .cl-menu.cl-menu-glass .cl-menu-banner {
+    display: none;
+  }
+  .cl-menu.cl-menu-glass .cl-menu-main {
+    gap: 12px;
+  }
+  .cl-menu.cl-menu-glass .cl-menu-brand {
+    gap: 8px;
+  }
+  .cl-menu.cl-menu-glass .cl-menu-play {
+    padding: 14px 24px;
+  }
+  .cl-menu.cl-menu-glass .cl-menu-util {
+    padding-bottom: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-menu.cl-menu-glass .cl-menu-play,
+  .cl-menu.cl-menu-glass .cl-menu-tile {
+    transition: none;
+  }
+}

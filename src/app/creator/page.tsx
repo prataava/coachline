@@ -5,6 +5,7 @@
 "use client";
 
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+import "@/components/coach/legacy-glass.css";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import CoachAvatar, {
@@ -228,13 +229,17 @@ export default function CreatorPage() {
 
   return (
     <GameLegacyWrapper title="Buat Pelatih">
-      <main className="cl-fade-up mx-auto max-w-6xl px-4 py-8">
-      <p className="cl-eyebrow">Manager Creator · Musim 2026/27</p>
-      <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Buat Pelatih</h1>
-      <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-        Bangun identitasmu sebagai pelatih profesional — dari penampilan sampai
-        filosofi permainan.
-      </p>
+      <main className="cl-legacy-page cl-fade-up mx-auto max-w-6xl px-4 py-8">
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="cl-eyebrow">Manager Creator · Musim 2026/27</p>
+          <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Buat Pelatih</h1>
+          <p className="mt-2 text-sm text-[var(--cl-text-2)]">
+            Bangun identitasmu sebagai pelatih profesional — dari penampilan sampai
+            filosofi permainan.
+          </p>
+        </div>
+      </header>
 
       {/* Indikator langkah */}
       <ol className="mt-6 flex items-center gap-2">
@@ -292,7 +297,7 @@ export default function CreatorPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
         {/* Panel form */}
-        <section className="cl-card-static p-5">
+        <section className="cl-glass-card p-5">
           {step === 0 && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">

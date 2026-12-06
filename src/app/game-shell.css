@@ -23,16 +23,14 @@
   height: 100dvh;
   min-height: 100dvh;
   overflow: hidden;
-  background-color: var(--cl-bg, #070b09);
-  color: var(--cl-text, #f2f7f3);
-  /* Latar shell: ambience stadion malam yang sangat redup (bukan flat):
-     bloom lampu sorot samar di atas + vignette, supaya konten game
-     tetap terbaca. Grain ditambahkan di layer atas via .cl-grain. */
-  background-image:
-    radial-gradient(900px 260px at 18% -120px, rgba(255, 248, 214, 0.07), transparent 70%),
-    radial-gradient(900px 260px at 82% -120px, rgba(255, 248, 214, 0.06), transparent 70%),
-    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.45) 100%),
-    linear-gradient(180deg, #05080a 0%, #070b09 60%, #081009 100%);
+  background-color: var(--cl-bg, #05080f);
+  color: var(--cl-text, #f1f5f9);
+  /* ROMBAK TOTAL — foto stadion TIDAK LAGI di sini: latar hidup
+     dirender StadiumBackdrop (komponen) di GameShell.tsx, dengan
+     scrim linear .cl-shell-scrim di atasnya. Shell sendiri hanya
+     warna dasar + vignette halus (inset box-shadow, BUKAN radial
+     gradient — S6: glow radial generik dihapus). */
+  box-shadow: inset 0 0 140px rgba(0, 0, 0, 0.5);
   /* Safe area notch / gesture bar / status bar. */
   padding-top: env(safe-area-inset-top, 0px);
   padding-right: env(safe-area-inset-right, 0px);
@@ -40,6 +38,30 @@
   padding-left: env(safe-area-inset-left, 0px);
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- Latar stadion VIVID di balik kaca (ROMBAK TOTAL) ----------
+   Lapisan 0: StadiumBackdrop (GameShell.tsx) — foto stadion milik
+   sendiri, mengisi shell. Lapisan 1: scrim LINEAR (tanpa radial) —
+   foto tetap vivid tapi panel kaca di atasnya terbaca. Lapisan 2:
+   konten shell (.cl-game-body, splash/loading, gate) — semuanya
+   sudah position absolute/fixed/relative dengan z-index sendiri,
+   kecuali .cl-game-body yang diberi z-index di bawah. */
+.cl-shell-backdrop {
+  z-index: 0;
+  pointer-events: none;
+}
+.cl-shell-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(5, 8, 15, 0.6) 0%,
+    rgba(5, 8, 15, 0.42) 55%,
+    rgba(5, 8, 15, 0.76) 100%
+  );
 }
 
 /* ---------- Safe-area utilities ---------- */
@@ -66,71 +88,23 @@
    (OrientationGate, SplashScreen) sudah dipindah ke kelas kanonik. */
 
 /* ---------- Latar stadion fotorealistik (splash + loading) ----------
-   Dibangun dari layer murni CSS/SVG (tanpa aset foto eksternal):
-   langit malam -> bloom lampu sorot -> tribun + tekstur kerumunan ->
-   rumput bergaris (mowing stripes) -> grain film + vignette.
-   Urutan layer: ::before = lampu + kerumunan; elemen = langit + rumput;
-   ::after = grain + vignette (paling atas, pointer-events none).
-   Konten (logo/judul/progress) berada di atas semua layer. */
+   ROMBAK TOTAL: stadion ilustratif CSS/SVG lama (langit gradien +
+   bloom radial + kerumunan tile + rumput bergaris) DIHAPUS — diganti
+   FOTO STADION VIVID milik sendiri (public/stadium, sama dengan latar
+   shell) + scrim linear + grain film. Vignette radial DIHAPUS (S6);
+   kedalaman tepi memakai inset box-shadow. Konten (logo/judul/
+   progress) berada di atas semua layer (::after grain z-order di
+   bawah konten lewat aturan .cl-splash-screen > * di bawah). */
 .cl-splash-screen,
 .cl-loading-screen {
   background-color: #04070a;
   background-image:
-    /* Rumput: garis potong vertikal samar di sepertiga bawah */
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.035) 0 110px,
-      rgba(0, 0, 0, 0.06) 110px 220px
-    ),
-    /* Rumput: gradasi hijau stadion, gelap di bawah */
-    linear-gradient(180deg, transparent 0 68%, #143722 72%, #0e2a19 84%, #0a1f12 100%),
-    /* Langit malam pertandingan */
-    linear-gradient(180deg, #03060a 0%, #071009 38%, #0a1710 62%, #0c1d12 100%);
-  background-size:
-    100% 32%,
-    100% 100%,
-    100% 100%;
-  background-position:
-    0 100%,
-    0 0,
-    0 0;
-  background-repeat: no-repeat, no-repeat, no-repeat;
-}
-.cl-splash-screen::before,
-.cl-loading-screen::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    /* Berkas cahaya lampu sorot dari kiri atas */
-    linear-gradient(115deg, transparent 0 30%, rgba(255, 252, 230, 0.05) 44%, transparent 58%),
-    /* Berkas cahaya lampu sorot dari kanan atas */
-    linear-gradient(245deg, transparent 0 30%, rgba(255, 252, 230, 0.045) 44%, transparent 58%),
-    /* Bloom lampu sorot kiri */
-    radial-gradient(520px 240px at 10% -6%, rgba(255, 248, 214, 0.34), rgba(255, 248, 214, 0.08) 45%, transparent 70%),
-    /* Bloom lampu sorot kanan */
-    radial-gradient(520px 240px at 90% -6%, rgba(255, 248, 214, 0.3), rgba(255, 248, 214, 0.07) 45%, transparent 70%),
-    /* Cahaya ambien di atas tribun */
-    radial-gradient(760px 180px at 50% 40%, rgba(140, 210, 160, 0.14), transparent 70%),
-    /* Tekstur kerumunan tribun (tile SVG: titik-titik penonton) —
-       repeat-x SAJA: satu pita tribun di ~26% tinggi layar. */
-    url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22260%22%20height%3D%2272%22%20viewBox%3D%220%200%20260%2072%22%3E%3Crect%20y%3D%2222%22%20width%3D%22260%22%20height%3D%221.5%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.04%22%2F%3E%3Crect%20y%3D%2248%22%20width%3D%22260%22%20height%3D%221.5%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.04%22%2F%3E%3Crect%20x%3D%22-5.5%22%20y%3D%2214.9%22%20width%3D%2214.2%22%20height%3D%2210.0%22%20rx%3D%224.2%22%20fill%3D%22%235d6b7a%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%221.6%22%20cy%3D%2212.0%22%20r%3D%224.2%22%20fill%3D%22%235d6b7a%22%20opacity%3D%220.29%22%2F%3E%3Crect%20x%3D%2211.4%22%20y%3D%2214.5%22%20width%3D%2212.2%22%20height%3D%228.6%22%20rx%3D%223.6%22%20fill%3D%22%237a6a58%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%2217.5%22%20cy%3D%2212.0%22%20r%3D%223.6%22%20fill%3D%22%237a6a58%22%20opacity%3D%220.28%22%2F%3E%3Crect%20x%3D%2224.0%22%20y%3D%2214.4%22%20width%3D%2211.6%22%20height%3D%228.2%22%20rx%3D%223.4%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%2229.8%22%20cy%3D%2212.0%22%20r%3D%223.4%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.29%22%2F%3E%3Crect%20x%3D%2235.5%22%20y%3D%2215.5%22%20width%3D%2216.9%22%20height%3D%2212.0%22%20rx%3D%225.0%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%2243.9%22%20cy%3D%2212.0%22%20r%3D%225.0%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.2%22%2F%3E%3Crect%20x%3D%2259.0%22%20y%3D%2214.8%22%20width%3D%2213.7%22%20height%3D%229.7%22%20rx%3D%224.0%22%20fill%3D%22%236b7280%22%20opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%2265.9%22%20cy%3D%2212.0%22%20r%3D%224.0%22%20fill%3D%22%236b7280%22%20opacity%3D%220.2%22%2F%3E%3Crect%20x%3D%2275.3%22%20y%3D%2214.6%22%20width%3D%2212.4%22%20height%3D%228.8%22%20rx%3D%223.7%22%20fill%3D%22%237a6a58%22%20opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%2281.5%22%20cy%3D%2212.0%22%20r%3D%223.7%22%20fill%3D%22%237a6a58%22%20opacity%3D%220.2%22%2F%3E%3Crect%20x%3D%2292.4%22%20y%3D%2214.4%22%20width%3D%2211.6%22%20height%3D%228.2%22%20rx%3D%223.4%22%20fill%3D%22%234b5563%22%20opacity%3D%220.13%22%2F%3E%3Ccircle%20cx%3D%2298.2%22%20cy%3D%2212.0%22%20r%3D%223.4%22%20fill%3D%22%234b5563%22%20opacity%3D%220.26%22%2F%3E%3Crect%20x%3D%22105.9%22%20y%3D%2215.2%22%20width%3D%2215.5%22%20height%3D%2210.9%22%20rx%3D%224.6%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%22113.6%22%20cy%3D%2212.0%22%20r%3D%224.6%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.27%22%2F%3E%3Crect%20x%3D%22124.5%22%20y%3D%2214.2%22%20width%3D%2210.7%22%20height%3D%227.5%22%20rx%3D%223.1%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.16%22%2F%3E%3Ccircle%20cx%3D%22129.8%22%20cy%3D%2212.0%22%20r%3D%223.1%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.32%22%2F%3E%3Crect%20x%3D%22133.3%22%20y%3D%2215.5%22%20width%3D%2216.8%22%20height%3D%2211.9%22%20rx%3D%225.0%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%22141.7%22%20cy%3D%2212.0%22%20r%3D%225.0%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.19%22%2F%3E%3Crect%20x%3D%22157.6%22%20y%3D%2214.2%22%20width%3D%2210.6%22%20height%3D%227.5%22%20rx%3D%223.1%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%22162.9%22%20cy%3D%2212.0%22%20r%3D%223.1%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.36%22%2F%3E%3Crect%20x%3D%22169.3%22%20y%3D%2214.4%22%20width%3D%2211.4%22%20height%3D%228.1%22%20rx%3D%223.4%22%20fill%3D%22%232f3a44%22%20opacity%3D%220.20%22%2F%3E%3Ccircle%20cx%3D%22175.0%22%20cy%3D%2212.0%22%20r%3D%223.4%22%20fill%3D%22%232f3a44%22%20opacity%3D%220.41%22%2F%3E%3Crect%20x%3D%22180.3%22%20y%3D%2214.7%22%20width%3D%2213.0%22%20height%3D%229.2%22%20rx%3D%223.8%22%20fill%3D%22%234b5563%22%20opacity%3D%220.09%22%2F%3E%3Ccircle%20cx%3D%22186.8%22%20cy%3D%2212.0%22%20r%3D%223.8%22%20fill%3D%22%234b5563%22%20opacity%3D%220.18%22%2F%3E%3Crect%20x%3D%22196.6%22%20y%3D%2215.2%22%20width%3D%2215.6%22%20height%3D%2211.0%22%20rx%3D%224.6%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%22204.4%22%20cy%3D%2212.0%22%20r%3D%224.6%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.33%22%2F%3E%3Crect%20x%3D%22217.5%22%20y%3D%2214.5%22%20width%3D%2212.0%22%20height%3D%228.5%22%20rx%3D%223.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.24%22%2F%3E%3Ccircle%20cx%3D%22223.5%22%20cy%3D%2212.0%22%20r%3D%223.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.48%22%2F%3E%3Crect%20x%3D%22233.2%22%20y%3D%2214.4%22%20width%3D%2211.5%22%20height%3D%228.1%22%20rx%3D%223.4%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.23%22%2F%3E%3Ccircle%20cx%3D%22239.0%22%20cy%3D%2212.0%22%20r%3D%223.4%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.46%22%2F%3E%3Crect%20x%3D%22246.0%22%20y%3D%2214.2%22%20width%3D%2210.6%22%20height%3D%227.5%22%20rx%3D%223.1%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.11%22%2F%3E%3Ccircle%20cx%3D%22251.3%22%20cy%3D%2212.0%22%20r%3D%223.1%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.22%22%2F%3E%3Crect%20x%3D%22257.6%22%20y%3D%2214.1%22%20width%3D%2210.3%22%20height%3D%227.3%22%20rx%3D%223.0%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.23%22%2F%3E%3Ccircle%20cx%3D%22262.8%22%20cy%3D%2212.0%22%20r%3D%223.0%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.47%22%2F%3E%3Crect%20x%3D%22-5.5%22%20y%3D%2239.1%22%20width%3D%2215.2%22%20height%3D%2210.8%22%20rx%3D%224.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%222.1%22%20cy%3D%2236.0%22%20r%3D%224.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.42%22%2F%3E%3Crect%20x%3D%2211.7%22%20y%3D%2239.8%22%20width%3D%2218.6%22%20height%3D%2213.1%22%20rx%3D%225.5%22%20fill%3D%22%23565d66%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%2221.1%22%20cy%3D%2236.0%22%20r%3D%225.5%22%20fill%3D%22%23565d66%22%20opacity%3D%220.33%22%2F%3E%3Crect%20x%3D%2232.6%22%20y%3D%2239.1%22%20width%3D%2215.2%22%20height%3D%2210.7%22%20rx%3D%224.5%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.20%22%2F%3E%3Ccircle%20cx%3D%2240.2%22%20cy%3D%2236.0%22%20r%3D%224.5%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.4%22%2F%3E%3Crect%20x%3D%2252.3%22%20y%3D%2239.0%22%20width%3D%2214.8%22%20height%3D%2210.4%22%20rx%3D%224.3%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%2259.7%22%20cy%3D%2236.0%22%20r%3D%224.3%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.28%22%2F%3E%3Crect%20x%3D%2270.7%22%20y%3D%2238.5%22%20width%3D%2211.9%22%20height%3D%228.4%22%20rx%3D%223.5%22%20fill%3D%22%237d8590%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%2276.7%22%20cy%3D%2236.0%22%20r%3D%223.5%22%20fill%3D%22%237d8590%22%20opacity%3D%220.27%22%2F%3E%3Crect%20x%3D%2283.0%22%20y%3D%2239.2%22%20width%3D%2215.3%22%20height%3D%2210.8%22%20rx%3D%224.5%22%20fill%3D%22%234b5563%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%2290.7%22%20cy%3D%2236.0%22%20r%3D%224.5%22%20fill%3D%22%234b5563%22%20opacity%3D%220.33%22%2F%3E%3Crect%20x%3D%22100.2%22%20y%3D%2239.2%22%20width%3D%2215.5%22%20height%3D%2210.9%22%20rx%3D%224.6%22%20fill%3D%22%23565d66%22%20opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%22108.0%22%20cy%3D%2236.0%22%20r%3D%224.6%22%20fill%3D%22%23565d66%22%20opacity%3D%220.43%22%2F%3E%3Crect%20x%3D%22118.9%22%20y%3D%2238.9%22%20width%3D%2214.3%22%20height%3D%2210.1%22%20rx%3D%224.2%22%20fill%3D%22%235d6b7a%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%22126.0%22%20cy%3D%2236.0%22%20r%3D%224.2%22%20fill%3D%22%235d6b7a%22%20opacity%3D%220.28%22%2F%3E%3Crect%20x%3D%22137.0%22%20y%3D%2238.9%22%20width%3D%2214.0%22%20height%3D%229.9%22%20rx%3D%224.1%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.19%22%2F%3E%3Ccircle%20cx%3D%22144.0%22%20cy%3D%2236.0%22%20r%3D%224.1%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.38%22%2F%3E%3Crect%20x%3D%22152.4%22%20y%3D%2239.8%22%20width%3D%2218.4%22%20height%3D%2213.0%22%20rx%3D%225.4%22%20fill%3D%22%234b5563%22%20opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%22161.6%22%20cy%3D%2236.0%22%20r%3D%225.4%22%20fill%3D%22%234b5563%22%20opacity%3D%220.24%22%2F%3E%3Crect%20x%3D%22177.8%22%20y%3D%2238.7%22%20width%3D%2213.3%22%20height%3D%229.4%22%20rx%3D%223.9%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%22184.5%22%20cy%3D%2236.0%22%20r%3D%223.9%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.2%22%2F%3E%3Crect%20x%3D%22191.6%22%20y%3D%2239.2%22%20width%3D%2215.3%22%20height%3D%2210.8%22%20rx%3D%224.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%22199.3%22%20cy%3D%2236.0%22%20r%3D%224.5%22%20fill%3D%22%234a5a7a%22%20opacity%3D%220.24%22%2F%3E%3Crect%20x%3D%22213.3%22%20y%3D%2238.8%22%20width%3D%2213.5%22%20height%3D%229.5%22%20rx%3D%224.0%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%22220.0%22%20cy%3D%2236.0%22%20r%3D%224.0%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.24%22%2F%3E%3Crect%20x%3D%22227.6%22%20y%3D%2239.2%22%20width%3D%2215.7%22%20height%3D%2211.1%22%20rx%3D%224.6%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%22235.5%22%20cy%3D%2236.0%22%20r%3D%224.6%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.34%22%2F%3E%3Crect%20x%3D%22247.6%22%20y%3D%2239.8%22%20width%3D%2218.2%22%20height%3D%2212.9%22%20rx%3D%225.4%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%22256.8%22%20cy%3D%2236.0%22%20r%3D%225.4%22%20fill%3D%22%238a4a3a%22%20opacity%3D%220.37%22%2F%3E%3Crect%20x%3D%22-6.3%22%20y%3D%2263.4%22%20width%3D%2216.3%22%20height%3D%2211.5%22%20rx%3D%224.8%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%221.8%22%20cy%3D%2260.0%22%20r%3D%224.8%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.36%22%2F%3E%3Crect%20x%3D%2214.6%22%20y%3D%2263.7%22%20width%3D%2217.9%22%20height%3D%2212.7%22%20rx%3D%225.3%22%20fill%3D%22%236b7280%22%20opacity%3D%220.16%22%2F%3E%3Ccircle%20cx%3D%2223.5%22%20cy%3D%2260.0%22%20r%3D%225.3%22%20fill%3D%22%236b7280%22%20opacity%3D%220.32%22%2F%3E%3Crect%20x%3D%2235.1%22%20y%3D%2264.1%22%20width%3D%2220.0%22%20height%3D%2214.1%22%20rx%3D%225.9%22%20fill%3D%22%23565d66%22%20opacity%3D%220.24%22%2F%3E%3Ccircle%20cx%3D%2245.1%22%20cy%3D%2260.0%22%20r%3D%225.9%22%20fill%3D%22%23565d66%22%20opacity%3D%220.48%22%2F%3E%3Crect%20x%3D%2257.9%22%20y%3D%2263.8%22%20width%3D%2218.4%22%20height%3D%2213.0%22%20rx%3D%225.4%22%20fill%3D%22%235d5348%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%2267.1%22%20cy%3D%2260.0%22%20r%3D%225.4%22%20fill%3D%22%235d5348%22%20opacity%3D%220.35%22%2F%3E%3Crect%20x%3D%2276.8%22%20y%3D%2263.7%22%20width%3D%2218.0%22%20height%3D%2212.7%22%20rx%3D%225.3%22%20fill%3D%22%236b7280%22%20opacity%3D%220.15%22%2F%3E%3Ccircle%20cx%3D%2285.7%22%20cy%3D%2260.0%22%20r%3D%225.3%22%20fill%3D%22%236b7280%22%20opacity%3D%220.3%22%2F%3E%3Crect%20x%3D%2299.5%22%20y%3D%2262.9%22%20width%3D%2213.9%22%20height%3D%229.8%22%20rx%3D%224.1%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.15%22%2F%3E%3Ccircle%20cx%3D%22106.4%22%20cy%3D%2260.0%22%20r%3D%224.1%22%20fill%3D%22%235a6b4a%22%20opacity%3D%220.3%22%2F%3E%3Crect%20x%3D%22114.6%22%20y%3D%2263.6%22%20width%3D%2217.7%22%20height%3D%2212.5%22%20rx%3D%225.2%22%20fill%3D%22%237d8590%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%22123.5%22%20cy%3D%2260.0%22%20r%3D%225.2%22%20fill%3D%22%237d8590%22%20opacity%3D%220.27%22%2F%3E%3Crect%20x%3D%22134.6%22%20y%3D%2264.2%22%20width%3D%2220.4%22%20height%3D%2214.4%22%20rx%3D%226.0%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%22144.8%22%20cy%3D%2260.0%22%20r%3D%226.0%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.35%22%2F%3E%3Crect%20x%3D%22159.6%22%20y%3D%2263.7%22%20width%3D%2218.1%22%20height%3D%2212.8%22%20rx%3D%225.3%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%22168.7%22%20cy%3D%2260.0%22%20r%3D%225.3%22%20fill%3D%22%238a7a68%22%20opacity%3D%220.23%22%2F%3E%3Crect%20x%3D%22177.6%22%20y%3D%2263.8%22%20width%3D%2218.3%22%20height%3D%2212.9%22%20rx%3D%225.4%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%22186.8%22%20cy%3D%2260.0%22%20r%3D%225.4%22%20fill%3D%22%236b5d4f%22%20opacity%3D%220.33%22%2F%3E%3Crect%20x%3D%22201.0%22%20y%3D%2263.7%22%20width%3D%2217.9%22%20height%3D%2212.6%22%20rx%3D%225.3%22%20fill%3D%22%235d5348%22%20opacity%3D%220.14%22%2F%3E%3Ccircle%20cx%3D%22209.9%22%20cy%3D%2260.0%22%20r%3D%225.3%22%20fill%3D%22%235d5348%22%20opacity%3D%220.28%22%2F%3E%3Crect%20x%3D%22222.6%22%20y%3D%2262.9%22%20width%3D%2214.0%22%20height%3D%229.9%22%20rx%3D%224.1%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.20%22%2F%3E%3Ccircle%20cx%3D%22229.6%22%20cy%3D%2260.0%22%20r%3D%224.1%22%20fill%3D%22%239aa3ad%22%20opacity%3D%220.4%22%2F%3E%3Crect%20x%3D%22240.7%22%20y%3D%2263.2%22%20width%3D%2215.4%22%20height%3D%2210.9%22%20rx%3D%224.5%22%20fill%3D%22%235d5348%22%20opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%22248.4%22%20cy%3D%2260.0%22%20r%3D%224.5%22%20fill%3D%22%235d5348%22%20opacity%3D%220.25%22%2F%3E%3C%2Fsvg%3E");
-  background-size:
-    100% 100%,
-    100% 100%,
-    100% 100%,
-    100% 100%,
-    100% 100%,
-    520px 144px;
-  background-position:
-    0 0,
-    0 0,
-    0 0,
-    0 0,
-    0 0,
-    0 26%;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat-x;
+    linear-gradient(180deg, rgba(5, 8, 15, 0.55) 0%, rgba(5, 8, 15, 0.35) 45%, rgba(5, 8, 15, 0.78) 100%),
+    url("/stadium/signal-iduna-park.jpg");
+  background-size: cover;
+  background-position: center 38%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 140px rgba(0, 0, 0, 0.55);
 }
 .cl-splash-screen::after,
 .cl-loading-screen::after {
@@ -139,14 +113,12 @@
   inset: 0;
   pointer-events: none;
   background-image:
-    /* Grain film (feTurbulence) — menghilangkan kesan flat digital */
-    url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%22180%22%3E%3Cfilter%20id%3D%22n%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.9%22%20numOctaves%3D%222%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22180%22%20height%3D%22180%22%20filter%3D%22url%28%23n%29%22%20opacity%3D%220.16%22%2F%3E%3C%2Fsvg%3E"),
-    /* Vignette fotografis */
-    radial-gradient(130% 100% at 50% 42%, transparent 52%, rgba(0, 0, 0, 0.52) 100%);
-  background-size:
-    180px 180px,
-    100% 100%;
-  background-repeat: repeat, no-repeat;
+    /* Grain film (feTurbulence) — menghilangkan kesan flat digital.
+       Vignette radial DIHAPUS (S6): diganti inset box-shadow pada
+       elemen splash/loading di atas. */
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%22180%22%3E%3Cfilter%20id%3D%22n%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.9%22%20numOctaves%3D%222%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22180%22%20height%3D%22180%22%20filter%3D%22url%28%23n%29%22%20opacity%3D%220.16%22%2F%3E%3C%2Fsvg%3E");
+  background-size: 180px 180px;
+  background-repeat: repeat;
   opacity: 1;
 }
 .cl-splash-screen > *,
@@ -348,6 +320,8 @@
    mengisi sisa lebar. Sidebar adalah SIBLING .cl-game-screen, bukan
    parent/child — supaya tombol kembali tunggal tetap bekerja. */
 .cl-game-body {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: row;
   flex: 1 1 auto;
@@ -360,15 +334,27 @@
 
 /* ---------- AppSidebar ---------- */
 .cl-app-sidebar {
+  position: relative;
   flex: 0 0 auto;
   width: 240px;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* ROMBAK TOTAL — sidebar KACA MELAYANG (Glassy Sidebar V5):
+     tidak lagi menempel tepi + panel solid; mengambang 10px dari tepi
+     shell dengan panel frosted + border terang 1px + highlight tepi.
+     position:relative = jangkar panel slide-over seksi (.cl-app-sidebar-flyout). */
+  margin: 10px 0 10px 10px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 16px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 240px),
-    var(--cl-surface, #0e1512);
-  border-right: 1px solid var(--cl-line, rgba(255, 255, 255, 0.08));
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
   z-index: 20;
 }
 .cl-app-sidebar[data-collapsed="true"] { width: 64px; }
@@ -460,7 +446,7 @@
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--cl-text-3, #6f8177);
+  color: var(--cl-text-2, #8fa3c0);
 }
 
 .cl-app-sidebar-item {
@@ -504,10 +490,10 @@
   outline-offset: 1px;
 }
 .cl-app-sidebar-item[data-active="true"] {
-  background: rgba(34, 180, 92, 0.14);
-  border-color: rgba(34, 180, 92, 0.35);
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+  border-color: rgba(34, 197, 94, 0.4);
   color: var(--cl-pitch-bright, #4ade80);
-  box-shadow: inset 3px 0 0 var(--cl-pitch, #22b45c);
+  box-shadow: inset 3px 0 0 var(--cl-accent, #22c55e);
 }
 .cl-app-sidebar-item-icon {
   flex: 0 0 auto;
@@ -589,7 +575,59 @@
     justify-content: center;
     padding: 9px 0;
   }
+  /* Jaring pengaman bila data-rail JS belum terpasang: pemicu seksi
+     tampil sebagai ikon di mode rel paksa CSS. */
+  .cl-app-sidebar .cl-app-sidebar-section-trigger {
+    justify-content: center;
+    padding: 9px 0;
+  }
+  .cl-app-sidebar .cl-app-sidebar-section-trigger .cl-app-sidebar-item-icon {
+    display: grid;
+  }
+  .cl-app-sidebar .cl-app-sidebar-section-trigger .cl-app-sidebar-item-label,
+  .cl-app-sidebar .cl-app-sidebar-section-chevron {
+    display: none;
+  }
   .cl-app-sidebar-toggle { display: none; }
+}
+
+/* ---------- Indikator scroll nav (ROMBAK TOTAL, perbaikan D9) ----------
+   Di 1280×800 sidebar terbentang 240px: 4 pemicu seksi + 16 item
+   (~826px) TIDAK MUAT di nav (~660px) — nav men-scroll. Dulu scroll
+   tanpa indikator apa pun. Sekarang AppSidebar mengukur nav
+   (scrollHeight vs clientHeight + scrollTop) dan menampilkan strip
+   ini di antara nav dan tombol ciut/bentang HANYA bila masih ada
+   item di bawah (aria-hidden, dekoratif). Strip hidup di flow normal
+   (bukan overlay) supaya tidak menutupi item terakhir. */
+.cl-app-sidebar-scroll-hint {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background: linear-gradient(
+    180deg,
+    rgba(5, 8, 15, 0),
+    var(--cl-panel-solid, #0e1930)
+  );
+  color: var(--cl-text-2, #8fa3c0);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.cl-app-sidebar-scroll-hint span {
+  animation: cl-scroll-hint-bob 1.6s ease-in-out infinite;
+}
+@keyframes cl-scroll-hint-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-app-sidebar-scroll-hint span { animation: none; }
 }
 
 /* ---------- Kompensasi lebar sidebar ----------
@@ -649,8 +687,339 @@
 }
 /* Rute legacy: halaman bisa sangat panjang — nav tidak boleh meregang
    (toggle akan tenggelam ke bawah halaman). Toggle duduk tepat di
-   bawah nav; latar sidebar tetap setinggi halaman. */
+   bawah nav; latar sidebar tetap setinggi halaman.
+   R1 (ROMBAK TOTAL gelombang 2): nav legacy HARUS bisa di-scroll
+   internal — sebelumnya overflow-y: visible membuat nav setinggi
+   konten (460px) sehingga item bawah (Pemain/Taktik/Latihan/
+   Save Game, t=370-552) di bawah lipatan 844x390 dan TIDAK
+   terjangkau (halaman pendek tidak memberi cukup jarak gulir).
+   Batas tinggi viewport-minus-HUD supaya nav tidak meregang dan
+   toggle tetap tepat di bawahnya. Indikator gulir D9 tetap jalan. */
 .cl-legacy-body .cl-app-sidebar-nav {
   flex: 0 0 auto;
-  overflow-y: visible;
+  overflow-y: auto;
+  max-height: calc(100dvh - 160px);
+}
+
+/* ============================================================
+   ROMBAK TOTAL — SISTEM DESAIN KACA (Agen 1, pemilik token).
+   Token ini dipakai agen lain: JANGAN ubah nama/nilai tanpa
+   kesepakatan koordinator. File ini diimport SETELAH globals.css
+   (lihat layout.tsx), jadi nilai :root di sini MENANG atas token
+   lama globals.css untuk --cl-bg / --cl-text / --cl-text-2.
+   Bahasa: kaca gelap navy + aksen hijau stadion (#22c55e).
+   TANPA gradien ungu/biru generik, TANPA glowing orb, TANPA emoji.
+   ============================================================ */
+
+:root {
+  --cl-bg: #05080f;
+  --cl-panel: rgba(14, 25, 48, 0.72);
+  --cl-panel-solid: #0e1930;
+  --cl-panel-2: #16233d;
+  --cl-border: rgba(255, 255, 255, 0.14);
+  --cl-border-soft: #1e2c47;
+  --cl-accent: #22c55e;
+  --cl-accent-soft: rgba(34, 197, 94, 0.14);
+  --cl-text: #f1f5f9;
+  --cl-text-2: #8fa3c0;
+  --cl-glass-blur: blur(20px);
+  --cl-radius: 14px;
+}
+
+/* ---------- Panel kaca (kanonik) ---------- */
+.cl-glass {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* Kartu kaca interaktif (tombol/kartu): sama dengan .cl-glass +
+   hover angkat halus. Dipakai kartu layar judul + tile menu. */
+.cl-glass-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  color: var(--cl-text);
+  transition:
+    transform var(--cl-fast, 160ms) var(--cl-ease, ease),
+    border-color var(--cl-fast, 160ms) var(--cl-ease, ease),
+    background-color var(--cl-fast, 160ms) var(--cl-ease, ease);
+}
+button.cl-glass-card,
+a.cl-glass-card {
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+button.cl-glass-card:hover,
+a.cl-glass-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+button.cl-glass-card:focus-visible,
+a.cl-glass-card:focus-visible {
+  outline: 2px solid var(--cl-accent);
+  outline-offset: 2px;
+}
+button.cl-glass-card:disabled,
+a.cl-glass-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ---------- Bar atas kaca ala FM27 ----------
+   Dipakai GameHud (.cl2-hud.cl-topbar): crest + nama klub kiri,
+   pil tanggal, tombol LANJUTKAN hijau kanan. Definisi visual
+   lengkap ada di .cl2-hud (ui-restructure.css, diimport setelah
+   file ini) — kelas ini menegaskan identitas kaca bar atas. */
+.cl-topbar {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border-bottom: 1px solid var(--cl-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+/* Wave 2c — scoreboard laga coach (di sini, bukan shell-glass.css: file
+   itu tidak dimuat di rute /match/[id]; .cl-topbar di sana datang dari
+   legacy-glass.css — display:flex ROW + align-items:flex-end +
+   justify-content:space-between + flex-wrap:wrap — sehingga baris skor +
+   meta <p> duduk BERDAMPINGAN: baris cuma ~430px, nama "Liverpool" wrap
+   2 baris; saat Jeda tombol melebar -> meta wrap ke baris 2 -> tinggi
+   +36px -> lapangan turun 36px. Varian ini (0,2,0, mengalahkan
+   legacy-glass 0,1,0 di semua urutan) menumpuk baris di atas meta. */
+.cl-topbar.cl-scoreboard-stack {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+
+/* ---------- Tabel padat ala FM27 ----------
+   Header hijau gelap, baris zebra samar, baris terpilih tint hijau,
+   angka tabular. Dipakai layar skuad/klasemen/data (agen layar). */
+.cl-dense-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.cl-dense-table thead th {
+  background: #0e2f1e;
+  color: var(--cl-text);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--cl-border-soft);
+}
+.cl-dense-table tbody td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--cl-border-soft);
+  color: var(--cl-text);
+}
+.cl-dense-table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.02);
+}
+.cl-dense-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.cl-dense-table tbody tr[data-selected="true"],
+.cl-dense-table tbody tr.is-selected {
+  background: var(--cl-accent-soft);
+  box-shadow: inset 3px 0 0 var(--cl-accent);
+}
+
+/* ---------- Tab strip kaca ---------- */
+.cl-tabstrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cl-tabstrip > button,
+.cl-tabstrip > a {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--cl-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--cl-text-2);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cl-tabstrip > button:hover,
+.cl-tabstrip > a:hover {
+  color: var(--cl-text);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+.cl-tabstrip > [data-active="true"],
+.cl-tabstrip > [aria-selected="true"],
+.cl-tabstrip > .is-active {
+  background: var(--cl-accent);
+  border-color: var(--cl-accent);
+  color: #04140a;
+}
+
+/* ---------- Label seksi (caps kecil) ---------- */
+.cl-section-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cl-text-2);
+}
+
+/* ============================================================
+   SIDEBAR KACA — pemicu seksi + panel slide-over (ala FM27).
+   Mode terbentang: pemicu = judul seksi + chevron, klik = ciut/
+   bentang seksi (default terbentang, semua 16 item bisa diklik).
+   Mode rel (data-rail="true", dipasang AppSidebar dari prop
+   collapsed ATAU matchMedia ≤1023px / tinggi ≤480px): item
+   disembunyikan, tiap seksi jadi SATU ikon pemicu; klik pemicu =
+   panel slide-over kaca berisi item seksi itu.
+   ============================================================ */
+
+.cl-app-sidebar-section-trigger {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cl-text-2);
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+.cl-app-sidebar-section-trigger:hover {
+  color: var(--cl-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+.cl-app-sidebar-section-trigger:focus-visible {
+  outline: 2px solid var(--cl-accent);
+  outline-offset: 1px;
+}
+.cl-app-sidebar-section-trigger .cl-app-sidebar-item-icon {
+  display: none;
+}
+.cl-app-sidebar-section-chevron {
+  margin-left: auto;
+  font-size: 0.7rem;
+  letter-spacing: 0;
+  color: var(--cl-text-2);
+}
+
+/* Mode rel: judul seksi lama (p) disembunyikan — pemicu yang tampil. */
+.cl-app-sidebar[data-rail="true"] .cl-app-sidebar-section-title {
+  display: none;
+}
+.cl-app-sidebar[data-rail="true"] .cl-app-sidebar-section-trigger {
+  justify-content: center;
+  padding: 9px 0;
+  margin-bottom: 2px;
+}
+.cl-app-sidebar[data-rail="true"] .cl-app-sidebar-section-trigger .cl-app-sidebar-item-icon {
+  display: grid;
+}
+.cl-app-sidebar[data-rail="true"] .cl-app-sidebar-section-trigger .cl-app-sidebar-item-label,
+.cl-app-sidebar[data-rail="true"] .cl-app-sidebar-section-chevron {
+  display: none;
+}
+.cl-app-sidebar[data-rail="true"] .cl-app-sidebar-section-trigger[data-open="true"] {
+  background: var(--cl-accent-soft);
+  color: var(--cl-pitch-bright, #4ade80);
+}
+/* Mode rel: item langsung disembunyikan — isinya hidup di flyout. */
+.cl-app-sidebar[data-rail="true"] .cl-app-sidebar-item {
+  display: none;
+}
+
+/* Panel slide-over seksi: kaca, mengambang di kanan sidebar. */
+.cl-app-sidebar-flyout {
+  position: absolute;
+  top: 8px;
+  left: calc(100% + 12px);
+  z-index: 60;
+  width: 232px;
+  max-width: calc(100vw - 100px);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: cl-flyout-in 220ms var(--cl-ease, ease) both;
+}
+.cl-app-sidebar-flyout-head {
+  margin: 0 0 6px;
+  padding: 4px 10px 8px;
+  border-bottom: 1px solid var(--cl-border);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cl-text-2);
+}
+/* Spesifisitas harus mengalahkan [data-rail] .cl-app-sidebar-item
+   (0,3,0) di atas — kalau tidak, item flyout ikut tersembunyi. */
+.cl-app-sidebar[data-rail="true"] .cl-app-sidebar-flyout .cl-app-sidebar-item {
+  display: flex;
+}
+@keyframes cl-flyout-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-app-sidebar-flyout { animation: none; }
+}
+
+/* ---- "Belum tersedia" jujur (ditambahkan koordinator, gelombang gabung) ----
+   Dipakai RecruitmentHub (Deadline Day) + CareerHub; sebelumnya tidak
+   terdefinisi di CSS mana pun sehingga tampil sebagai teks biasa. */
+.cl-unavailable {
+  border: 1px dashed var(--cl-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--cl-text-2);
+}
+.cl-unavailable-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cl-text-2);
+  border: 1px solid var(--cl-border);
+  border-radius: 999px;
+  padding: 2px 8px;
 }

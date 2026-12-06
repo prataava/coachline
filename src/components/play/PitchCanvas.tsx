@@ -14,6 +14,10 @@
 
 import { useEffect, useRef } from "react";
 import type { MatchState } from "@/app/play/types";
+import { usePitchFit } from "@/components/direct/pitchFit";
+
+const PITCH_W = 840;
+const PITCH_H = 544;
 
 export interface PrematchDot {
   x: number; // 0–105
@@ -90,6 +94,11 @@ export default function PitchCanvas({
   homeName,
   awayName,
   numbers,
+  /** Batas tinggi area lapangan (CSS). Default muat di viewport — kanvas
+      840x544 tidak boleh lebih tinggi dari layar (bug "lapangan
+      nge-zoom" di 844x390). Layar laga live boleh memberi budget lebih
+      ketat lewat prop ini. */
+  fitHeight = "min(72dvh, 544px)",
 }: {
   /** State live dari engine (null = belum ada engine). */
   state?: MatchState | null;
@@ -99,8 +108,12 @@ export default function PitchCanvas({
   awayName: string;
   /** Nomor punggung per ID pemain (dari skuad nyata). */
   numbers?: Map<string, number | null>;
+  fitHeight?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Fit muat-penuh: kanvas dibatasi lebar DAN tinggi wrapper — seluruh
+  // lapangan + semua token + nama selalu terlihat utuh.
+  const { wrapRef, size: fitSize } = usePitchFit(PITCH_W, PITCH_H);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -366,17 +379,41 @@ export default function PitchCanvas({
     }
   }, [state, prematch, numbers]);
 
+  // Wrapper fit: tinggi dibatasi (fitHeight) + kanvas diukur agar muat
+  // penuh di dalamnya. Sebelum pengukuran pertama, kanvas memakai
+  // batas CSS murni (maxWidth/maxHeight 100% + aspect-ratio) — BUKAN
+  // `width: 100%` yang sempat menampilkan kanvas 812×526 (lebih lebar
+  // dari viewport 390) sebelum ResizeObserver jalan (cacat D2).
+  const fitted = fitSize && fitSize.width > 0 && fitSize.height > 0;
   return (
     <div>
-      <canvas
-        ref={canvasRef}
-        width={840}
-        height={544}
-        className="h-auto w-full rounded-xl"
-        role="img"
-        aria-label={`Lapangan pertandingan ${homeName} melawan ${awayName}`}
-        data-testid="pitch-canvas"
-      />
+      <div
+        ref={wrapRef}
+        data-testid="pitch-fit-wrap"
+        className="flex w-full items-center justify-center overflow-hidden rounded-xl"
+        style={{ height: fitHeight, background: "#166534" }}
+      >
+        <canvas
+          ref={canvasRef}
+          width={840}
+          height={544}
+          style={
+            fitted
+              ? { width: fitSize.width, height: fitSize.height }
+              : {
+                  width: "auto",
+                  height: "auto",
+                  maxWidth: "100%",
+                  maxHeight: "100%",
+                  aspectRatio: "840 / 544",
+                }
+          }
+          className="block shrink-0 rounded-xl"
+          role="img"
+          aria-label={`Lapangan pertandingan ${homeName} melawan ${awayName}`}
+          data-testid="pitch-canvas"
+        />
+      </div>
       <p className="mt-2 flex justify-between text-xs text-zinc-400">
         <span>
           <span className="text-sky-400">●</span> {homeName}

@@ -7,6 +7,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import "@/components/coach/legacy-glass.css";
 import Link from "next/link";
 import MatchdayScene, { CAMERA_MODES, type CameraMode, type SceneStats } from "@/components/matchday/StadiumScene";
 import MatchdayOverlay from "@/components/matchday/MatchdayOverlay";
@@ -89,13 +90,14 @@ export default function StadiumPreviewPage() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
+    <main className="cl-legacy-page mx-auto max-w-6xl px-4 py-8">
       <Link href="/play" className="text-sm text-zinc-400 hover:text-white">
         ← Play Center
       </Link>
-      <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-black text-white">Pratinjau Stadion</h1>
+      <div className="cl-topbar mt-3">
+        <div className="min-w-0">
+          <p className="cl-section-label">Play Center / Stadion</p>
+          <h1 className="mt-1 text-3xl font-black text-white">Pratinjau Stadion</h1>
           <p className="mt-1 max-w-2xl text-sm text-zinc-400">
             Stadion 3D + atmosfer matchday. Uji kualitas grafis, kamera, cuaca, dan overlay
             (gol / VAR / replay) di sini sebelum integrasi ke match shell nyata.

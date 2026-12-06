@@ -31,6 +31,7 @@ import {
 import { getLeagues, loadLeague } from "@/lib/data/loader";
 import type { Club, League, Player } from "@/lib/data/types";
 import { ConfirmDialog, GameSelect } from "@/components/game/ui-kit";
+import { RCheck, RCircle, RRestart } from "../r-icons";
 
 /** Gradien ilustrasi per skenario (original, bukan aset game lain). */
 const SCENARIO_ART: Record<string, string> = {
@@ -207,7 +208,7 @@ export default function ChallengeScreen() {
       (r) => r.homeId === active.clubId || r.awayId === active.clubId,
     );
     return (
-      <div className="cl-challenge-root" data-testid="challenge-screen">
+      <div className="cl-challenge-root cl-anim-enter" data-testid="challenge-screen">
         <div className="cl-challenge-inner cl-challenge-inner-wide" data-testid="challenge-hub">
           <p className="cl-challenge-eyebrow">Challenge · {active.leagueName}</p>
           <h1 className="cl-challenge-title">
@@ -229,7 +230,7 @@ export default function ChallengeScreen() {
           </p>
           {notice && <p className="cl-challenge-notice">{notice}</p>}
 
-          <section className="cl-challenge-panel" data-testid="challenge-objectives">
+          <section className="cl-challenge-panel cl-glass" data-testid="challenge-objectives">
             <h2>Objectives</h2>
             <ul className="cl-challenge-obj-list">
               {active.objectives.map((o) => (
@@ -240,7 +241,7 @@ export default function ChallengeScreen() {
                   className={o.done ? "is-done" : ""}
                 >
                   <span className="cl-challenge-obj-check">
-                    {o.done ? "✓" : "○"}
+                    {o.done ? <RCheck size={15} /> : <RCircle size={15} />}
                   </span>
                   <span>{o.text}</span>
                   <strong>
@@ -286,7 +287,7 @@ export default function ChallengeScreen() {
           <div className="cl-challenge-actions">
             <button
               type="button"
-              className="cl-btn-primary"
+              className="cl-btn-primary cl-press"
               data-testid="challenge-play-round"
               onClick={playRound}
               disabled={active.status !== "active" || playing || !leagueData}
@@ -300,17 +301,17 @@ export default function ChallengeScreen() {
             {active.status !== "active" && (
               <button
                 type="button"
-                className="cl-btn-primary"
+                className="cl-btn-primary cl-press"
                 data-testid="challenge-restart"
                 onClick={restartChallenge}
                 disabled={!leagueData}
               >
-                ↻ Mulai Ulang Skenario
+                <RRestart size={15} /> Mulai Ulang Skenario
               </button>
             )}
             <button
               type="button"
-              className="cl-btn-ghost"
+              className="cl-btn-ghost cl-press"
               data-testid="challenge-delete"
               onClick={() => setAbandonOpen(true)}
             >
@@ -318,7 +319,7 @@ export default function ChallengeScreen() {
             </button>
             <button
               type="button"
-              className="cl-btn-ghost"
+              className="cl-btn-ghost cl-press"
               data-testid="challenge-back-list"
               onClick={() => {
                 setActive(null);
@@ -337,7 +338,7 @@ export default function ChallengeScreen() {
           </p>
 
           <div className="cl-challenge-hub-grid">
-          <section className="cl-challenge-panel">
+          <section className="cl-challenge-panel cl-glass">
             <h2>Hasil Lagamu</h2>
             {userResults.length === 0 ? (
               <p className="cl-challenge-empty">
@@ -367,7 +368,7 @@ export default function ChallengeScreen() {
             )}
           </section>
 
-          <section className="cl-challenge-panel">
+          <section className="cl-challenge-panel cl-glass">
             <h2>Klasemen (SIMULASI)</h2>
             <ol className="cl-challenge-table" data-testid="challenge-table">
               {sorted.map((row, i) => (
@@ -388,7 +389,7 @@ export default function ChallengeScreen() {
             </ol>
           </section>
 
-          <section className="cl-challenge-panel">
+          <section className="cl-challenge-panel cl-glass">
             <h2>Log Challenge</h2>
             <ul className="cl-challenge-log" data-testid="challenge-log">
               {[...active.log].reverse().map((entry, i) => (
@@ -444,7 +445,7 @@ export default function ChallengeScreen() {
             />
           </div>
 
-          <section className="cl-challenge-panel">
+          <section className="cl-challenge-panel cl-glass">
             <h2>Klubmu (dipilih otomatis dari data nyata)</h2>
             {dataError ? (
               <p className="cl-challenge-error">{dataError}</p>
@@ -477,7 +478,7 @@ export default function ChallengeScreen() {
           <div className="cl-challenge-actions">
             <button
               type="button"
-              className="cl-btn-primary"
+              className="cl-btn-primary cl-press"
               data-testid="challenge-start"
               onClick={startChallenge}
               disabled={!leagueData || !pickedClub}
@@ -486,7 +487,7 @@ export default function ChallengeScreen() {
             </button>
             <button
               type="button"
-              className="cl-btn-ghost"
+              className="cl-btn-ghost cl-press"
               onClick={() => setScenarioId(null)}
             >
               ← Daftar Skenario
@@ -559,7 +560,7 @@ export default function ChallengeScreen() {
         </ul>
         <button
           type="button"
-          className="cl-btn-primary"
+          className="cl-btn-primary cl-press"
           data-testid={`challenge-open-${s.id}`}
           onClick={() => setScenarioId(s.id)}
         >
@@ -571,7 +572,7 @@ export default function ChallengeScreen() {
 
   /* ------------------------------ LIST ------------------------------ */
   return (
-    <div className="cl-challenge-root" data-testid="challenge-screen">
+    <div className="cl-challenge-root cl-anim-enter" data-testid="challenge-screen">
       <div className="cl-challenge-inner cl-challenge-inner-wide" data-testid="challenge-list">
         <p className="cl-challenge-eyebrow">COACHLINE · Challenge Mode</p>
         <h1 className="cl-challenge-title">Challenge</h1>
@@ -584,7 +585,7 @@ export default function ChallengeScreen() {
         {dataError && <p className="cl-challenge-error">{dataError}</p>}
 
         {slots.length > 0 && (
-          <section className="cl-challenge-panel" data-testid="challenge-slots">
+          <section className="cl-challenge-panel cl-glass" data-testid="challenge-slots">
             <h2>Challenge Tersimpan</h2>
             <ul className="cl-challenge-slots">
               {slots.map((s) => (
@@ -600,7 +601,7 @@ export default function ChallengeScreen() {
                   </span>
                   <button
                     type="button"
-                    className="cl-btn-ghost"
+                    className="cl-btn-ghost cl-press"
                     data-testid={`challenge-continue-${s.id}`}
                     onClick={() => openChallenge(s.id)}
                   >

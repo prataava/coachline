@@ -1,0 +1,358 @@
+/* COACHLINE — Sistem motion + overlay bersama (ROMBAK TOTAL, Agen A).
+   Dipakai SEMUA layar. Diimpor sekali di src/app/layout.tsx (Agen G).
+   Bahasa desain: Plasma full motion + Amicro micro-transitions —
+   halus, purposeful, bukan norak.
+   ATURAN KERAS: HANYA transform/opacity yang dianimasikan (target
+   60fps di HP). JANGAN animasikan width/height/margin/padding/top/left.
+   Durasi: mikro 150–250ms, panel/layar 300–400ms.
+   Easing kontrak: cubic-bezier(0.22,1,0.36,1) — disimpan sebagai
+   --cl-motion-ease supaya tidak menimpa --cl-ease lama di globals.css
+   (cubic-bezier(0.2,0.7,0.3,1)); bila koordinator memutuskan menyatukan
+   keduanya, ubah satu baris di sini + globals.css.
+   Token kaca (--cl-panel, --cl-border, --cl-text, …) TIDAK didefinisikan
+   ulang di sini (milik Agen G); semua pemakaian memakai var() dengan
+   fallback sesuai kontrak brief supaya file ini tetap benar apa pun
+   urutan impornya. */
+
+:root {
+  --cl-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cl-motion-micro: 200ms;
+  --cl-motion-panel: 300ms;
+  --cl-motion-exit: 180ms;
+}
+
+/* ---- Keyframes (transform/opacity saja) ---- */
+@keyframes cl-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes cl-fade-scale {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes cl-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes cl-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes cl-panel-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.98); }
+}
+@keyframes cl-slide-in-right {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes cl-slide-in-left {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes cl-slide-in-bottom {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes cl-slide-out-right {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(24px); }
+}
+@keyframes cl-slide-out-left {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-24px); }
+}
+@keyframes cl-slide-out-bottom {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(24px); }
+}
+@keyframes cl-toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes cl-toast-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(8px); }
+}
+@keyframes cl-score-bump {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+@keyframes cl-slide-forward-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes cl-slide-back-in {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+/* Skeleton: HANYA opacity pulse. Shimmer via background-position
+   SENGAJA tidak dipakai — itu bukan transform/opacity dan merusak 60fps. */
+@keyframes cl-skeleton-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+/* ---- Kelas masuk (enter) ---- */
+/* Layar/kartu masuk: fade + naik 8px. */
+.cl-anim-enter {
+  animation: cl-fade-up var(--cl-motion-panel) var(--cl-motion-ease) both;
+}
+/* Panel/popup masuk: fade + scale .98 → 1. */
+.cl-anim-enter-scale {
+  animation: cl-fade-scale 250ms var(--cl-motion-ease) both;
+}
+
+/* Anak berurutan, jeda 40ms, maks 6 anak (anak ke-7+ memakai jeda anak ke-6). */
+.cl-stagger > * {
+  animation: cl-fade-up var(--cl-motion-panel) var(--cl-motion-ease) both;
+}
+.cl-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.cl-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.cl-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.cl-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.cl-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.cl-stagger > *:nth-child(6) { animation-delay: 200ms; }
+.cl-stagger > *:nth-child(n + 7) { animation-delay: 200ms; }
+
+/* Micro-interaction tekan: tombol/kartu mengecil sedikit saat ditekan. */
+.cl-press {
+  transition: transform 150ms var(--cl-motion-ease);
+}
+.cl-press:active {
+  transform: scale(0.97);
+}
+
+/* ---- Overlay bersama ---- */
+/* Backdrop: fixed inset-0, gelap + blur 12px + fade. Dipakai GameModal
+   (bersama .gk-dialog-backdrop) maupun drawer/toast JSX sendiri. */
+.cl-overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(3, 6, 12, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: cl-fade-in 250ms var(--cl-motion-ease) both;
+}
+.cl-overlay-backdrop[data-closing="true"] {
+  animation: cl-fade-out var(--cl-motion-exit) ease both;
+}
+
+/* Panel kaca: frosted + border terang 1px + highlight inset atas.
+   Batas kontrak: max-width min(560px, 92vw), max-height 90dvh,
+   scroll internal — muat penuh di 844×390 / 390×844 / 1280×800. */
+.cl-overlay-panel {
+  width: min(560px, 92vw);
+  max-width: 100%;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: var(--cl-radius, 14px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  color: var(--cl-text, #f1f5f9);
+  animation: cl-fade-scale var(--cl-motion-panel) var(--cl-motion-ease) both;
+}
+.cl-overlay-panel[data-closing="true"] {
+  animation: cl-panel-out var(--cl-motion-exit) ease both;
+}
+
+/* GameModal memakai .gk-dialog-* dari ui-kit.css sebagai basis chrome
+   (lebar per size, header sticky, input putih di popup, sheet mobile).
+   Aturan di bawah ini HANYA menyeragamkan animasi + batas kontrak,
+   dengan spesifisitas lebih tinggi supaya hasilnya deterministik apa
+   pun urutan impor motion.css vs ui-kit.css:
+   - backdrop GameModal: tanpa padding (panel side menempel tepi) dan
+     alignment per variant dipertahankan (side = kanan penuh).
+   - panel GameModal: masuk fade+scale (bukan slide), keluar fade+scale,
+     max-height 90dvh (kontrak overlay; variant side yang tadinya 100dvh
+     kini juga dibatasi 90dvh — lihat laporan Agen A). */
+.gk-dialog-backdrop.cl-overlay-backdrop {
+  padding: 0;
+  align-items: stretch;
+  justify-content: flex-end;
+  animation: cl-fade-in 250ms var(--cl-motion-ease) both;
+}
+.gk-dialog-backdrop.cl-overlay-backdrop[data-variant="center"],
+.gk-dialog-backdrop.cl-overlay-backdrop[data-variant="confirm"],
+.gk-dialog-backdrop.cl-overlay-backdrop[data-variant="sheet"] {
+  align-items: center;
+  justify-content: center;
+}
+.gk-dialog-backdrop.cl-overlay-backdrop[data-closing="true"] {
+  animation: cl-fade-out var(--cl-motion-exit) ease both;
+}
+.gk-dialog-backdrop .gk-dialog-panel.cl-overlay-panel {
+  max-height: 90dvh;
+  animation: cl-fade-scale var(--cl-motion-panel) var(--cl-motion-ease) both;
+}
+.gk-dialog-backdrop .gk-dialog-panel.cl-overlay-panel[data-closing="true"] {
+  animation: cl-panel-out var(--cl-motion-exit) ease both;
+}
+
+/* ---- Transisi pindah layar (dipakai GameScreen / router shell) ---- */
+.cl-slide-forward {
+  animation: cl-slide-forward-in var(--cl-motion-panel) var(--cl-motion-ease) both;
+}
+.cl-slide-back {
+  animation: cl-slide-back-in var(--cl-motion-panel) var(--cl-motion-ease) both;
+}
+
+/* ---- Skor berubah (laga live): bump scale 1.15 → 1.
+   Untuk memicu ulang, consumer me-remount / mengganti key elemen. */
+.cl-score-bump {
+  display: inline-block;
+  animation: cl-score-bump 250ms var(--cl-motion-ease) both;
+}
+
+/* ---- Drawer kaca ----
+   .cl-drawer = panel samping kanan (default). Varian: --left, --bottom.
+   Tutup: set data-closing="true", tunggu 180ms, baru unmount
+   (pola yang sama seperti GameModal). Backdrop: pakai
+   .cl-overlay-backdrop di sekelilingnya. */
+.cl-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 81;
+  width: min(420px, 92vw);
+  max-width: 92vw;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border-left: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  color: var(--cl-text, #f1f5f9);
+  animation: cl-slide-in-right var(--cl-motion-panel) var(--cl-motion-ease) both;
+}
+.cl-drawer[data-closing="true"] {
+  animation: cl-slide-out-right var(--cl-motion-exit) ease both;
+}
+.cl-drawer--left {
+  right: auto;
+  left: 0;
+  border-left: none;
+  border-right: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  animation-name: cl-slide-in-left;
+}
+.cl-drawer--left[data-closing="true"] {
+  animation-name: cl-slide-out-left;
+}
+.cl-drawer--bottom {
+  top: auto;
+  right: 0;
+  left: 0;
+  bottom: 0;
+  width: auto;
+  max-width: none;
+  max-height: 88dvh;
+  border-left: none;
+  border-top: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 20px 20px 0 0;
+  animation-name: cl-slide-in-bottom;
+}
+.cl-drawer--bottom[data-closing="true"] {
+  animation-name: cl-slide-out-bottom;
+}
+
+/* ---- Toast kaca (dipakai modul imperatif toast.ts) ----
+   Stack: bawah-tengah, pointer-events none supaya tombol di bawahnya
+   tetap bisa diklik; toast sendiri pointer-events auto. */
+.cl-toast-stack {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(480px, 92vw);
+  pointer-events: none;
+}
+.cl-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  color: var(--cl-text, #f1f5f9);
+  pointer-events: auto;
+  animation: cl-toast-in 250ms var(--cl-motion-ease) both;
+}
+.cl-toast[data-closing="true"] {
+  animation: cl-toast-out var(--cl-motion-exit) ease both;
+}
+/* Tone: hanya aksen border/dot — tanpa gradien norak. */
+.cl-toast[data-tone="success"] { border-color: rgba(74, 222, 128, 0.45); }
+.cl-toast[data-tone="error"] { border-color: rgba(248, 113, 113, 0.5); }
+.cl-toast[data-tone="info"] { border-color: var(--cl-border, rgba(255, 255, 255, 0.14)); }
+
+/* ---- Skeleton kaca (loading halus, opacity pulse saja) ---- */
+.cl-skeleton {
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  animation: cl-skeleton-pulse 1200ms ease-in-out infinite;
+}
+.cl-skeleton--round {
+  border-radius: 999px;
+}
+
+/* ---- Reduced motion: semua animasi mati (instant) ---- */
+@media (prefers-reduced-motion: reduce) {
+  .cl-anim-enter,
+  .cl-anim-enter-scale,
+  .cl-stagger > *,
+  .cl-overlay-backdrop,
+  .cl-overlay-panel,
+  .cl-slide-forward,
+  .cl-slide-back,
+  .cl-score-bump,
+  .cl-drawer,
+  .cl-toast,
+  .cl-skeleton,
+  .gk-dialog-backdrop.cl-overlay-backdrop,
+  .gk-dialog-backdrop .gk-dialog-panel.cl-overlay-panel {
+    animation: none !important;
+  }
+  .cl-press {
+    transition: none;
+  }
+  .cl-press:active {
+    transform: none;
+  }
+}

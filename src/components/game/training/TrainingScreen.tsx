@@ -10,15 +10,20 @@
 // Atribut pemain ESTIMASI GAME, bukan data resmi.
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { simulateMatch } from "@/lib/engine/match-engine";
 import {
+  assessSchedule,
+  CATEGORY_LABELS,
+  DAY_NOTES,
   DRILLS,
   DRILLS_BY_CATEGORY,
   DURATION_OPTIONS,
   applyTrainingWeek,
   defaultSchedule,
   getDrillById,
+  INTENSITY_LABELS,
+  WEEK_DAYS,
   type PlayerWeekResult,
   type TrainingWeekReport,
 } from "@/lib/engine/training-engine";
@@ -63,6 +68,7 @@ const TABS = [
   { id: "penalty", label: "Penalty Practice" },
   { id: "goalkeeper", label: "Goalkeeper Practice" },
   { id: "friendly", label: "Friendly Training Match" },
+  { id: "academy", label: "Akademi" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -129,6 +135,97 @@ function formatAttrKey(key: string): string {
 
 function fmt(n: number | undefined): string {
   return typeof n === "number" ? n.toFixed(2) : "—";
+}
+
+/** Slot waktu tampilan untuk grid jadwal mingguan. Jadwal default engine
+ * tidak menyimpan jam — slot diisi dari urutan sesi dalam satu hari
+ * (sesi ke-1 → Pagi, ke-2 → Siang, ke-3 → Sore), jadi ini presentasi
+ * urutan, bukan data jam latihan. */
+const WEEK_SLOTS = ["Pagi", "Siang", "Sore"] as const;
+
+const DAY_SHORT: Record<string, string> = {
+  Senin: "SEN",
+  Selasa: "SEL",
+  Rabu: "RAB",
+  Kamis: "KAM",
+  Jumat: "JUM",
+  Sabtu: "SAB",
+  Minggu: "MIN",
+};
+
+/** Gauge cincin SVG (data nyata 0–100) — tanpa animasi width/height. */
+function Gauge({
+  value,
+  label,
+  sub,
+}: {
+  value: number;
+  label: string;
+  sub: string;
+}) {
+  const pct = Math.max(0, Math.min(100, value));
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="cl-training-gauge">
+      <svg
+        viewBox="0 0 64 64"
+        width="64"
+        height="64"
+        role="img"
+        aria-label={`${label}: ${pct.toFixed(0)} persen`}
+      >
+        <circle
+          cx="32"
+          cy="32"
+          r={r}
+          fill="none"
+          stroke="rgba(255,255,255,0.12)"
+          strokeWidth="6"
+        />
+        <circle
+          cx="32"
+          cy="32"
+          r={r}
+          fill="none"
+          stroke="var(--cl-accent)"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={`${(pct / 100) * c} ${c}`}
+          transform="rotate(-90 32 32)"
+        />
+        <text
+          x="32"
+          y="36"
+          textAnchor="middle"
+          fill="var(--cl-text)"
+          fontSize="13"
+          fontWeight="800"
+        >
+          {pct.toFixed(0)}%
+        </text>
+      </svg>
+      <span className="cl-training-gauge-label">{label}</span>
+      <small className="cl-training-gauge-sub">{sub}</small>
+    </div>
+  );
+}
+
+/** Avatar prosedural (inisial) — wajah di gambar konsep adalah
+ * placeholder, jadi tidak ada foto wajah di sini. */
+function PlayerAvatar({ name }: { name: string }) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  return (
+    <span className="cl-training-avatar" aria-hidden="true">
+      {initials}
+    </span>
+  );
 }
 
 interface LeagueData {
@@ -546,11 +643,88 @@ export default function TrainingScreen() {
       .slice(0, 5);
   }, [teamReport]);
 
+  // Jadwal mingguan default dari training engine (data nyata, bukan dari
+  // gambar konsep) + penilaiannya. Dipakai grid jadwal + gauge risiko.
+  const weekSchedule = useMemo(() => defaultSchedule(), []);
+  const weekAssessment = useMemo(
+    () => assessSchedule(weekSchedule),
+    [weekSchedule],
+  );
+
+  // Rata-rata skuad dari state latihan nyata (dev) + data dasar pemain.
+  const teamAverages = useMemo(() => {
+    if (squad.length === 0) return null;
+    let fit = 0;
+    let mor = 0;
+    let shp = 0;
+    for (const p of squad) {
+      const d = tstate?.dev[p.id];
+      fit += d?.fitness ?? p.fitness;
+      mor += d?.morale ?? p.morale;
+      shp += d?.sharpness ?? p.sharpness;
+    }
+    const n = squad.length;
+    return { fitness: fit / n, morale: mor / n, sharpness: shp / n };
+  }, [squad, tstate]);
+
+  // Fokus latihan individu: sesi terbaru per pemain dari riwayat latihan
+  // TERCATAT (sessions terbaru dulu), maks. 3 pemain. Progress = nilai
+  // efektif atribut utama drill-nya; delta = total kenaikan sesi itu.
+  const focusCards = useMemo(() => {
+    if (!tstate) return [];
+    const latest = new Map<string, GameTrainingSessionRecord>();
+    for (const s of tstate.sessions) {
+      if (!s.playerId) continue;
+      if (s.kind === "team" || s.kind === "tactical") continue;
+      if (!latest.has(s.playerId)) latest.set(s.playerId, s);
+    }
+    const byId = new Map(squad.map((p) => [p.id, p]));
+    const cards: {
+      player: Player;
+      drillName: string;
+      focusAttr: string;
+      progress: number;
+      gain: number;
+    }[] = [];
+    for (const rec of latest.values()) {
+      const p = byId.get(rec.playerId ?? "");
+      if (!p) continue;
+      const drill = getDrillById(rec.drillId);
+      const attrKey = drill?.primaryAttributes?.[0];
+      const eff = effectiveAttributes(p, tstate.dev[p.id]);
+      cards.push({
+        player: p,
+        drillName: rec.drillName,
+        focusAttr: attrKey ? formatAttrKey(attrKey) : "Overall",
+        progress: attrKey ? (eff[attrKey] ?? p.overall) : p.overall,
+        gain: totalGainOf(rec.gains),
+      });
+      if (cards.length >= 3) break;
+    }
+    return cards;
+  }, [tstate, squad]);
+
+  // Kartu fokus cadangan bila belum ada sesi tercatat: pemain terpilih +
+  // drill yang sedang dipilih (bukan data palsu — ditandai "belum ada sesi").
+  const fallbackFocus =
+    player && drillMeta
+      ? {
+          player,
+          drillName: drillMeta.name,
+          focusAttr: drillMeta.primaryAttributes?.[0]
+            ? formatAttrKey(drillMeta.primaryAttributes[0])
+            : "Overall",
+          progress: drillMeta.primaryAttributes?.[0]
+            ? (effAttrs?.[drillMeta.primaryAttributes[0]] ?? player.overall)
+            : player.overall,
+        }
+      : null;
+
   return (
     <div className="cl-training-root" data-testid="training-screen">
-      <div className="cl-training-inner">
+      <div className="cl-training-inner cl-anim-enter">
         <p className="cl-training-eyebrow">COACHLINE · Training &amp; Practice</p>
-        <h1 className="cl-training-title">Latihan</h1>
+        <h1 className="cl-training-title">Latihan &amp; Akademi</h1>
         <p className="cl-training-subtitle">
           Latihan mengubah atribut, kebugaran, kelelahan, moral, dan ketajaman
           pemain secara nyata lewat training engine — bukan tombol tanpa efek.
@@ -604,6 +778,152 @@ export default function TrainingScreen() {
           </p>
         )}
 
+        {teamAverages && (
+          <section
+            className="cl-glass cl-training-gauges cl-anim-enter"
+            aria-label="Kondisi tim"
+          >
+            <Gauge
+              value={teamAverages.fitness}
+              label="Kondisi Tim"
+              sub="Rata-rata kebugaran skuad"
+            />
+            <Gauge
+              value={teamAverages.morale}
+              label="Moral"
+              sub="Rata-rata moral skuad"
+            />
+            <Gauge
+              value={teamAverages.sharpness}
+              label="Ketajaman"
+              sub="Rata-rata ketajaman skuad"
+            />
+            <div className="cl-training-gauge-facts">
+              <p>
+                Beban mingguan {weekAssessment.totalLoad} · Risiko{" "}
+                {weekAssessment.riskLevel}
+              </p>
+              <p>
+                Recovery {weekAssessment.recoveryMinutes} menit ·{" "}
+                {weekAssessment.sessionCount} sesi / minggu ·{" "}
+                {weekAssessment.trainingMinutes} menit latihan
+              </p>
+              {weekAssessment.warnings.length > 0 && (
+                <p className="cl-training-gauge-warn">
+                  {weekAssessment.warnings[0]}
+                </p>
+              )}
+            </div>
+          </section>
+        )}
+
+        <section
+          className="cl-glass cl-training-panel cl-training-week cl-anim-enter"
+          aria-label="Jadwal latihan mingguan"
+        >
+          <p className="cl-section-label">Jadwal Latihan Mingguan</p>
+          <h2>Jadwal minggu ini — {club?.name ?? "—"}</h2>
+          <p className="cl-training-desc">
+            Jadwal default training engine (Recovery–Taktik–Teknis). Slot
+            Pagi/Siang/Sore menunjukkan urutan sesi dalam satu hari, bukan
+            jam latihan — Sabtu matchday, tanpa sesi.
+          </p>
+          <div
+            className="cl-training-weekgrid"
+            role="table"
+            aria-label="Jadwal latihan mingguan, hari kali slot"
+          >
+            <span className="cl-training-weekgrid-corner" role="columnheader">
+              Slot
+            </span>
+            {WEEK_DAYS.map((day) => (
+              <span
+                key={day}
+                className="cl-training-weekgrid-day"
+                role="columnheader"
+                title={DAY_NOTES[day]}
+              >
+                {DAY_SHORT[day] ?? day}
+              </span>
+            ))}
+            {WEEK_SLOTS.map((slot, si) => (
+              <Fragment key={slot}>
+                <span
+                  className="cl-training-weekgrid-slot"
+                  role="rowheader"
+                >
+                  {slot}
+                </span>
+                {WEEK_DAYS.map((day) => {
+                  const s = weekSchedule[day]?.[si];
+                  return (
+                    <span
+                      key={`${day}-${slot}`}
+                      role="cell"
+                      className={
+                        s
+                          ? `cl-training-weekgrid-cell cl-training-weekgrid-cell--${s.category}`
+                          : "cl-training-weekgrid-cell cl-training-weekgrid-cell--empty"
+                      }
+                      title={
+                        s
+                          ? `${day}: ${s.focus} — ${CATEGORY_LABELS[s.category]}, ${INTENSITY_LABELS[s.intensity]}, ${s.durationMin} menit`
+                          : `${day} ${slot}: tidak ada sesi`
+                      }
+                    >
+                      {s ? (
+                        <>
+                          <strong>{s.focus}</strong>
+                          <small>{s.durationMin} mnt</small>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </span>
+                  );
+                })}
+              </Fragment>
+            ))}
+          </div>
+          <ul className="cl-training-weeklist">
+            {WEEK_DAYS.map((day) => {
+              const sessions = weekSchedule[day] ?? [];
+              return (
+                <li key={day}>
+                  <strong>{day}</strong>
+                  {sessions.length === 0 ? (
+                    <span>Istirahat — tidak ada sesi</span>
+                  ) : (
+                    sessions.map((s) => (
+                      <span key={s.id} className="cl-training-weeklist-chip">
+                        {s.focus} · {s.durationMin} mnt ·{" "}
+                        {INTENSITY_LABELS[s.intensity]}
+                      </span>
+                    ))
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="cl-training-actions">
+            <button
+              type="button"
+              className="cl-btn-primary cl-training-runweek cl-press"
+              disabled={squad.length === 0 || busy}
+              onClick={() => {
+                runTeamWeek();
+                setTab("team");
+              }}
+            >
+              {busy ? "Menjalankan…" : "Jalankan Latihan Minggu Ini"}
+            </button>
+          </div>
+          <p className="cl-training-fineprint">
+            Menjalankan jadwal di atas untuk seluruh skuad, lalu membuka tab
+            Latihan Tim untuk melihat hasilnya.
+          </p>
+        </section>
+
         <GameTabs
           tabs={TABS.map((t) => ({ id: t.id, label: t.label }))}
           active={tab}
@@ -617,7 +937,8 @@ export default function TrainingScreen() {
         <div className="cl-training-landscape">
           <div className="cl-training-main-col">
         {(tab === "individual" || practice) && (
-          <section className="cl-training-panel">
+          <section className="cl-training-panel cl-glass cl-anim-enter">
+            <p className="cl-section-label">Latihan &amp; Akademi</p>
             <h2>
               {practice ? practice.title : "Individual Training"}
             </h2>
@@ -626,6 +947,117 @@ export default function TrainingScreen() {
                 ? practice.desc
                 : "Pilih pemain, drill, dan intensitas — satu sesi latihan dijalankan lewat training engine dan kenaikan atributnya langsung tercatat."}
             </p>
+            <div className="cl-training-focus">
+              <p className="cl-section-label">Fokus Latihan Individu</p>
+              {focusCards.length > 0 ? (
+                <>
+                  <p className="cl-training-fineprint">
+                    Fokus dari sesi latihan terakhir yang tercatat untuk klub
+                    ini — progress adalah nilai efektif atribut utama drill
+                    tersebut.
+                  </p>
+                  <div className="cl-training-focus-grid cl-stagger">
+                    {focusCards.map((f) => (
+                      <article
+                        key={f.player.id}
+                        className="cl-glass-card cl-training-focus-card"
+                      >
+                        <div className="cl-training-focus-head">
+                          <PlayerAvatar name={f.player.name} />
+                          <div className="cl-training-focus-who">
+                            <strong>{f.player.name}</strong>
+                            <span>
+                              {f.player.position} · OVR {f.player.overall}
+                              {f.player.age !== null
+                                ? ` · ${f.player.age} th`
+                                : ""}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="cl-training-focus-drill">
+                          Fokus: {f.drillName}
+                        </p>
+                        <div className="cl-training-focus-bar-row">
+                          <span>{f.focusAttr}</span>
+                          <strong>{f.progress.toFixed(0)}%</strong>
+                        </div>
+                        <div
+                          className="cl-training-focus-bar"
+                          role="progressbar"
+                          aria-valuenow={Math.round(f.progress)}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${f.focusAttr} ${f.player.name}`}
+                        >
+                          <span
+                            style={{
+                              width: `${Math.max(0, Math.min(100, f.progress))}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="cl-training-focus-delta">
+                          {f.gain > 0
+                            ? `+${f.gain.toFixed(2)} atribut sesi terakhir`
+                            : "Tanpa kenaikan atribut sesi terakhir"}
+                        </span>
+                      </article>
+                    ))}
+                  </div>
+                </>
+              ) : fallbackFocus ? (
+                <>
+                  <p className="cl-training-fineprint">
+                    Belum ada sesi latihan individu tercatat untuk klub ini —
+                    ini fokus yang sedang dipilih di bawah.
+                  </p>
+                  <div className="cl-training-focus-grid cl-stagger">
+                    <article className="cl-glass-card cl-training-focus-card">
+                      <div className="cl-training-focus-head">
+                        <PlayerAvatar name={fallbackFocus.player.name} />
+                        <div className="cl-training-focus-who">
+                          <strong>{fallbackFocus.player.name}</strong>
+                          <span>
+                            {fallbackFocus.player.position} · OVR{" "}
+                            {fallbackFocus.player.overall}
+                            {fallbackFocus.player.age !== null
+                              ? ` · ${fallbackFocus.player.age} th`
+                              : ""}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="cl-training-focus-drill">
+                        Fokus: {fallbackFocus.drillName}
+                      </p>
+                      <div className="cl-training-focus-bar-row">
+                        <span>{fallbackFocus.focusAttr}</span>
+                        <strong>{fallbackFocus.progress.toFixed(0)}%</strong>
+                      </div>
+                      <div
+                        className="cl-training-focus-bar"
+                        role="progressbar"
+                        aria-valuenow={Math.round(fallbackFocus.progress)}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`${fallbackFocus.focusAttr} ${fallbackFocus.player.name}`}
+                      >
+                        <span
+                          style={{
+                            width: `${Math.max(0, Math.min(100, fallbackFocus.progress))}%`,
+                          }}
+                        />
+                      </div>
+                      <span className="cl-training-focus-delta">
+                        Belum ada sesi — jalankan sesi pertama di bawah
+                      </span>
+                    </article>
+                  </div>
+                </>
+              ) : (
+                <p className="cl-training-empty">
+                  Belum ada pemain di skuad — pilih klub dengan skuad dulu.
+                </p>
+              )}
+            </div>
             <div className="cl-training-controls">
               {practice && practicePlayers.length === 0 && (
                 <p className="cl-training-error">
@@ -822,7 +1254,8 @@ export default function TrainingScreen() {
         )}
 
         {tab === "team" && (
-          <section className="cl-training-panel">
+          <section className="cl-training-panel cl-glass cl-anim-enter">
+            <p className="cl-section-label">Latihan &amp; Akademi</p>
             <h2>Team Training</h2>
             <p className="cl-training-desc">
               Jalankan satu minggu latihan tim dengan jadwal default
@@ -876,7 +1309,8 @@ export default function TrainingScreen() {
         )}
 
         {tab === "tactical" && (
-          <section className="cl-training-panel">
+          <section className="cl-training-panel cl-glass cl-anim-enter">
+            <p className="cl-section-label">Latihan &amp; Akademi</p>
             <h2>Tactical Training</h2>
             <p className="cl-training-desc">
               Latihan taktik untuk seluruh skuad — satu drill taktis per sesi,
@@ -931,7 +1365,8 @@ export default function TrainingScreen() {
         )}
 
         {tab === "friendly" && (
-          <section className="cl-training-panel">
+          <section className="cl-training-panel cl-glass cl-anim-enter">
+            <p className="cl-section-label">Latihan &amp; Akademi</p>
             <h2>Friendly Training Match</h2>
             <p className="cl-training-desc">
               Laga latihan cepat 11v11 melawan klub satu liga, disimulasikan
@@ -1005,9 +1440,57 @@ export default function TrainingScreen() {
           </section>
         )}
 
+        {tab === "academy" && (
+          <section className="cl-training-panel cl-glass cl-anim-enter">
+            <p className="cl-section-label">Akademi &amp; Youth Intake</p>
+            <h2>Akademi Pemuda — {club?.name ?? "—"}</h2>
+            <p className="cl-training-desc">
+              Pembinaan pemain muda klub: latihan tim muda, pemantauan
+              akademi, dan youth intake tiap musim.
+            </p>
+            <div className="cl-unavailable">
+              <span className="cl-unavailable-tag">Belum tersedia</span>
+              <p>
+                Akademi belum punya sistem sendiri di game ini — tidak ada
+                skuad akademi, jadwal youth intake, atau daftar wonderkid
+                yang tersimpan. Pemain muda yang ada di database adalah
+                pemain tim utama dari database 2026/27, bukan hasil
+                akademi. Latihan individu di tab Individual tetap menaikkan
+                atribut pemain muda tim utama.
+              </p>
+            </div>
+            <div
+              className="cl-glass-card cl-training-academy-empty"
+              aria-label="Prospek akademi belum tersedia"
+            >
+              <p className="cl-training-academy-empty-title">
+                Prospek Wonderkid
+              </p>
+              <p>
+                Belum ada prospek akademi untuk ditampilkan — sistem youth
+                intake dan pemandu bakat belum tersedia, jadi tidak ada
+                nama, usia, atau rating wonderkid yang bisa ditampilkan
+                secara jujur di sini.
+              </p>
+            </div>
+            <dl className="mt-3">
+              <div className="cl-kv"><dt>Pemain muda (≤21 th) di skuad</dt><dd>{squad.filter((p) => (p.age ?? 99) <= 21).length} pemain</dd></div>
+              <div className="cl-kv"><dt>Youth intake musim ini</dt><dd>Belum tersedia</dd></div>
+              <div className="cl-kv"><dt>Wonderkid terdeteksi</dt><dd>Belum tersedia</dd></div>
+              <div className="cl-kv"><dt>Riset pemandu bakat</dt><dd>Belum tersedia</dd></div>
+            </dl>
+            <p className="mt-2 text-xs text-[var(--cl-text-3)]">
+              “Wonderkid” di sini hanya bisa jujur bila ada data intake —
+              jangan jadikan label pemain muda tim utama sebagai wonderkid
+              akademi.
+            </p>
+          </section>
+        )}
+
         </div>
         <aside className="cl-training-rail">
-        <section className="cl-training-panel">
+        <section className="cl-training-panel cl-glass cl-anim-enter">
+          <p className="cl-section-label">Riwayat</p>
           <h2>Riwayat Latihan — {club?.name ?? "—"}</h2>
           {!tstate || tstate.sessions.length === 0 ? (
             <p className="cl-training-empty">

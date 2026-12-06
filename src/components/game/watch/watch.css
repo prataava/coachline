@@ -65,3 +65,48 @@
 .wt-table th, .wt-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--cl-line); }
 .wt-table th { color: var(--cl-text-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
 .wt-table td:nth-child(n+2) { font-variant-numeric: tabular-nums; }
+
+/* ---- ROMBAK TOTAL (Agen R): kaca + empty-state + padat ---- */
+.wt-list,
+.wt-detail {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+/* D13: empty-state kaca yang mengarahkan ("main dulu Quick Play") —
+   struktur JSX sudah ada (watch-empty); di sini hanya penampilannya:
+   panel kaca + teks tengah + CTA menonjol. */
+.wt-empty {
+  padding: 20px 16px;
+  border-radius: var(--cl-radius, 14px);
+  text-align: center;
+}
+.wt-empty p { margin-top: 12px; line-height: 1.6; }
+.wt-empty .wt-cta {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--cl-accent, #22c55e);
+  color: #04150a;
+  font-weight: 800;
+  text-decoration: none;
+}
+.wt-item {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+@media (max-height: 560px) {
+  .wt-head h1 { font-size: 24px; }
+  .wt-list, .wt-detail { padding: 12px 14px; }
+}
+
+/* Pertahankan tint hijau item terpilih (aturan kaca di atas tidak boleh
+   menimpa state aktif). */
+.wt-item-active { background: rgba(34, 180, 92, 0.13); }

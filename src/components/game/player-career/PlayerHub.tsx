@@ -85,7 +85,7 @@ export default function PlayerHub({
     sortedRivals.filter((r) => r.overall > career.overall).length + 1;
 
   return (
-    <div className="cl-pc-shell" data-testid="pc-hub">
+    <div className="cl-pc-shell cl-anim-enter" data-testid="pc-hub">
       <div className="cl-pc-topbar">
         <div>
           <h1 className="cl-pc-title">Player Career</h1>
@@ -123,7 +123,7 @@ export default function PlayerHub({
 
       {tab === "hub" && (
         <div>
-          <section className="cl-pc-card">
+          <section className="cl-pc-card cl-glass">
             <div className="cl-pc-hero">
               <PlayerAvatar
                 name={career.name}
@@ -206,7 +206,7 @@ export default function PlayerHub({
           </section>
 
           <div className="cl-pc-hub-cols">
-            <section className="cl-pc-card">
+            <section className="cl-pc-card cl-glass">
               <h2>Atribut (estimasi game)</h2>
               <div className="cl-pc-bars">
                 {relevantAttrs(career.position).map((k) => (
@@ -230,7 +230,7 @@ export default function PlayerHub({
               </p>
             </section>
 
-            <section className="cl-pc-card">
+            <section className="cl-pc-card cl-glass">
               <h2>Kondisi & Form</h2>
               <div className="cl-pc-bars" style={{ marginBottom: 12 }}>
                 <Bar label="Kebugaran" value={career.fitness} testId="pc-fitness" tone={career.fitness < 60 ? "warn" : undefined} />
@@ -258,7 +258,7 @@ export default function PlayerHub({
                 {opponentStrength}/100.
               </p>
             </section>
-            <section className="cl-pc-card">
+            <section className="cl-pc-card cl-glass">
               <h2>Persaingan Posisi — {career.detail} di {career.clubName ?? "klub"}</h2>
               <p className="cl-pc-muted">
                 Peringkatmu di antara pemain {career.detail} skuad (data nyata
@@ -297,7 +297,7 @@ export default function PlayerHub({
               )}
             </section>
 
-            <section className="cl-pc-card">
+            <section className="cl-pc-card cl-glass">
               <h2>Timnas</h2>
               <div className="cl-pc-soon">
                 <b>Segera Hadir — pemanggilan timnas belum bisa dimainkan.</b>
@@ -327,7 +327,7 @@ export default function PlayerHub({
             </section>
           </div>
 
-          <section className="cl-pc-card">
+          <section className="cl-pc-card cl-glass">
             <h2>Kelola Karier</h2>
             <div className="cl-pc-actions">
               <button
@@ -366,7 +366,7 @@ export default function PlayerHub({
 
       {tab === "history" && (
         <div className="cl-pc-two">
-          <section className="cl-pc-card">
+          <section className="cl-pc-card cl-glass">
             <h2>Career History</h2>
             {career.history.length === 0 && (
               <p className="cl-pc-muted">
@@ -412,7 +412,7 @@ export default function PlayerHub({
               </ul>
             )}
           </section>
-          <section className="cl-pc-card">
+          <section className="cl-pc-card cl-glass">
             <h2>Log Karier</h2>
             <ul className="cl-pc-log">
               {[...career.log].reverse().slice(0, 30).map((l, i) => (

@@ -28,6 +28,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import "@/components/coach/legacy-glass.css";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -735,7 +736,7 @@ function CareerMatchPageInner() {
 
   if (!loaded) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="cl-legacy-page mx-auto max-w-6xl px-4 py-8">
         <p className="text-zinc-400">Memuat karier…</p>
         {loadTimedOut && (
           <div className="mt-4 rounded-2xl border border-night-600 bg-night-800 p-6">
@@ -758,7 +759,7 @@ function CareerMatchPageInner() {
 
   if (!career) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="cl-legacy-page mx-auto max-w-6xl px-4 py-8">
         <h1 className="text-3xl font-black tracking-tight">Career Match</h1>
         <div className="mt-6 rounded-2xl border border-night-600 bg-night-800 p-6 text-center">
           <p className="text-lg font-bold">Belum ada karier aktif</p>
@@ -786,7 +787,7 @@ function CareerMatchPageInner() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
+    <main className="cl-legacy-page mx-auto max-w-6xl px-4 py-8">
       {returnToHub && (
         <Link
           href="/game/career/hub"
@@ -803,11 +804,16 @@ function CareerMatchPageInner() {
           />
         </div>
       )}
-      <h1 className="text-3xl font-black tracking-tight">Career Match</h1>
-      <p className="mt-1 text-sm text-zinc-400">
-        Mainkan fixture kariermu yang sedang berjalan lewat Coach Mode.
-        Hasil tercatat di karier yang sama.
-      </p>
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="cl-section-label">Play Center / Career Match</p>
+          <h1 className="mt-1 text-3xl font-black tracking-tight">Career Match</h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            Mainkan fixture kariermu yang sedang berjalan lewat Coach Mode.
+            Hasil tercatat di karier yang sama.
+          </p>
+        </div>
+      </header>
       <p className="mt-1 text-sm text-zinc-400">
         {club?.name} — {career.season}
         {game ? ` · Tanggal game: ${game.currentDate}` : ` · Pekan berjalan: ${career.week}`} ·
@@ -992,7 +998,7 @@ export default function CareerMatchPage() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto max-w-6xl px-4 py-8">
+        <main className="cl-legacy-page mx-auto max-w-6xl px-4 py-8">
           <p className="text-zinc-400">Memuat karier…</p>
         </main>
       }

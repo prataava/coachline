@@ -50,6 +50,7 @@ import {
 import { ClubCrest } from "@/components/game/identity";
 import { GameCheckbox, GameSelect } from "@/components/game/ui-kit";
 import { PitchLines } from "@/components/game/ui-kit/PitchLines";
+import { RCheck } from "../r-icons";
 import ShootoutArena from "./ShootoutArena";
 import "./quickplay.css";
 
@@ -332,7 +333,7 @@ export default function QuickPlayScreen() {
   );
 
   return (
-    <div className="qp-wrap" data-testid="quickplay-screen">
+    <div className="qp-wrap cl-anim-enter" data-testid="quickplay-screen">
       <header className="qp-head">
         <p className="qp-eyebrow">COACHLINE · QUICK PLAY</p>
         <h1>Quick Play</h1>
@@ -370,7 +371,7 @@ export default function QuickPlayScreen() {
 
       {loadError && <p className="qp-error">{loadError}</p>}
 
-      <section className="qp-panel">
+      <section className="qp-panel cl-glass">
         {step === 0 && (
           <div>
             <h2>Langkah 1 — Pilih mode</h2>
@@ -382,7 +383,8 @@ export default function QuickPlayScreen() {
                   onClick={() => pickMode(m.id)}
                   data-testid={`qp-mode-${m.id}`}
                   aria-pressed={draft.mode === m.id}
-                  className={`qp-mode ${draft.mode === m.id ? "qp-mode-active" : ""}`}
+                  data-featured={m.id === "friendly" ? "true" : undefined}
+                  className={`qp-mode cl-press ${draft.mode === m.id ? "qp-mode-active" : ""}`}
                 >
                   <ModeArt mode={m.id} />
                   <span className="qp-mode-label">{m.label}</span>
@@ -546,7 +548,7 @@ export default function QuickPlayScreen() {
                   setBench(autoPickBench(homeSquad, auto));
                   const filled = filledSlots(auto, formation.slots);
                   setAutoFillNote(
-                    `XI terisi otomatis — ${filled}/11 pemain${filled === 11 ? " (lengkap ✓)" : " — masih ada slot kosong, pilih manual"}.`,
+                    `XI terisi otomatis — ${filled}/11 pemain${filled === 11 ? " (lengkap)" : " — masih ada slot kosong, pilih manual"}.`,
                   );
                 }}
                 className="qp-btn-small"
@@ -561,7 +563,7 @@ export default function QuickPlayScreen() {
             )}
             <p className="qp-xi">
               Starting XI: {filledSlots(lineup, formation.slots)}/11
-              {lineupDone ? " ✓" : " — lengkapi semua slot untuk lanjut"}
+              {lineupDone ? (<><RCheck size={13} /> lengkap</>) : " — lengkapi semua slot untuk lanjut"}
             </p>
             <div className="qp-lineup">
               <div
@@ -1065,7 +1067,7 @@ function ClubPicker({
                 type="button"
                 onClick={() => onSelect(c.id)}
                 data-testid={`club-option-${testId}-${c.id}`}
-                className={`qp-club ${selectedId === c.id ? "qp-club-active" : ""}`}
+                className={`qp-club cl-press ${selectedId === c.id ? "qp-club-active" : ""}`}
               >
                 <span
                   className="qp-club-strip"

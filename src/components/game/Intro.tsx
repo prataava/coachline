@@ -1,9 +1,11 @@
-// COACHLINE — Intro cinematic (Wave B2-A, FM VIDEO REBUILD).
-// Urutan: black screen → animasi logo → cinematic stadion → logo +
-// nama game → transisi ke main menu. Total ≤ 6 detik bila tidak
-// di-skip. Background = StadiumBackdrop (SVG original: menara lampu
-// sorot lengkap, tribun dengan kerumunan figur bervariasi, lapangan
-// bertekstur + garis) — BUKAN pola titik / blob cahaya.
+// COACHLINE — Intro cinematic (Wave B2-A, FM VIDEO REBUILD +
+// ROMBAK TOTAL D12).
+// Urutan: foto stadion gelap + Ken Burns → logo muncul → stadion
+// terang + siluet pemain → logo + nama game → transisi ke main
+// menu. Total ≤ 6 detik bila tidak di-skip. Background =
+// StadiumBackdrop (foto stadion asli + SVG fallback) — BUKAN layar
+// hitam + logo (D12: scene kini terlihat sejak fase pertama,
+// hanya digelapkan veil yang memudar per fase).
 // 3 varian stadion berotasi per hari: malam/lampu sorot, senja, hujan.
 "use client";
 
@@ -129,6 +131,19 @@ export default function Intro({
     return () => window.removeEventListener("keydown", onKey);
   }, [finish]);
 
+  // D12 (ROMBAK TOTAL): intro lama hitam 2,4 detik pertama — scene
+  // (StadiumBackdrop: foto stadion asli + SVG fallback) opacity 0
+  // sampai fase "stadium", jadi yang terlihat hanya layar hitam +
+  // logo. Sekarang scene foto terlihat SEJAK FASE "black": gelap
+  // (veil hitam tebal + scale 1.08, Ken Burns) lalu perlahan terang
+  // dan zoom-out sinematik sampai fase "title". 4 fase + total
+  // 6 detik TETAP (INTRO_PHASE_MS tidak diubah); StadiumBackdrop
+  // tetap dipakai apa adanya (read-only, milik Agen G).
+  const veilOpacity =
+    phase === "black" ? 0.78 : phase === "logo" ? 0.5 : phase === "stadium" ? 0.22 : 0.12;
+  const sceneScale =
+    phase === "black" ? 1.08 : phase === "logo" ? 1.06 : phase === "stadium" ? 1.03 : 1;
+
   return (
     <div
       className={`cl-intro cl-intro-${activeVariant}`}
@@ -138,20 +153,44 @@ export default function Intro({
       data-phase={phase}
       data-variant={activeVariant}
     >
-      {/* Stadion sinematik (SVG original — lihat StadiumBackdrop) */}
-      <div aria-hidden className="cl-intro-scene">
+      {/* Stadion sinematik sejak detik pertama (foto, bukan hitam) */}
+      <div
+        aria-hidden
+        className="cl-intro-scene"
+        data-testid="intro-scene"
+        style={{
+          opacity: 1,
+          transform: `scale(${sceneScale})`,
+          transition: "transform 6s cubic-bezier(0.22,1,0.36,1)",
+        }}
+      >
         <StadiumBackdrop variant={activeVariant} className="cl-intro-backdrop" />
         <PlayerSilhouette x={22} delay={150} />
         <PlayerSilhouette x={46} delay={450} />
         <PlayerSilhouette x={68} delay={750} />
       </div>
+      {/* Veil gelap yang memudar per fase — fade-in dari hitam,
+          bukan potong ke hitam. */}
+      <div
+        aria-hidden
+        data-testid="intro-veil"
+        style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 1,
+          background: "#000",
+          opacity: veilOpacity,
+          transition: "opacity 900ms ease",
+          pointerEvents: "none",
+        }}
+      />
       {/* Grain film + vignette — menghilangkan kesan flat */}
       <div aria-hidden className="cl-grain" />
       <div aria-hidden className="cl-vignette" />
 
       {/* Sorakan visual — kilat kamera penonton (bokeh), bukan bintang kartun */}
       {phase === "stadium" || phase === "title" ? (
-        <div aria-hidden className="cl-intro-cheer">
+        <div aria-hidden className="cl-intro-cheer" style={{ zIndex: 2 }}>
           <span className="cl-intro-flash" />
           <span className="cl-intro-flash" />
           <span className="cl-intro-flash" />

@@ -26,6 +26,7 @@ import {
   pickDraftOpponentClubId,
 } from "@/lib/play/draft-match";
 import { GameSelect } from "@/components/game/ui-kit";
+import { RCheck } from "../r-icons";
 import {
   buildSquadRecord,
   clearActiveDraft,
@@ -266,7 +267,7 @@ export default function DraftArena() {
 
   if (loadError) {
     return (
-      <div className="cl-online-panel" data-testid="draft-arena">
+      <div className="cl-online-panel cl-glass" data-testid="draft-arena">
         <h2>Draft Arena</h2>
         <p className="cl-online-error">{loadError}</p>
       </div>
@@ -275,7 +276,7 @@ export default function DraftArena() {
 
   if (!pool) {
     return (
-      <div className="cl-online-panel" data-testid="draft-arena">
+      <div className="cl-online-panel cl-glass" data-testid="draft-arena">
         <h2>Draft Arena</h2>
         <p className="cl-online-hint">Memuat database pemain (7.977 pemain)…</p>
       </div>
@@ -285,7 +286,7 @@ export default function DraftArena() {
   // --- Belum ada draft aktif: buat draft baru + daftar skuad tersimpan.
   if (!active) {
     return (
-      <div className="cl-online-panel" data-testid="draft-arena">
+      <div className="cl-online-panel cl-glass" data-testid="draft-arena">
         <h2>Draft Arena</h2>
         <p className="cl-online-hint">
           Bangun Starting XI dari database pemain nyata — pick bergantian
@@ -355,7 +356,7 @@ export default function DraftArena() {
   if (isDraftComplete(active)) {
     const record = buildSquadRecord(active, pool);
     return (
-      <div className="cl-online-panel" data-testid="draft-arena">
+      <div className="cl-online-panel cl-glass" data-testid="draft-arena">
         <h2 data-testid="draft-complete">Draft Selesai — {active.name}</h2>
         <p className="cl-online-hint">
           Starting XI lengkap ({active.formationId}). Rival AI lokal mengambil{" "}
@@ -423,7 +424,7 @@ export default function DraftArena() {
   const selectedPos =
     selectedSlot !== null ? slotPosition(active.formationId, selectedSlot) : null;
   return (
-    <div className="cl-online-panel" data-testid="draft-arena">
+    <div className="cl-online-panel cl-glass" data-testid="draft-arena">
       <h2>
         Draft Arena — {active.name} ({active.formationId})
       </h2>
@@ -612,7 +613,7 @@ function SavedSquads({
         >
           <h4>
             {s.name}
-            {justSavedId === s.id ? " — tersimpan ✓" : ""}
+            {justSavedId === s.id ? (<> — tersimpan <RCheck size={13} /></>) : ""}
           </h4>
           <p className="cl-online-saved-meta">
             Formasi {s.formationId} · 11 pemain · Rata-rata overall{" "}

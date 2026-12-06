@@ -11,6 +11,7 @@
 "use client";
 
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+import "@/components/coach/legacy-glass.css";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -245,8 +246,8 @@ export default function SavesPage() {
   if (loading) {
     return (
       <GameLegacyWrapper title="Save Game">
-        <main className="cl-fade-up mx-auto max-w-4xl px-4 py-10">
-          <div className="cl-card-static p-8 text-center">
+        <main className="cl-legacy-page cl-fade-up mx-auto max-w-4xl px-4 py-10">
+          <div className="cl-glass-card p-8 text-center">
             <p className="text-lg font-bold">Memuat slot save…</p>
             <p className="mt-1 text-sm text-[var(--cl-text-2)]">Daftar save kariermu sedang dimuat.</p>
           </div>
@@ -257,17 +258,21 @@ export default function SavesPage() {
 
   return (
     <GameLegacyWrapper title="Save Game">
-      <main className="cl-fade-up mx-auto max-w-4xl px-4 py-8">
-      <p className="cl-eyebrow">Save Game · 5 Slot</p>
-      <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Save Game</h1>
-      <p className="mt-1 text-sm text-[var(--cl-text-2)]">
-        Karier game (wizard) dan save lama ditampilkan terpisah — keduanya
-        tersimpan di perangkat ini. Autosave terakhir (save lama):{" "}
-        <strong className="text-white">
-          {latestSavedAt ? formatSavedAt(latestSavedAt) : "belum ada save"}
-        </strong>
-        .
-      </p>
+      <main className="cl-legacy-page cl-fade-up mx-auto max-w-4xl px-4 py-8">
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="cl-eyebrow">Save Game · 5 Slot</p>
+          <h1 className="cl-display mt-2 text-4xl sm:text-[2.75rem]">Save Game</h1>
+          <p className="mt-1 text-sm text-[var(--cl-text-2)]">
+            Karier game (wizard) dan save lama ditampilkan terpisah — keduanya
+            tersimpan di perangkat ini. Autosave terakhir (save lama):{" "}
+            <strong className="text-white">
+              {latestSavedAt ? formatSavedAt(latestSavedAt) : "belum ada save"}
+            </strong>
+            .
+          </p>
+        </div>
+      </header>
 
       {corruptGameSlots.length > 0 && (
         <p className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
@@ -296,7 +301,7 @@ export default function SavesPage() {
         ) : (
           <div className="mt-4 space-y-4">
             {gameSlots.map((s) => (
-              <article key={s.slot} className="cl-card-static p-4">
+              <article key={s.slot} className="cl-glass-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="font-bold">Slot {s.slot} — {s.label}</h3>
@@ -345,7 +350,7 @@ export default function SavesPage() {
           </p>
         )}
         {career && (
-          <p className="cl-card-static mt-4 px-4 py-3 text-sm text-[var(--cl-text-2)]">
+          <p className="cl-glass-card mt-4 px-4 py-3 text-sm text-[var(--cl-text-2)]">
             Karier aktif: <strong className="text-white">{career.manager.name}</strong>{" "}
             · Minggu {career.week} · Musim {career.season}
           </p>
@@ -364,7 +369,7 @@ export default function SavesPage() {
                 ) !== null
               : false;
             return (
-              <article key={slot} className="cl-card-static p-4">
+              <article key={slot} className="cl-glass-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="font-bold">Slot {slot}</h3>

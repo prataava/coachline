@@ -5,6 +5,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import "@/components/coach/legacy-glass.css";
 import Link from "next/link";
 import {
   GRAPHICS_QUALITIES,
@@ -39,12 +40,17 @@ export default function GraphicsSettingsPage() {
   };
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
+    <main className="cl-legacy-page mx-auto max-w-4xl px-4 py-8">
       <Link href="/play" className="text-sm text-zinc-400 hover:text-white">
         ← Play Center
       </Link>
-      <h1 className="mt-3 text-3xl font-black text-white">Pengaturan Grafis</h1>
-      <p className="mt-1 text-sm text-zinc-400">
+      <header className="cl-topbar mt-3">
+        <div className="min-w-0">
+          <p className="cl-section-label">Play Center / Grafis</p>
+          <h1 className="mt-1 text-3xl font-black text-white">Pengaturan Grafis</h1>
+        </div>
+      </header>
+      <p className="mt-3 text-sm text-zinc-400">
         Pengaturan ini tersimpan di perangkat ini dan langsung mengubah beban render stadion 3D —
         bukan sekadar label. Uji dampaknya di{" "}
         <Link href="/play/stadium-preview" className="text-[#4ade80] underline">

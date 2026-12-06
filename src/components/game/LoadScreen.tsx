@@ -205,7 +205,7 @@ export default function LoadScreen({
   }
 
   return (
-    <div className="cl-settings-root" data-testid="load-screen">
+    <div className="cl-settings-root cl-anim-enter" data-testid="load-screen">
       <div className="cl-settings-shell">
         <p className="cl-settings-eyebrow">COACHLINE</p>
         <h1 className="cl-settings-title">Load Game</h1>
@@ -228,7 +228,7 @@ export default function LoadScreen({
         )}
 
         {gameSlots.length === 0 && slots.length === 0 ? (
-          <div className="cl-load-empty" style={{ marginTop: 18 }}>
+          <div className="cl-load-empty cl-glass" style={{ marginTop: 18 }}>
             Belum ada save game. Mulai New Game dulu — save akan muncul di
             sini.
           </div>
@@ -238,7 +238,7 @@ export default function LoadScreen({
               <h2>Karier Game</h2>
               <p>Karier dari mode game (wizard 13 langkah).</p>
               {gameSlots.length === 0 ? (
-                <div className="cl-load-empty">Belum ada karier game.</div>
+                <div className="cl-load-empty cl-glass">Belum ada karier game.</div>
               ) : (
                 <ul className="cl-load-cards">
                   {gameSlots.map((s) => {
@@ -248,7 +248,7 @@ export default function LoadScreen({
                         <div className="cl-load-card-wrap">
                           <button
                             type="button"
-                            className="cl-load-card"
+                            className="cl-load-card cl-press"
                             data-testid={`load-game-slot-${s.slot}`}
                             onClick={() => openGameSlot(s.slot)}
                           >
@@ -290,7 +290,7 @@ export default function LoadScreen({
               <h2>Save Lama</h2>
               <p>Save dari versi klasik — tetap tersimpan, tidak dihapus.</p>
               {slots.length === 0 ? (
-                <div className="cl-load-empty">Belum ada save lama.</div>
+                <div className="cl-load-empty cl-glass">Belum ada save lama.</div>
               ) : (
                 <ul className="cl-load-cards">
                   {slots.map((s) => {
@@ -298,7 +298,7 @@ export default function LoadScreen({
                     return (
                       <li key={s.slot}>
                         <div className="cl-load-card-wrap">
-                          <Link href="/saves" className="cl-load-card">
+                          <Link href="/saves" className="cl-load-card cl-press">
                             <ClubCrest
                               name={s.clubName}
                               primary={colors.primary}

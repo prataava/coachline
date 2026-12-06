@@ -10,6 +10,7 @@
 // warna, nickname — semuanya masih kosong untuk 250 klub registry).
 // Sinkronisasi provider nyata saat ini SPEC-ONLY (tanpa kunci API).
 
+import "@/components/coach/legacy-glass.css";
 import { CLUB_IDENTITIES, CLUB_REGISTRY } from "@/lib/data/identity";
 import {
   NoopProviderAdapter,
@@ -97,9 +98,14 @@ export default async function AdminDataPage({
   });
 
   return (
-    <main style={{ padding: 24, fontFamily: "system-ui, sans-serif", background: "#0b120c", color: "#e8f0e8", minHeight: "100vh" }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700 }}>Admin Data — Global Football Data Engine</h1>
-      <p style={{ color: "#9fb3a0", marginTop: 4 }}>
+    <main className="cl-legacy-page mx-auto max-w-6xl px-4 py-8" style={{ minHeight: "100vh" }}>
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="cl-section-label">Internal · Bukan UI Game</p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight">Admin Data — Global Football Data Engine</h1>
+        </div>
+      </header>
+      <p style={{ color: "var(--cl-text-2)", marginTop: 12 }}>
         Dashboard internal (bukan UI game). Snapshot digenerate{" "}
         {new Date(snapshot.generatedAt).toLocaleString("id-ID")}. Sinkronisasi
         provider nyata: <strong>spec-only</strong> — tidak ada kunci API yang
@@ -114,8 +120,8 @@ export default async function AdminDataPage({
         <StatCard label="Crest lisensi unknown" value={`${crestUnknown} / ${CLUB_IDENTITIES.length}`} />
       </section>
 
-      <h2 style={{ marginTop: 28, fontSize: 16 }}>Per status verifikasi</h2>
-      <table style={tableStyle}>
+      <h2 className="cl-section-label" style={{ marginTop: 28 }}>Per status verifikasi</h2>
+      <div className="cl-table-scroll"><table className="cl-dense-table" style={tableStyle}>
         <thead>
           <tr><th style={thStyle}>Status</th><th style={thStyle}>Jumlah klub</th></tr>
         </thead>
@@ -127,10 +133,10 @@ export default async function AdminDataPage({
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
 
-      <h2 style={{ marginTop: 28, fontSize: 16 }}>Status sinkronisasi provider</h2>
-      <table style={tableStyle}>
+      <h2 className="cl-section-label" style={{ marginTop: 28 }}>Status sinkronisasi provider</h2>
+      <div className="cl-table-scroll"><table className="cl-dense-table" style={tableStyle}>
         <thead>
           <tr><th style={thStyle}>Provider</th><th style={thStyle}>Status</th><th style={thStyle}>Keterangan</th></tr>
         </thead>
@@ -143,14 +149,14 @@ export default async function AdminDataPage({
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
 
-      <h2 style={{ marginTop: 28, fontSize: 16 }}>Kekurangan data identitas (250 klub registry)</h2>
-      <p style={{ color: "#9fb3a0" }}>
+      <h2 className="cl-section-label" style={{ marginTop: 28 }}>Kekurangan data identitas (250 klub registry)</h2>
+      <p style={{ color: "var(--cl-text-2)" }}>
         Field-field ini tidak ada di database lama — tampil sebagai data yang
         belum diketahui, bukan karangan.
       </p>
-      <table style={tableStyle}>
+      <div className="cl-table-scroll"><table className="cl-dense-table" style={tableStyle}>
         <thead>
           <tr><th style={thStyle}>Field</th><th style={thStyle}>Belum diketahui</th></tr>
         </thead>
@@ -162,13 +168,13 @@ export default async function AdminDataPage({
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
 
-      <h2 style={{ marginTop: 28, fontSize: 16 }}>
+      <h2 className="cl-section-label" style={{ marginTop: 28 }}>
         Konflik reconciliation belum terselesaikan ({snapshot.unresolvedConflicts.length})
       </h2>
       {snapshot.unresolvedConflicts.length === 0 ? (
-        <p style={{ color: "#9fb3a0" }}>
+        <p style={{ color: "var(--cl-text-2)" }}>
           Tidak ada konflik terbuka — belum ada sinkronisasi multi-provider
           yang berjalan, jadi belum ada klaim yang bertentangan.
         </p>
@@ -182,9 +188,9 @@ export default async function AdminDataPage({
         </ul>
       )}
 
-      <h2 style={{ marginTop: 28, fontSize: 16 }}>Record Missing data ({snapshot.missingData.length})</h2>
+      <h2 className="cl-section-label" style={{ marginTop: 28 }}>Record Missing data ({snapshot.missingData.length})</h2>
       {snapshot.missingData.length === 0 ? (
-        <p style={{ color: "#9fb3a0" }}>
+        <p style={{ color: "var(--cl-text-2)" }}>
           Tidak ada record klub berstatus Missing data — semua 250 klub punya
           sumber tercatat. Field identitas yang kosong tetap tercatat di tabel
           kekurangan data di atas.
@@ -197,7 +203,7 @@ export default async function AdminDataPage({
         </ul>
       )}
 
-      <h2 style={{ marginTop: 28, fontSize: 16 }}>Registry klub ({rows.length} dari {CLUB_IDENTITIES.length})</h2>
+      <h2 className="cl-section-label" style={{ marginTop: 28 }}>Registry klub ({rows.length} dari {CLUB_IDENTITIES.length})</h2>
       <form method="get" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         <select name="status" defaultValue={statusFilter ?? ""} style={inputStyle}>
           <option value="">Semua status</option>
@@ -213,7 +219,7 @@ export default async function AdminDataPage({
         />
         <button type="submit" style={{ ...inputStyle, cursor: "pointer" }}>Filter</button>
       </form>
-      <table style={tableStyle}>
+      <div className="cl-table-scroll"><table className="cl-dense-table" style={tableStyle}>
         <thead>
           <tr>
             <th style={thStyle}>Klub</th>
@@ -236,8 +242,8 @@ export default async function AdminDataPage({
             </tr>
           ))}
         </tbody>
-      </table>
-      <p style={{ color: "#9fb3a0", marginTop: 16 }}>
+      </table></div>
+      <p style={{ color: "var(--cl-text-2)", marginTop: 16 }}>
         Sumber per klub tercatat di registry (dataSource). Crest klub memakai
         placeholder original (monogram) karena lisensi crest belum
         terverifikasi — tidak ada crest resmi yang diklaim atau ditampilkan.
@@ -248,8 +254,8 @@ export default async function AdminDataPage({
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ border: "1px solid #2a3d2c", borderRadius: 8, padding: 12, minWidth: 160, background: "#122015" }}>
-      <div style={{ fontSize: 12, color: "#9fb3a0" }}>{label}</div>
+    <div className="cl-glass-card" style={{ minWidth: 160 }}>
+      <div style={{ fontSize: 12, color: "var(--cl-text-2)" }}>{label}</div>
       <div style={{ fontSize: 20, fontWeight: 700 }}>{value}</div>
     </div>
   );
@@ -262,19 +268,19 @@ const tableStyle: React.CSSProperties = {
   fontSize: 14,
 };
 const thStyle: React.CSSProperties = {
-  borderBottom: "1px solid #2a3d2c",
+  borderBottom: "1px solid var(--cl-border)",
   textAlign: "left",
   padding: "6px 8px",
-  color: "#9fb3a0",
+  color: "var(--cl-text-2)",
 };
 const tdStyle: React.CSSProperties = {
-  borderBottom: "1px solid #1c2b1f",
+  borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
   padding: "6px 8px",
 };
 const inputStyle: React.CSSProperties = {
-  background: "#122015",
-  color: "#e8f0e8",
-  border: "1px solid #2a3d2c",
+  background: "rgba(14, 25, 48, 0.72)",
+  color: "var(--cl-text)",
+  border: "1px solid var(--cl-border)",
   borderRadius: 6,
   padding: "6px 10px",
 };

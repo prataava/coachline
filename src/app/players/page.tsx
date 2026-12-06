@@ -1,11 +1,13 @@
 // COACHLINE — Database Pemain (Wave B2-E, FM VIDEO REBUILD).
-// Pencarian + filter lengkap + sorting atas 7.977 pemain terverifikasi
+// Pencarian + filter lengkap + sorting atas seluruh pemain terverifikasi
 // musim 2026/27. Semua filter memakai komponen UI game (GameSelect /
 // GameTabs) — tanpa <select> / <input type="number"> bawaan browser.
 // Logika filter/sort (filterPlayers, sortPlayers) TIDAK berubah.
 "use client";
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+import "@/components/coach/legacy-glass.css";
 import "@/components/game/b2/b2.css";
+import "@/app/squad/squad.css";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -127,7 +129,7 @@ function PlayersPageInner() {
   );
 
   const [query, setQuery] = useState("");
-  // Debounce pencarian 200 ms: re-filter/re-sort 7.977 pemain baru jalan
+  // Debounce pencarian 200 ms: re-filter/re-sort seluruh pemain baru jalan
   // setelah pengguna berhenti mengetik (input tetap responsif).
   const [debouncedQuery, setDebouncedQuery] = useState("");
   useEffect(() => {
@@ -204,25 +206,32 @@ function PlayersPageInner() {
   const selectedClubPal = selectedClub ? clubPalette(selectedClub.name) : null;
 
   return (
-    <main className="b2-wrap">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="b2-eyebrow">Database · 7.977 Pemain · 13 Liga</p>
-          <h1 className="b2-title">Database Pemain</h1>
-          <p className="b2-sub">
-            {!loaded && !loadError
-              ? "Memuat database pemain…"
-              : `${players.length.toLocaleString("id-ID")} pemain terverifikasi dari ${leagues.length} liga · ${allClubs.length} klub · musim 2026/27. Rating, atribut, nilai pasar, dan gaji adalah`}{" "}
-            <strong className="text-[var(--cl-text)]">estimasi game</strong>, bukan data resmi.
-          </p>
+    <main className="cl-legacy-page b2-wrap cl-squad-page">
+      {/* Header kaca — hitungan ASLI dari database yang dimuat (bukan angka hardcode). */}
+      <div className="cl-glass cl-squad-header cl-anim-enter">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="b2-eyebrow">
+              {loaded
+                ? `Database · ${players.length.toLocaleString("id-ID")} Pemain · ${leagues.length} Liga`
+                : "Database Pemain"}
+            </p>
+            <h1 className="b2-title">Database Pemain</h1>
+            <p className="b2-sub">
+              {!loaded && !loadError
+                ? "Memuat database pemain…"
+                : `${players.length.toLocaleString("id-ID")} pemain terverifikasi dari ${leagues.length} liga · ${allClubs.length} klub · musim 2026/27. Rating, atribut, nilai pasar, dan gaji adalah`}{" "}
+              <strong className="text-[var(--cl-text)]">estimasi game</strong>, bukan data resmi.
+            </p>
+          </div>
+          <Link href="/squad" className="cl-btn-primary">
+            Lihat Skuad Saya
+          </Link>
         </div>
-        <Link href="/squad" className="cl-btn-primary">
-          Lihat Skuad Saya
-        </Link>
       </div>
 
       {/* Filter — komponen UI game */}
-      <section className="b2-card mt-5">
+      <section className="cl-glass cl-anim-enter mt-5 p-4">
         <div className="b2-filters">
           <div className="b2-search">
             <label htmlFor="q" className="mb-1 block text-xs font-bold text-[var(--cl-text-2)]">
@@ -315,10 +324,10 @@ function PlayersPageInner() {
       )}
 
       {!loaded && !loadError && (
-        <div className="b2-card mt-5 p-8 text-center">
+        <div className="cl-glass cl-anim-enter mt-5 p-8 text-center">
           <p className="text-lg font-bold text-white">Memuat database pemain…</p>
           <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-            Daftar pemain dari 13 liga sedang dimuat dari server.
+            Daftar pemain musim 2026/27 sedang dimuat dari server.
           </p>
         </div>
       )}
@@ -331,10 +340,10 @@ function PlayersPageInner() {
       )}
 
       {loaded && results.length === 0 ? (
-        <div className="b2-card mt-4 p-8 text-center">
+        <div className="cl-glass cl-anim-enter mt-4 p-8 text-center">
           <p className="text-lg font-bold text-white">Tidak ada pemain yang cocok</p>
           <p className="mt-2 text-sm text-[var(--cl-text-2)]">
-            Coba longgarkan filter — hapus batas rating/umur, pilih liga lain, atau periksa ejaan nama. Database ini hanya berisi pemain terverifikasi musim 2026/27; pemain di luar 13 liga yang ada belum masuk dan tidak ditampilkan sebagai data karangan.
+            Coba longgarkan filter — hapus batas rating/umur, pilih liga lain, atau periksa ejaan nama. Database ini hanya berisi pemain terverifikasi musim 2026/27; pemain di luar {leagues.length} liga yang ada belum masuk dan tidak ditampilkan sebagai data karangan.
           </p>
           <GameButton variant="primary" onClick={resetFilters} className="mt-4">
             Reset Semua Filter
@@ -342,7 +351,11 @@ function PlayersPageInner() {
         </div>
       ) : loaded ? (
         <>
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {/* Grid kartu — kolom eksplisit minmax(0,1fr) + .cl-players-grid:
+              perbaikan D6: kartu tidak lagi meregang melewati viewport
+              (akar: kolom implisit `auto` = max-content) dan nama pemain
+              tidak lagi terpotong satu baris (lihat squad.css). */}
+          <div className="cl-players-grid cl-stagger mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {shown.map((p) => (
               <PlayerCard
                 key={p.id}

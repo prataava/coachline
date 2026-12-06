@@ -241,6 +241,17 @@ export default function StadiumBackdrop({
   className,
   clubName,
   stadiumName,
+  /** Latar shell: root mengisi penuh parent (position absolute
+   *  inset-0) — dipakai GameShell sebagai latar stadion VIVID di
+   *  balik kaca SEMUA layar. Tanpa ini, root position relative
+   *  setinggi konten (dipakai Intro/Menu sebagai backdrop layar). */
+  fill = false,
+  /** Latar shell harus tampil segera (bukan lazy). */
+  eager = false,
+  /** Pil kredit foto (CC) — tampil di pemakaian layar (Intro/Menu);
+   *  disembunyikan bila dipakai sebagai latar shell (di sana pil
+   *  akan menumpuk konten layar). */
+  showCredit = true,
 }: {
   variant?: StadiumBackdropVariant;
   className?: string;
@@ -249,6 +260,9 @@ export default function StadiumBackdrop({
   clubName?: string;
   /** Nama stadion (database) — dicocokkan dulu sebelum nama klub. */
   stadiumName?: string;
+  fill?: boolean;
+  eager?: boolean;
+  showCredit?: boolean;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const crowd = useMemo(() => buildCrowd(variant === "dusk" ? 7 : variant === "rain" ? 21 : 3), [variant]);
@@ -286,7 +300,14 @@ export default function StadiumBackdrop({
   const haze = variant === "dusk" ? "rgba(255,150,60,0.20)" : "rgba(140,210,160,0.16)";
 
   return (
-    <div className={className} style={{ position: "relative" }}>
+    <div
+      className={className}
+      style={
+        fill
+          ? { position: "absolute", inset: 0 }
+          : { position: "relative" }
+      }
+    >
     <svg
       aria-hidden
       viewBox="0 0 1200 675"
@@ -422,7 +443,7 @@ export default function StadiumBackdrop({
             src={photo.src}
             alt=""
             aria-hidden
-            loading="lazy"
+            loading={eager ? "eager" : "lazy"}
             decoding="async"
             onError={() => {
               if (fallbackStage < candidates.length - 1) setFallbackStage(fallbackStage + 1);
@@ -430,25 +451,39 @@ export default function StadiumBackdrop({
             }}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
           />
-          <span
-            aria-hidden
-            style={{
-              position: "absolute",
-              right: 10,
-              bottom: 8,
-              zIndex: 3,
-              fontSize: 11,
-              lineHeight: 1.4,
-              fontFamily: "system-ui, sans-serif",
-              color: "rgba(255,255,255,0.88)",
-              background: "rgba(0,0,0,0.55)",
-              padding: "2px 8px",
-              borderRadius: 999,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {photo.credit}
-          </span>
+          {showCredit ? (
+            <span
+              aria-hidden
+              style={{
+                position: "absolute",
+                /* Wave 2c: right 10/bottom 8 -> right 60/bottom 100. Dua alasan
+                   (diukur, bukan ditebak): (1) scene intro punya Ken Burns
+                   scale(1.08) — tepi bawah/kanan scene terdorong keluar
+                   viewport (overshoot H sampai 51px di 1280, V sampai 34px
+                   di 390x844), jadi kredit di right:10/bottom:8 terpotong
+                   kanan 19-33px + bawah 7px; (2) tombol "Lewati Intro"
+                   ada di kanan-bawah (141x43) — kredit di bottom:28
+                   bertumpuk di belakang tombol. right:60/bottom:100
+                   menjaga kredit utuh + berjarak 15-33px dari tombol di
+                   ketiga ukuran, selama zoom penuh maupun setelahnya.
+                   Di layar lain (tanpa zoom) kredit hanya naik — tetap
+                   terlihat, tidak mengganggu. */
+                right: 60,
+                bottom: 100,
+                zIndex: 3,
+                fontSize: 11,
+                lineHeight: 1.4,
+                fontFamily: "system-ui, sans-serif",
+                color: "rgba(255,255,255,0.88)",
+                background: "rgba(0,0,0,0.55)",
+                padding: "2px 8px",
+                borderRadius: 999,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {photo.credit}
+            </span>
+          ) : null}
         </>
       ) : null}
     </div>

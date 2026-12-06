@@ -9,6 +9,8 @@
 "use client";
 
 import GameLegacyWrapper from "@/components/game/GameLegacyWrapper";
+import "@/components/coach/legacy-glass.css";
+import "@/app/analysis/data-hub.css";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { loadUnifiedCareer } from "@/lib/game/career-store";
@@ -241,7 +243,7 @@ function AnalysisCompetitionsPageInner() {
     () => [
       {
         title: leagueName ?? "Liga",
-        accent: "#7c3aed",
+        accent: "#22c55e",
         objective: objective ?? "Finis di papan atas",
         status: clubName ? "Berlangsung" : "Belum ada karier aktif",
         fixtures:
@@ -263,11 +265,13 @@ function AnalysisCompetitionsPageInner() {
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-        COACHLINE / Kompetisi
-      </p>
-      <h1 className="mt-2 text-3xl font-black tracking-tight">Kompetisi</h1>
+    <main className="cl-legacy-page cl-dh-page cl-anim-enter mx-auto max-w-6xl px-4 py-8">
+      <header className="cl-topbar">
+        <div className="min-w-0">
+          <p className="cl-section-label">COACHLINE / Kompetisi</p>
+          <h1 className="mt-1 text-3xl font-black tracking-tight">Kompetisi</h1>
+        </div>
+      </header>
       <p className="mt-1 text-sm text-zinc-400">
         {clubName
           ? `${clubName}${season ? ` · Musim ${season}` : ""} — objective, status, fixture, dan top performer dari data yang benar-benar ada.`
@@ -276,7 +280,7 @@ function AnalysisCompetitionsPageInner() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         {/* Tabel liga kiri */}
-        <section className="rounded-2xl border border-night-600 bg-night-800 p-6">
+        <section className="cl-glass-card">
           <h2 className="text-lg font-bold">
             Klasemen — {leagueName ?? "Liga"}
           </h2>
@@ -311,18 +315,18 @@ function AnalysisCompetitionsPageInner() {
           </p>
           <Link
             href="/analysis/hub"
-            className="mt-4 inline-block rounded-xl bg-pitch-600 px-4 py-2 text-sm font-semibold text-white"
+            className="cl-btn-primary mt-4"
           >
             Buka Data Hub →
           </Link>
         </section>
 
         {/* Kartu kompetisi */}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="cl-stagger grid gap-4 sm:grid-cols-2">
           {cards.map((c) => (
             <article
               key={c.title}
-              className="rounded-2xl border border-night-600 bg-night-800 p-5"
+              className="cl-glass-card"
             >
               <div
                 className="h-1.5 rounded-full"
@@ -370,7 +374,7 @@ function AnalysisCompetitionsPageInner() {
           ))}
 
           {/* Piala — jujur belum tersedia */}
-          <article className="rounded-2xl border border-dashed border-night-600 bg-night-800/50 p-5">
+          <article className="cl-glass-card-muted">
             <div className="h-1.5 rounded-full bg-zinc-600" aria-hidden />
             <h2 className="mt-3 text-lg font-black">Piala Domestik</h2>
             <p className="mt-2 text-sm text-zinc-400">
@@ -383,7 +387,7 @@ function AnalysisCompetitionsPageInner() {
 
           <Link
             href="/play"
-            className="rounded-2xl border border-night-600 bg-night-800 p-5 hover:border-pitch-500"
+            className="cl-glass-card"
           >
             <p className="text-lg font-bold">Play Center →</p>
             <p className="mt-1 text-sm text-zinc-400">

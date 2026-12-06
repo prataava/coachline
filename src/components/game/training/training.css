@@ -1,5 +1,9 @@
-/* COACHLINE Phase 3 — Layar Training & Practice (CHALLENGE-TRAINING).
-   Identitas Touchline: dark premium + hijau stadion. BUKAN tiruan FM.
+/* COACHLINE — Rombak Total (Agen L: Latihan & Akademi).
+   Panel kaca mengikuti kontrak token di game-shell.css
+   (--cl-panel, --cl-border, --cl-accent, .cl-glass, .cl-glass-card,
+   .cl-section-label). Kelas motion (.cl-anim-enter, .cl-stagger,
+   .cl-press) didefinisikan Agen A di motion.css — dipakai di sini
+   lewat nama kelas saja, tanpa impor TS.
    Sembunyikan Nav website di rute ini (teknik yang sama dengan
    game.css di root; penghapusan struktural Nav menunggu INTEGRATE-B). */
 
@@ -9,16 +13,22 @@ body:has(.cl-training-root) > header {
 
 .cl-training-root {
   min-height: 100%;
-  background:
-    radial-gradient(1200px 500px at 50% -10%, rgba(22, 163, 74, 0.22), transparent 60%),
-    linear-gradient(180deg, #070b09 0%, #0a120c 55%, #070b09 100%);
+  /* Transparan gelap supaya PhotoBackdrop (foto latihan) di belakang
+     tetap terlihat; panel kaca di atasnya yang memberi frosted. */
+  background: linear-gradient(
+    180deg,
+    rgba(5, 8, 15, 0.82) 0%,
+    rgba(5, 8, 15, 0.88) 100%
+  );
   color: var(--cl-text);
-  padding: 20px 16px 64px;
+  padding: 16px 14px 48px;
+  overflow-x: clip;
 }
 
 .cl-training-inner {
   max-width: 1280px;
   margin: 0 auto;
+  min-width: 0;
 }
 
 /* Wave B2-E — landscape-first: panel latihan kiri + rel riwayat kanan.
@@ -57,7 +67,7 @@ body:has(.cl-training-root) > header {
 .cl-training-field select {
   appearance: none;
   -webkit-appearance: none;
-  background-color: #0e1512;
+  background-color: var(--cl-panel-solid, #0e1930);
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23a7b8ad' stroke-width='2' stroke-linecap='round'/></svg>");
   background-repeat: no-repeat;
   background-position: right 12px center;
@@ -65,11 +75,11 @@ body:has(.cl-training-root) > header {
   cursor: pointer;
 }
 .cl-training-field select:focus-visible {
-  outline: 2px solid var(--cl-pitch-bright);
+  outline: 2px solid var(--cl-accent);
   outline-offset: 1px;
 }
 .cl-training-field select option {
-  background: var(--cl-surface);
+  background: var(--cl-panel-solid, #0e1930);
   color: var(--cl-text);
 }
 
@@ -83,7 +93,7 @@ body:has(.cl-training-root) > header {
 
 .cl-training-title {
   margin-top: 6px;
-  font-size: clamp(28px, 5vw, 44px);
+  font-size: clamp(26px, 5vw, 40px);
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1.05;
@@ -132,12 +142,12 @@ body:has(.cl-training-root) > header {
   color: #71717a;
 }
 
+/* Panel: latar kaca dari .cl-glass (JSX); di sini hanya layout. */
 .cl-training-panel {
   margin-top: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  border-radius: 16px;
+  border-radius: var(--cl-radius, 14px);
   padding: 16px;
+  min-width: 0;
 }
 
 .cl-training-panel h2 {
@@ -151,6 +161,354 @@ body:has(.cl-training-root) > header {
   font-weight: 800;
   margin-top: 14px;
   margin-bottom: 8px;
+}
+
+/* Tabstrip: GameTabs (ui-kit) tidak boleh diedit — gayakan dari sini.
+   Tab aktif ditandai aria-selected, bukan class. */
+.cl-training-root .gk-tabs {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cl-training-root .gk-tab {
+  border: 1px solid var(--cl-border);
+  background: var(--cl-panel);
+  backdrop-filter: var(--cl-glass-blur);
+  -webkit-backdrop-filter: var(--cl-glass-blur);
+  color: var(--cl-text-2);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cl-training-root .gk-tab:hover {
+  border-color: rgba(255, 255, 255, 0.26);
+  color: var(--cl-text);
+}
+.cl-training-root .gk-tab[aria-selected="true"] {
+  background: var(--cl-accent);
+  border-color: var(--cl-accent);
+  color: #04140a;
+}
+.cl-training-root .gk-tab:focus-visible {
+  outline: 2px solid var(--cl-accent);
+  outline-offset: 2px;
+}
+
+/* ---- Strip gauge kondisi tim (data nyata: rata-rata skuad) ---- */
+.cl-training-gauges {
+  margin-top: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 28px;
+}
+.cl-training-gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 84px;
+}
+.cl-training-gauge-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cl-text-2);
+}
+.cl-training-gauge-sub {
+  font-size: 11px;
+  color: var(--cl-text-2);
+  text-align: center;
+}
+.cl-training-gauge-facts {
+  margin-left: auto;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d4d4d8;
+  min-width: 0;
+}
+.cl-training-gauge-facts p {
+  margin: 0;
+}
+.cl-training-gauge-warn {
+  color: #fbbf24;
+}
+
+/* ---- Jadwal mingguan: grid hari × slot ---- */
+.cl-training-week h2 {
+  margin-top: 2px;
+}
+.cl-training-weekgrid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  align-items: stretch;
+}
+.cl-training-weekgrid-corner,
+.cl-training-weekgrid-day,
+.cl-training-weekgrid-slot {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cl-text-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  text-align: center;
+}
+.cl-training-weekgrid-slot {
+  justify-content: flex-start;
+  padding-left: 2px;
+}
+.cl-training-weekgrid-cell {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--cl-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  overflow: hidden;
+}
+.cl-training-weekgrid-cell strong {
+  font-weight: 700;
+  color: var(--cl-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.cl-training-weekgrid-cell small {
+  color: var(--cl-text-2);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.cl-training-weekgrid-cell--recovery {
+  border-color: rgba(74, 222, 128, 0.35);
+  background: var(--cl-accent-soft);
+}
+.cl-training-weekgrid-cell--tactical {
+  border-color: rgba(96, 165, 250, 0.3);
+}
+.cl-training-weekgrid-cell--technical {
+  border-color: rgba(34, 197, 94, 0.3);
+}
+.cl-training-weekgrid-cell--empty {
+  color: var(--cl-text-2);
+  border-style: dashed;
+}
+.cl-training-runweek {
+  width: 100%;
+  justify-content: center;
+  padding: 12px 16px;
+  font-size: 15px;
+}
+
+/* Daftar hari vertikal — tampil HANYA di layar sempit (ganti grid). */
+.cl-training-weeklist {
+  display: none;
+  list-style: none;
+  margin-top: 14px;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.cl-training-weeklist li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  border: 1px solid var(--cl-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  min-width: 0;
+}
+.cl-training-weeklist li > strong {
+  min-width: 56px;
+}
+.cl-training-weeklist li > span {
+  color: var(--cl-text-2);
+}
+.cl-training-weeklist-chip {
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  background: var(--cl-accent-soft);
+  color: var(--cl-text);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 12px;
+}
+
+/* ---- Fokus latihan individu ---- */
+.cl-training-focus {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--cl-border);
+}
+.cl-training-focus-grid {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.cl-training-focus-card {
+  padding: 12px;
+  min-width: 0;
+}
+.cl-training-focus-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.cl-training-focus-who {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.cl-training-focus-who strong {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-training-focus-who span {
+  font-size: 12px;
+  color: var(--cl-text-2);
+}
+.cl-training-avatar {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cl-accent-soft);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  color: #4ade80;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.cl-training-focus-drill {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--cl-text);
+}
+.cl-training-focus-bar-row {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  color: var(--cl-text-2);
+}
+.cl-training-focus-bar-row strong {
+  color: var(--cl-accent);
+  font-size: 14px;
+}
+.cl-training-focus-bar {
+  margin-top: 4px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.cl-training-focus-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cl-accent);
+}
+.cl-training-focus-delta {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+/* ---- Akademi: empty state jujur ---- */
+.cl-training-academy-empty {
+  margin-top: 14px;
+  padding: 14px;
+}
+.cl-training-academy-empty-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cl-text-2);
+}
+.cl-training-academy-empty p + p {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--cl-text-2);
+}
+
+/* Fallback gaya "belum tersedia" + kv bila shell-glass.css tidak
+   termuat di rute standalone /game/training. */
+.cl-training-root .cl-unavailable {
+  margin-top: 14px;
+  border: 1px dashed var(--cl-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.cl-training-root .cl-unavailable-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 999px;
+  padding: 3px 9px;
+  margin-bottom: 8px;
+}
+.cl-training-root .cl-unavailable p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--cl-text-2);
+}
+.cl-training-root .cl-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--cl-border-soft, rgba(255, 255, 255, 0.08));
+  font-size: 13px;
+}
+.cl-training-root .cl-kv dt {
+  color: var(--cl-text-2);
+}
+.cl-training-root .cl-kv dd {
+  font-weight: 700;
+  text-align: right;
 }
 
 .cl-training-selectors {
@@ -167,13 +525,13 @@ body:has(.cl-training-root) > header {
   font-size: 13px;
   font-weight: 700;
   color: #d4d4d8;
-  min-width: 220px;
+  min-width: 200px;
   flex: 1;
   max-width: 420px;
 }
 
 .cl-training-field select {
-  background: #0e1512;
+  background: var(--cl-panel-solid, #0e1930);
   color: var(--cl-text);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 10px;
@@ -292,4 +650,58 @@ body:has(.cl-training-root) > header {
 .cl-training-empty {
   font-size: 13px;
   color: var(--cl-text-2);
+}
+
+/* ---- Layar sempit: grid 7 hari jadi daftar hari vertikal ---- */
+@media (max-width: 720px) {
+  .cl-training-root {
+    padding: 12px 10px 40px;
+  }
+  .cl-training-panel {
+    padding: 12px;
+  }
+  .cl-training-weekgrid {
+    display: none;
+  }
+  .cl-training-weeklist {
+    display: flex;
+  }
+  .cl-training-gauges {
+    gap: 12px 16px;
+  }
+  .cl-training-gauge-facts {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+  .cl-training-field {
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+/* ---- Landscape HP pendek (844×390): rapatkan vertikal ---- */
+@media (max-height: 480px) {
+  .cl-training-root {
+    padding-top: 10px;
+    padding-bottom: 28px;
+  }
+  .cl-training-title {
+    font-size: 26px;
+  }
+  .cl-training-subtitle {
+    font-size: 13px;
+  }
+  .cl-training-panel {
+    margin-top: 12px;
+    padding: 12px;
+  }
+  .cl-training-weekgrid-cell {
+    min-height: 38px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-training-root .gk-tab {
+    transition: none;
+  }
 }

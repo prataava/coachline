@@ -8,6 +8,7 @@
 "use client";
 
 import { SHOUTS, TACTICAL_TWEAKS } from "@/lib/coach/tweaks";
+import "@/components/coach/legacy-glass.css";
 import type { ShoutKind, TweakId } from "@/lib/coach/tweaks";
 import type { ShoutFeedback } from "@/lib/coach/shout-feedback";
 import { formatClock } from "@/app/play/types";
@@ -41,7 +42,7 @@ export default function TweaksShoutsPanel({
     .reverse()
     .find((s) => clockSeconds < s.untilClock && !s.feedback);
   return (
-    <div className="space-y-5" data-testid="tweaks-shouts-panel">
+    <div className="cl-glass-scope space-y-5" data-testid="tweaks-shouts-panel">
       <section>
         <h3 className="font-bold">Tactical Tweaks</h3>
         <p className="text-xs text-zinc-500">

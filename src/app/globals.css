@@ -13,16 +13,31 @@
   color-scheme: dark;
 
   /* Permukaan — hijau-hitam malam pertandingan, bukan hitam murni */
-  --cl-bg: #070b09;
+  --cl-bg: #05080f;
   --cl-surface: #0e1512;
   --cl-surface-2: #141d18;
   --cl-surface-3: #1a2620;
   --cl-line: rgba(255, 255, 255, 0.08);
   --cl-line-strong: rgba(255, 255, 255, 0.16);
 
+  /* Kontrak token kaca (ROMBAK TOTAL — nilai brief, JANGAN diubah
+     tanpa sepengetahuan koordinator). Nilai yang sama didefinisikan
+     ulang di game-shell.css (diimpor setelah file ini); duplikasi
+     disengaja supaya halaman yang hanya memakai globals.css tetap
+     mendapat nilai kontrak. */
+  --cl-panel: rgba(14, 25, 48, 0.72);
+  --cl-panel-solid: #0e1930;
+  --cl-panel-2: #16233d;
+  --cl-border: rgba(255, 255, 255, 0.14);
+  --cl-border-soft: #1e2c47;
+  --cl-accent: #22c55e;
+  --cl-accent-soft: rgba(34, 197, 94, 0.14);
+  --cl-glass-blur: blur(20px);
+  --cl-radius: 14px;
+
   /* Teks */
-  --cl-text: #f2f7f3;
-  --cl-text-2: #a7b8ad;
+  --cl-text: #f1f5f9;
+  --cl-text-2: #8fa3c0;
   --cl-text-3: #6f8177;
 
   /* Aksen — SATU aksen aksi (hijau stadion); emas hanya rating/trofi */
@@ -83,12 +98,15 @@ body {
   overflow-x: clip;
 }
 
-/* Cahaya lampu sorot yang sangat hemat: hanya di atas halaman. */
+/* ROMBAK TOTAL (S6): glow radial generik DIHAPUS. Kedalaman latar
+   kini hanya gradasi linear halus dari atas (navy panel samar) ke
+   bawah (bg polos) — tanpa orb/glow hijau. Foto stadion yang hidup
+   dipasang StadiumBackdrop di GameShell, bukan glow CSS. */
 body {
-  background-image: radial-gradient(
-    900px 420px at 50% -180px,
-    rgba(34, 180, 92, 0.14),
-    transparent 70%
+  background-image: linear-gradient(
+    180deg,
+    rgba(22, 35, 61, 0.5) 0%,
+    rgba(5, 8, 15, 0) 220px
   );
   background-repeat: no-repeat;
 }
@@ -427,17 +445,6 @@ body {
   select,
   textarea {
     font-size: 16px;
-  }
-}
-
-@keyframes cl-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 

@@ -301,7 +301,7 @@ export default function ShootoutArena({
   }
 
   return (
-    <div className="qp-shootout" data-testid="shootout-arena">
+    <div className="qp-shootout cl-glass cl-anim-enter" data-testid="shootout-arena">
       <h3 className="qp-h3">Adu Penalti — 5 tendangan tiap tim</h3>
       <p className="qp-muted">
         Pilih 5 penendang tiap tim sesuai urutan. Hanya pemain di lapangan

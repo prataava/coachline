@@ -13,6 +13,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import "@/components/coach/legacy-glass.css";
 import dynamic from "next/dynamic";
 import type { Manager } from "@/lib/data/types";
 import { loadCareer } from "@/lib/store/career-store";
@@ -129,7 +130,7 @@ export default function Touchline({
 
   return (
     <div
-      className="rounded-2xl border border-night-600 bg-night-800 p-4"
+      className="cl-glass-card cl-glass-scope"
       data-testid="touchline"
     >
       <h2 className="font-bold">Touchline — Technical Area</h2>

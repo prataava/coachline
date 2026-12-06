@@ -109,6 +109,15 @@ const MODES: OnlineMode[] = [
     tabs: ["lobby"],
   },
   {
+    slug: "shuffle-draft",
+    name: "Shuffle Draft",
+    desc: "Mode baru: 2–32 pemain, skuad diacak dari pool database, lalu bertanding sistem gugur.",
+    why: "Pengacakan skuad, urutan pick, dan bracket 2–32 peserta harus dihitung di server agar adil dan tidak bisa diubah dari perangkat pemain.",
+    needed: "Server draft — belum tersedia.",
+    status: "soon",
+    tabs: ["lobby", "ranked"],
+  },
+  {
     slug: "private-room",
     name: "Private Room",
     desc: "Buat room dengan kode, undang teman, atur pertandingan sendiri.",
@@ -134,6 +143,15 @@ const MODES: OnlineMode[] = [
     needed: "Server turnamen — belum tersedia.",
     status: "soon",
     tabs: ["ranked", "matchmaking"],
+  },
+  {
+    slug: "editor",
+    name: "Editor",
+    desc: "Ubah database: pemain, klub, liga, dan aturan kompetisi — lalu mainkan duniamu sendiri.",
+    why: "Hasil edit harus tersimpan sebagai satu database bersama yang dipakai semua mode; tanpa penyimpanan bersama, editan hanya berlaku di perangkat sendiri.",
+    needed: "Editor database — belum tersedia.",
+    status: "soon",
+    tabs: ["lobby"],
   },
 ];
 
@@ -176,7 +194,7 @@ export default function OnlineScreen() {
       : MODES.filter((m) => m.tabs.includes(lobbyTab));
 
   return (
-    <div className="cl-online-root" data-testid="game-online-screen">
+    <div className="cl-online-root cl-anim-enter" data-testid="game-online-screen">
       <div className="cl-online-inner">
         <p className="cl-online-eyebrow">COACHLINE — Online</p>
         <h1 className="cl-online-title">Online</h1>
@@ -192,7 +210,7 @@ export default function OnlineScreen() {
           </p>
         )}
 
-        <div className="cl-online-notice" data-testid="online-server-notice">
+        <div className="cl-online-notice cl-glass" data-testid="online-server-notice">
           <p>
             <strong>Multiplayer online belum tersedia.</strong>
           </p>
@@ -220,7 +238,7 @@ export default function OnlineScreen() {
             <div className="cl-online-split-main">
               <DraftArena />
             </div>
-            <aside className="cl-online-split-side" aria-label="Private Room">
+            <aside className="cl-online-split-side cl-glass" aria-label="Private Room">
               <h3>Private Room</h3>
               <p>
                 Buat kode room CL-XXXXXX untuk bermain dengan teman — begitu
@@ -242,7 +260,7 @@ export default function OnlineScreen() {
             <div className="cl-online-split-main">
               <PrivateRoom />
             </div>
-            <aside className="cl-online-split-side" aria-label="Draft Arena">
+            <aside className="cl-online-split-side cl-glass" aria-label="Draft Arena">
               <h3>Draft Arena</h3>
               <p>
                 Draft pemain dari database nyata melawan rival AI lokal —
@@ -271,7 +289,7 @@ export default function OnlineScreen() {
 
             {lobbyTab === "leaderboard" ? (
               <div
-                className="cl-online-panel cl-online-leaderboard"
+                className="cl-online-panel cl-online-leaderboard cl-glass"
                 data-testid="online-leaderboard"
               >
                 <h2>Peringkat Online</h2>
@@ -309,7 +327,7 @@ export default function OnlineScreen() {
                 return (
                   <article
                     key={mode.slug}
-                    className={`cl-online-mode ${
+                    className={`cl-online-mode cl-glass ${
                       mode.status === "local"
                         ? "cl-online-mode--local"
                         : mode.status === "preview"

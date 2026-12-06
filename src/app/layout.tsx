@@ -3,6 +3,10 @@ import ServiceWorkerRegister from "@/components/game-shell/ServiceWorkerRegister
 import "./globals.css";
 import "./game-shell.css";
 import "./ui-restructure.css";
+// ROMBAK TOTAL (Agen A): sistem motion + overlay bersama — diimpor di
+// sini setelah CSS shell supaya kelas .cl-anim-*, .cl-slide-*,
+// .cl-overlay-*, .cl-press tersedia di semua layar.
+import "./motion.css";
 
 export const metadata: Metadata = {
   title: "COACHLINE — Real Football Manager",
@@ -30,7 +34,7 @@ export const viewport: Viewport = {
   minimumScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#070b09",
+  themeColor: "#05080f",
 };
 
 export default function RootLayout({

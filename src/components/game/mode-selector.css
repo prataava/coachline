@@ -1,0 +1,60 @@
+/* COACHLINE — Mode Selector (ROMBAK TOTAL, Agen R).
+   Override kaca + hierarki di atas game.css (milik Agen G — jangan edit).
+   S2: kartu mode tidak lagi identik + pil emas gradasi diganti lencana
+   kaca hijau; mode utama (Manager Career, Quick Play — data-featured)
+   menonjol lewat aksen hijau + label "Utama". D8: grid tetap muat di
+   844x390 — game.css sudah memadatkan; di sini hanya hierarki + kaca. */
+.cl-modes .cl-mode-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.cl-modes .cl-mode-card:hover { border-color: rgba(255, 255, 255, 0.35); }
+.cl-modes .cl-mode-card-active {
+  border-color: var(--cl-accent, #22c55e);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 2px var(--cl-accent-soft, rgba(34, 197, 94, 0.14)),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+/* Hierarki S2: mode utama — strip aksen + label "Utama". */
+.cl-modes .cl-mode-card[data-featured="true"] {
+  border-top: 3px solid var(--cl-accent, #22c55e);
+}
+.cl-modes .cl-mode-card[data-featured="true"] .cl-mode-card-title::after {
+  content: "Utama";
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+  color: #4ade80;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+/* Pil "Main Sekarang" dulu emas gradasi — kini kaca hijau (bukan emas). */
+.cl-modes .cl-mode-card-badge-live {
+  background: var(--cl-accent-soft, rgba(34, 197, 94, 0.14));
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+}
+.cl-modes .cl-mode-card-badge {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+/* Stepper + detail ikut kaca (detail sudah .cl-glass di TSX). */
+.cl-modes .cl-modes-step {
+  background: var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+}

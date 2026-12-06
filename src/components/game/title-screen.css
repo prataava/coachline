@@ -1,0 +1,367 @@
+/* COACHLINE — Layar judul kaca (ROMBAK TOTAL, Agen T).
+   Mengikuti konsep title-glass: hero floodlight + logo besar +
+   3 kartu kaca + tab bawah kaca. Token + kelas .cl-glass /
+   .cl-glass-card dari kontrak (game-shell.css, milik Agen G);
+   kelas motion (.cl-anim-enter, .cl-stagger, .cl-press) dari
+   motion.css (milik Agen A) — dipakai lewat nama kelas saja.
+   Harus muat 844×390, 390×844, 1280×800 tanpa overflow: tinggi
+   diatur vh, konten berlebih di-scroll .cl-game-screen (bukan
+   overflow hidden di sini). */
+
+.cl-ts {
+  position: relative;
+  flex: 1;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.cl-ts-bg {
+  position: absolute;
+  inset: 0;
+}
+.cl-ts-bg img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 38%;
+}
+.cl-ts-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(5, 8, 15, 0.62) 0%, rgba(5, 8, 15, 0.34) 34%, rgba(5, 8, 15, 0.55) 68%, rgba(5, 8, 15, 0.88) 100%),
+    radial-gradient(120% 90% at 50% 42%, transparent 52%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+/* Kanan atas: Pengaturan + Profil — TANPA pil gem/koin. */
+.cl-ts-corners {
+  position: absolute;
+  z-index: 3;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+}
+.cl-ts-corner-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cl-text);
+  cursor: pointer;
+}
+.cl-ts-corner-btn:hover {
+  color: var(--cl-accent);
+  background: var(--cl-accent-soft);
+}
+.cl-ts-corner-btn svg {
+  width: 20px;
+  height: 20px;
+}
+.cl-ts-corner-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--cl-border);
+}
+
+.cl-ts-inner {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  width: min(1080px, 96%);
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) 12px
+    max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+.cl-ts-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--cl-accent);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.cl-ts-logo {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: clamp(44px, min(9vw, 12vh), 96px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  color: var(--cl-text);
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.85);
+}
+.cl-ts-logo span {
+  color: var(--cl-accent);
+}
+.cl-ts-subtitle {
+  margin-top: -6px;
+  font-size: clamp(14px, 2.4vh, 20px);
+  font-weight: 800;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--cl-accent);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.cl-ts-season {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--cl-text-2);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+
+.cl-ts-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin-top: 6px;
+}
+.cl-ts-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 16px 18px;
+  text-align: center;
+}
+.cl-ts-card-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--cl-accent-soft);
+  color: var(--cl-accent);
+}
+.cl-ts-card-icon svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+.cl-ts-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cl-ts-card-label {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.cl-ts-card-sub {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--cl-text-2);
+}
+.cl-ts-card.is-primary {
+  border-color: rgba(34, 197, 94, 0.55);
+  background:
+    linear-gradient(180deg, rgba(34, 197, 94, 0.16), rgba(34, 197, 94, 0.05)),
+    var(--cl-panel);
+}
+
+.cl-ts-enter {
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--cl-text);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(20px) saturate(1.2);
+}
+.cl-ts-enter:hover {
+  border-color: var(--cl-accent);
+}
+.cl-ts-hint {
+  font-size: 12px;
+  color: var(--cl-text-2);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+.cl-ts-panel {
+  width: 100%;
+  max-width: 720px;
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--cl-text-2);
+}
+.cl-ts-panel strong {
+  color: var(--cl-text);
+}
+.cl-ts-panel-cta {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 197, 94, 0.55);
+  background: var(--cl-accent-soft);
+  color: var(--cl-accent);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Tab bawah kaca — 5 tab, satu bar kaca (sesuai konsep). */
+.cl-ts-tabbar {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  padding: 6px;
+  border-radius: 18px;
+  margin-top: 4px;
+}
+.cl-ts-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 4px 8px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--cl-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: normal;
+}
+.cl-ts-tab:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cl-accent);
+}
+.cl-ts-tab svg {
+  width: 20px;
+  height: 20px;
+}
+.cl-ts-foot {
+  font-size: 11px;
+  color: var(--cl-text-2);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+/* Landscape pendek (844×390): padatkan — logo ikut vh, kartu
+   ramping horizontal, tabbar satu baris. */
+@media (max-height: 480px) {
+  .cl-ts-inner {
+    gap: 7px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .cl-ts-logo {
+    font-size: clamp(34px, 11vh, 56px);
+  }
+  .cl-ts-subtitle {
+    font-size: 12px;
+    letter-spacing: 0.32em;
+  }
+  .cl-ts-season {
+    font-size: 12px;
+  }
+  .cl-ts-cards {
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .cl-ts-card {
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .cl-ts-card-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+  .cl-ts-card-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .cl-ts-card-label {
+    font-size: 15px;
+  }
+  .cl-ts-enter {
+    padding: 8px 18px;
+    font-size: 13px;
+  }
+  .cl-ts-tabbar {
+    padding: 4px;
+  }
+  .cl-ts-tab {
+    flex-direction: row;
+    justify-content: center;
+    padding: 7px 4px;
+  }
+  .cl-ts-tab svg {
+    width: 16px;
+    height: 16px;
+  }
+  .cl-ts-foot {
+    display: none;
+  }
+}
+
+/* Portrait sempit (390×844): kartu menumpuk vertikal, tab tetap
+   5 kolom (label boleh 2 baris), konten boleh scroll via shell. */
+@media (max-width: 560px) {
+  .cl-ts-inner {
+    justify-content: flex-start;
+    padding-top: max(64px, env(safe-area-inset-top));
+    gap: 10px;
+  }
+  .cl-ts-cards {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .cl-ts-card {
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+    gap: 12px;
+    padding: 14px;
+  }
+  .cl-ts-tab {
+    font-size: 11px;
+  }
+  .cl-ts-tabbar {
+    margin-top: auto;
+  }
+  .cl-ts-corners {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-ts-card,
+  .cl-ts-enter,
+  .cl-ts-tab {
+    transition: none;
+  }
+}

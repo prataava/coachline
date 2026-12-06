@@ -130,8 +130,10 @@
 }
 
 /* ---------- HUD atas ala game ----------
-   Bar gelap pekat, bilah bawah hijau tipis; kelompok stat dipisah
-   garis vertikal rambut; angka tabular. Sticky di atas layar hub. */
+   ROMBAK TOTAL — bar atas KACA ala FM27: panel frosted + border
+   terang 1px, crest + nama klub + subjudul kiri, ikon info,
+   hamburger, pil tanggal, tombol LANJUTKAN hijau kanan atas.
+   Sticky di atas layar hub. */
 .cl2-hud {
   position: sticky;
   top: 0;
@@ -142,9 +144,73 @@
   flex-wrap: wrap;
   margin: 0 -16px;
   padding: 0 16px;
-  background: rgba(6, 10, 8, 0.96);
-  backdrop-filter: blur(8px);
-  border-bottom: 2px solid var(--cl-pitch-deep, #0c612c);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border-bottom: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+/* Hamburger FM27 (kiri bar atas): tiga garis, tombol kaca. */
+.cl2-hud-menu {
+  flex: 0 0 auto;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: 10px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--cl-text, #f1f5f9);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.cl2-hud-menu:hover {
+  border-color: var(--cl-pitch-bright, #4ade80);
+}
+.cl2-hud-menu:focus-visible,
+.cl2-hud-info:focus-visible {
+  outline: 2px solid var(--cl-pitch-bright, #4ade80);
+  outline-offset: 2px;
+}
+/* Ikon info FM27 (kanan identitas klub): lingkaran "i". */
+.cl2-hud-info {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: 8px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--cl-text-2, #8fa3c0);
+  font-size: 14px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  cursor: pointer;
+}
+.cl2-hud-info:hover {
+  color: var(--cl-text, #f1f5f9);
+  border-color: var(--cl-pitch-bright, #4ade80);
+}
+/* Pil tanggal FM27 ("SABTU 19 SEP 2026"): pil kaca kecil. */
+.cl2-hud-date-pill {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 10px;
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 .cl2-hud-group {
   display: flex;
@@ -186,7 +252,7 @@
   padding: 8px 0 8px 4px;
   margin-left: auto;
 }
-/* Lonceng inbox ala game: kotak gelap + angka belum dibaca */
+/* Lonceng inbox ala game: kotak kaca + angka belum dibaca */
 .cl2-hud-bell {
   position: relative;
   display: inline-flex;
@@ -194,10 +260,13 @@
   gap: 6px;
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--cl-line-strong, rgba(255, 255, 255, 0.16));
+  border: 1px solid var(--cl-border, rgba(255, 255, 255, 0.14));
   border-radius: 12px; /* GELOMBANG 4: dulu 8px — satu radius kontrol (12px) */
-  background: #101814;
-  color: var(--cl-text, #f2f7f3);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--cl-text, #f1f5f9);
   font-family: var(--font-display, system-ui, sans-serif);
   font-size: 0.82rem;
   font-weight: 800;

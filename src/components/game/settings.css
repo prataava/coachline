@@ -164,3 +164,88 @@
   display: inline-block; margin-top: 12px; color: var(--cl-pitch-bright);
   font-size: 13px; font-weight: 700; text-decoration: none;
 }
+
+/* ---- ROMBAK TOTAL (Agen R): kaca + tab + padat ---- */
+/* Panel/kartu/stat jadi kaca (token kontrak, tanpa token baru). */
+.cl-settings-panel,
+.cl-load-card,
+.cl-profile-stat,
+.cl-settings-cat,
+.cl-settings-gfx-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.cl-load-card-wrap { display: grid; gap: 8px; }
+/* D10: kategori jadi TABSTRIP horizontal yang bisa di-scroll di layar
+   sempit; rail vertikal kiri tetap di landscape lebar. */
+@media (max-width: 859px) {
+  .cl-settings-cats.cl-tabstrip {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .cl-settings-cats.cl-tabstrip::-webkit-scrollbar { display: none; }
+  .cl-settings-cats.cl-tabstrip > .cl-settings-cat {
+    flex: none;
+    padding: 8px 14px;
+  }
+  .cl-settings-cats.cl-tabstrip .cl-settings-cat-desc { display: none; }
+}
+@media (min-width: 860px) {
+  /* Kembalikan rail vertikal: tabstrip hanya mengubah arah di mobile. */
+  .cl-settings-cats.cl-tabstrip { display: grid; overflow: visible; }
+}
+/* D10: layar landscape pendek (844x390) — padatkan + panel scroll
+   internal supaya tinggi total tidak 1033px. */
+@media (max-height: 560px) {
+  .cl-settings-root { padding: 10px clamp(12px, 3vw, 32px) 24px; }
+  .cl-settings-title { font-size: 24px; }
+  .cl-settings-sub { font-size: 13px; margin-top: 4px; }
+  .cl-settings-layout { margin-top: 10px; gap: 10px; }
+  .cl-settings-panel { padding: 14px; max-height: calc(100dvh - 170px); overflow-y: auto; }
+  .cl-settings-panel h2 { margin-bottom: 8px; }
+  .cl-settings-row { padding: 8px 0; }
+  .cl-settings-cat { padding: 8px 12px; }
+  .cl-profile-stats { margin-top: 10px; }
+  .cl-load-grid { margin-top: 10px; }
+}
+
+/* Kembalikan bentuk tombol kategori rail (tabstrip kanonik membuat semua
+   tombol anak jadi pil 999px — di sini tombol kategori tetap kartu
+   vertikal berlabel + deskripsi; hanya di mobile jadi pil horizontal). */
+.cl-settings-cats.cl-tabstrip > .cl-settings-cat {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02)),
+    var(--cl-panel, rgba(14, 25, 48, 0.72));
+  color: var(--cl-text);
+  font-size: inherit;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+}
+.cl-settings-cats.cl-tabstrip > .cl-settings-cat[data-active="true"] {
+  border-color: var(--cl-pitch-bright);
+  background: rgba(34, 180, 92, 0.13);
+  box-shadow: 0 0 0 1px var(--cl-pitch-bright) inset;
+  color: var(--cl-text);
+}
+@media (max-width: 859px) {
+  .cl-settings-cats.cl-tabstrip { flex-wrap: nowrap; }
+  .cl-settings-cats.cl-tabstrip > .cl-settings-cat {
+    flex-direction: row;
+    align-items: center;
+    border-radius: 999px;
+  }
+}

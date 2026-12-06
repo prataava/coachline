@@ -6,6 +6,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { RCheck, RCircle } from "../r-icons";
 import Link from "next/link";
 import {
   FACILITY_META,
@@ -115,7 +116,7 @@ export default function ClubHub({
   const wages = club.squad.reduce((s, p) => s + p.salary, 0);
 
   return (
-    <main className="cl-myclub" data-testid="myclub-hub">
+    <main className="cl-myclub cl-anim-enter" data-testid="myclub-hub">
       <div className="cl-myclub-shell">
         {/* Title bar */}
         <div className="cl-myclub-titlebar">
@@ -169,7 +170,7 @@ export default function ClubHub({
         {/* HOME */}
         {section === "Home" && (
           <div className="grid gap-4">
-            <section className="cl-myclub-panel">
+            <section className="cl-myclub-panel cl-glass">
               <div className="flex flex-wrap items-center gap-4">
                 <ClubCrestSvg crest={club.crest} size={110} testId="hub-crest-big" />
                 <div>
@@ -198,21 +199,21 @@ export default function ClubHub({
             <div className="cl-mc-home-cols">
               <div className="cl-mc-home-main">
             <section className="grid gap-4 sm:grid-cols-3">
-              <div className="cl-myclub-panel">
+              <div className="cl-myclub-panel cl-glass">
                 <p className="text-xs uppercase tracking-wide text-[var(--cl-text-2)]">Kas Klub</p>
                 <p className="mt-1 text-xl font-black" data-testid="hub-balance">{formatEur(club.balance)}</p>
                 <p className="mt-1 text-xs text-[var(--cl-text-2)]">
                   Anggaran transfer {formatEur(club.transferBudget)}
                 </p>
               </div>
-              <div className="cl-myclub-panel">
+              <div className="cl-myclub-panel cl-glass">
                 <p className="text-xs uppercase tracking-wide text-[var(--cl-text-2)]">Moral Skuad</p>
                 <p className="mt-1 text-xl font-black" data-testid="hub-morale">{club.morale}/100</p>
                 <p className="mt-1 text-xs text-[var(--cl-text-2)]">
                   OVR rata-rata skuad {squadAverageOverall(club)}
                 </p>
               </div>
-              <div className="cl-myclub-panel">
+              <div className="cl-myclub-panel cl-glass">
                 <p className="text-xs uppercase tracking-wide text-[var(--cl-text-2)]">Dewan / Suporter</p>
                 <p className="mt-1 text-xl font-black">
                   <span data-testid="hub-board">{club.boardConfidence}</span> /{" "}
@@ -224,12 +225,12 @@ export default function ClubHub({
               </div>
             </section>
 
-            <section className="cl-myclub-panel">
+            <section className="cl-myclub-panel cl-glass">
               <p className="mb-2 font-bold">Objectives Musim</p>
               <ul className="grid gap-2">
                 {club.objectives.map((o) => (
                   <li key={o.id} className="flex items-center gap-2 text-sm">
-                    <span aria-hidden>{o.done ? "✓" : "○"}</span>
+                    <span aria-hidden>{o.done ? <RCheck size={14} /> : <RCircle size={14} />}</span>
                     <span className={o.done ? "line-through opacity-70" : ""}>{o.text}</span>
                   </li>
                 ))}
@@ -237,7 +238,7 @@ export default function ClubHub({
             </section>
               </div>
               <aside className="cl-mc-home-side">
-                <section className="cl-myclub-panel">
+                <section className="cl-myclub-panel cl-glass">
                   <p className="mb-1 font-bold">Laga Berikutnya (SIMULASI)</p>
                   <p className="text-sm">
                     {nextOpponent
@@ -253,7 +254,7 @@ export default function ClubHub({
                     Simulasikan Laga Berikutnya
                   </button>
                 </section>
-                <section className="cl-myclub-panel">
+                <section className="cl-myclub-panel cl-glass">
                   <p className="mb-1 font-bold">Transfer Pemain</p>
                   <p className="text-sm text-[var(--cl-text-2)]">
                     Transfer pemain My Club belum tersedia — skuad hanya bisa
@@ -261,7 +262,7 @@ export default function ClubHub({
                     transfer My Club menyusul.
                   </p>
                 </section>
-                <section className="cl-myclub-panel">
+                <section className="cl-myclub-panel cl-glass">
                   <p className="mb-2 font-bold">Klasemen Mini — 5 Besar (SIMULASI)</p>
                   {table.length === 0 ? (
                     <p className="text-sm text-[var(--cl-text-2)]">Klasemen belum tersedia.</p>
@@ -289,7 +290,7 @@ export default function ClubHub({
 
         {/* SKUAD */}
         {section === "Skuad" && (
-          <section className="cl-myclub-panel">
+          <section className="cl-myclub-panel cl-glass">
             <p className="mb-1 font-bold">
               Skuad — {club.squad.length} pemain · OVR rata-rata {squadAverageOverall(club)} · gaji/tahun {formatEur(wages)}
             </p>
@@ -332,7 +333,7 @@ export default function ClubHub({
               const maxed = level >= f.maxLevel;
               const affordable = club.balance >= cost;
               return (
-                <div key={f.id} className="cl-myclub-panel">
+                <div key={f.id} className="cl-myclub-panel cl-glass">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="font-bold">
@@ -381,7 +382,7 @@ export default function ClubHub({
               ["Gaji per laga (1/38 musim)", Math.round(wages / 38)],
               ["Pendapatan tiket per laga kandang (penuh)", club.capacity * 22],
             ].map(([label, value]) => (
-              <div key={label as string} className="cl-myclub-panel">
+              <div key={label as string} className="cl-myclub-panel cl-glass">
                 <p className="text-xs uppercase tracking-wide text-[var(--cl-text-2)]">{label as string}</p>
                 <p className="mt-1 text-xl font-black" data-testid={`hub-finance-${(label as string).toLowerCase().replace(/[^a-z]+/g, "-")}`}>
                   {formatEur(value as number)}
@@ -399,7 +400,7 @@ export default function ClubHub({
         {/* JADWAL */}
         {section === "Jadwal" && (
           <section className="grid gap-4">
-            <div className="cl-myclub-panel">
+            <div className="cl-myclub-panel cl-glass">
               <p className="mb-1 font-bold">Laga Berikutnya (SIMULASI)</p>
               <p className="text-sm">
                 {nextOpponent
@@ -412,7 +413,7 @@ export default function ClubHub({
                 statistik nyata dari laga yang kamu simulasikan di hub.
               </p>
             </div>
-            <div className="cl-myclub-panel">
+            <div className="cl-myclub-panel cl-glass">
               <p className="mb-2 font-bold">Klasemen Mini — {club.leagueName} (SIMULASI)</p>
               {table.length === 0 ? (
                 <p className="text-sm text-[var(--cl-text-2)]">Klasemen belum tersedia.</p>
@@ -441,7 +442,7 @@ export default function ClubHub({
 
         {/* LOG */}
         {section === "Log" && (
-          <section className="cl-myclub-panel">
+          <section className="cl-myclub-panel cl-glass">
             <p className="mb-2 font-bold">Log Klub</p>
             <ul className="grid gap-2">
               {[...club.log].reverse().map((entry, i) => (

@@ -62,6 +62,7 @@ import "@/components/game/online/online.css";
 import LegendsCollection from "@/components/game/legends/LegendsCollection";
 import { HISTORICAL_SQUADS, LEGENDS } from "@/lib/data/legends";
 import Intro from "./Intro";
+import TitleScreen from "./TitleScreen";
 import MainMenu from "./MainMenu";
 import ModeSelector from "./ModeSelector";
 import ChallengeScreen from "./challenge/ChallengeScreen";
@@ -70,6 +71,9 @@ import "@/components/game/training/training.css";
 import "@/components/game/challenge/challenge.css";
 import PhotoBackdrop from "./PhotoBackdrop";
 import "@/components/game/photo-screen.css";
+// ROMBAK TOTAL (Agen 3): sistem kaca FM27 untuk semua layar shell —
+// diimpor TERAKHIR supaya menang atas CSS per-layar (spesifisitas sama).
+import "@/components/game/shell-glass.css";
 import SettingsScreen from "./SettingsScreen";
 import LoadScreen from "./LoadScreen";
 import ProfileScreen from "./ProfileScreen";
@@ -260,75 +264,12 @@ function LegacyScreen() {
 
 /* ---------------- wrapper ---------------- */
 
-/**
- * Layar judul (title) — BENAR-BENAR berbeda dari main menu (temuan live
- * #2, diagnosis Batch 12): dulu "title" dan "menu" me-render MainMenu
- * yang sama persis, jadi onNavigate("title") ("Back to Title") tidak
- * mengubah apa pun yang terlihat. Layar ini hanya logo + ajakan masuk —
- * tanpa tile menu, tanpa Continue, tanpa banner — dan klik di mana saja
- * / Enter / tombol "Masuk" → main menu. Memakai kelas .cl-menu yang
- * sama (background stadion + scrim) supaya tampil konsisten, tapi
- * kontennya jelas bukan menu.
- */
-function TitleScreen({ onEnter }: { onEnter: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        onEnter();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onEnter]);
-
-  return (
-    <div
-      className="cl-menu"
-      role="region"
-      aria-label="Layar judul COACHLINE"
-      data-testid="title-screen"
-      onClick={onEnter}
-      style={{ cursor: "pointer" }}
-    >
-      <div aria-hidden className="cl-menu-bg">
-        <img
-          src="/modes/floodlights-twilight.jpg"
-          alt=""
-          className="cl2-menu-photo"
-        />
-        <div className="cl-menu-scrim" />
-      </div>
-      <div
-        className="cl-menu-inner"
-        style={{ alignItems: "center", textAlign: "center" }}
-      >
-        <p className="cl-menu-eyebrow">Real Football Manager</p>
-        <h1 className="cl-menu-logo">
-          Coach<span>line</span>
-        </h1>
-        <p className="cl-menu-season">
-          Musim 2026/27 · 7.977 pemain · 250 klub · 13 liga
-        </p>
-        <button
-          type="button"
-          className="cl-menu-play"
-          data-testid="title-enter"
-          style={{ width: "auto", minWidth: 320 }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onEnter();
-          }}
-        >
-          Masuk ke Menu Utama →
-        </button>
-        <p className="cl-menu-season">
-          Tekan di mana saja atau Enter untuk masuk
-        </p>
-      </div>
-    </div>
-  );
-}
+/* Layar judul: komponen Agen T (src/components/game/TitleScreen.tsx)
+   — hero foto stadion + 3 kartu kaca + tab bawah kaca. Inline lama
+   (logo + tombol Masuk saja) DIHAPUS saat wiring 6 Des 2026: file
+   Agen T sudah ada di disk dengan export default + props
+   { onEnter, onNavigate?, hasSave?, saveSummary? } yang sama dengan
+   pemakaian di bawah. */
 
 const NO_BACK: readonly GameScreen[] = ["intro", "title", "menu"];
 
@@ -412,13 +353,28 @@ export function GameScreenView({ state, ready, goTo, back }: GameScreenProps) {
           <Intro
             onDone={() => {
               gameSound.playConfirm();
-              goForward("menu");
+              // R2 (ROMBAK TOTAL gelombang 2): intro selesai → layar
+              // JUDUL kaca, bukan langsung menu — title screen adalah
+              // layar pertama (P1 brief) dan selama ini tidak pernah
+              // tampil di boot flow (verifikasi V 6 Des 01:43 WIB).
+              // Dari judul, Enter / "Masuk" → menu.
+              goForward("title");
             }}
           />
         );
       case "title":
-        // Layar judul tersendiri — BUKAN MainMenu (temuan live #2).
-        return <TitleScreen onEnter={() => goForward("menu")} />;
+        // Layar judul kaca (Agen T) — BUKAN MainMenu (temuan live #2).
+        // Kartu/tab melompat langsung via onNavigate; klik latar /
+        // Enter / "Masuk" → menu. Lanjutkan Karier memakai save info
+        // yang sama dengan MainMenu.
+        return (
+          <TitleScreen
+            onEnter={() => goForward("menu")}
+            onNavigate={goForward}
+            hasSave={saveInfo.hasSave}
+            saveSummary={saveInfo.summary}
+          />
+        );
       case "menu":
         return (
           <MainMenu
@@ -603,11 +559,20 @@ export function GameScreenView({ state, ready, goTo, back }: GameScreenProps) {
       <AnimatePresence mode="wait" onExitComplete={resetScreenScroll}>
         <motion.div
           key={ready ? screen : "boot"}
+          // ROMBAK TOTAL — slide berarah mengikuti kontrak motion
+          // (brief + motion.css Agen A): translateX ±24px + fade,
+          // 320ms, easing cubic-bezier(0.22,1,0.36,1). Kelas
+          // .cl-slide-forward/.cl-slide-back dari motion.css TIDAK
+          // dipasang di sini: keduanya adalah CSS animation (fill
+          // both) yang akan menimpa transform/opacity inline
+          // framer-motion — terutama exit (layar tak bisa fade/slide
+          // keluar). Framer tetap penggerak slide shell; kelas motion
+          // dipakai layar non-framer.
           className="cl-screen-motion"
-          initial={{ opacity: 0, x: reduceMotion ? 0 : dirRef.current * 48 }}
+          initial={{ opacity: 0, x: reduceMotion ? 0 : dirRef.current * 24 }}
           animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: reduceMotion ? 0 : dirRef.current * -48 }}
-          transition={{ duration: 0.25, ease: [0.2, 0.7, 0.3, 1] }}
+          exit={{ opacity: 0, x: reduceMotion ? 0 : dirRef.current * -24 }}
+          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
         >
           {renderScreen()}
         </motion.div>

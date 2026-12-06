@@ -4,6 +4,7 @@
 "use client";
 
 import { useState } from "react";
+import "@/components/coach/legacy-glass.css";
 import type { Player } from "@/lib/data/types";
 import type { PlayerState, Tactics } from "@/lib/engine/live/types";
 import TacticsPanel from "./TacticsPanel";
@@ -50,7 +51,7 @@ export default function CoachPanel(props: CoachPanelProps) {
   const [tab, setTab] = useState<TabId>("tactics");
   return (
     <div
-      className="rounded-2xl border border-night-600 bg-night-800 p-4"
+      className="cl-glass-card cl-glass-scope"
       data-testid="coach-panel"
     >
       <div className="flex gap-2" role="tablist" aria-label="Panel pelatih">
